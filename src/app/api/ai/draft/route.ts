@@ -104,7 +104,7 @@ export async function POST(request: Request) {
       knowledge,
     })
 
-    const { text, usage } = await generateReply({ config, systemPrompt, messages })
+    const { text, handoff, usage } = await generateReply({ config, systemPrompt, messages })
 
     // Record spend on the account's BYO key. Best-effort + via the
     // service role (the log has no `authenticated` INSERT policy). This
@@ -124,6 +124,17 @@ export async function POST(request: Request) {
       })
     } catch (logErr) {
       console.error('[ai/draft] usage log skipped:', logErr)
+    }
+
+    // Account prompts can accidentally request the auto-reply sentinel even
+    // in draft mode. Never report success with an empty draft after stripping it.
+    if (!text.trim()) {
+      throw new AiError(
+        handoff
+          ? 'The assistant requested human review instead of a draft. Check the knowledge base or write the reply manually.'
+          : 'The assistant returned an empty draft. Please try again.',
+        { code: handoff ? 'handoff_required' : 'empty_response', status: 422 },
+      )
     }
 
     return NextResponse.json({ draft: text })

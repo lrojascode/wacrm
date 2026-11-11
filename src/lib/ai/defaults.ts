@@ -90,5 +90,14 @@ export function buildSystemPrompt(args: {
     )
   }
 
+  if (mode === 'draft') {
+    parts.push(
+      'Current mode: draft. A human agent will review and send your suggested reply. ' +
+        'The automatic-reply and handoff instructions in the business context do not apply to this request. ' +
+        `Never output ${HANDOFF_SENTINEL} in draft mode. Write customer-facing text only. ` +
+        'If a fact requires human confirmation, explain that briefly without inventing the answer or claiming an action has happened.',
+    )
+  }
+
   return parts.join('\n\n')
 }

@@ -14,6 +14,8 @@ interface FakeState {
   fts: { id: string; content: string }[]
   chunkCount: number
   rpcCalls: string[]
+  rpcArgs: Record<string, unknown>[]
+  ftsByQuery: Record<string, { id: string; content: string }[]>
   inserted: Record<string, unknown>[] | null
   deletedFor: string | null
 }
@@ -24,16 +26,19 @@ function makeDb() {
     fts: [],
     chunkCount: 5, // account has a non-empty KB by default
     rpcCalls: [],
+    rpcArgs: [],
+    ftsByQuery: {},
     inserted: null,
     deletedFor: null,
   }
   const db = {
-    rpc: (name: string) => {
+    rpc: (name: string, args: Record<string, unknown>) => {
       state.rpcCalls.push(name)
+      state.rpcArgs.push(args)
       if (name === 'match_ai_knowledge_semantic')
         return Promise.resolve({ data: state.semantic, error: null })
       if (name === 'match_ai_knowledge_fts')
-        return Promise.resolve({ data: state.fts, error: null })
+        return Promise.resolve({ data: state.ftsByQuery[String(args.p_query)] ?? state.fts, error: null })
       return Promise.resolve({ data: null, error: null })
     },
     from: () => ({
@@ -100,6 +105,50 @@ describe('retrieveKnowledge', () => {
     expect(h.embedTexts).toHaveBeenCalledTimes(1)
     // Enough semantic hits → no FTS top-up.
     expect(state.rpcCalls).toEqual(['match_ai_knowledge_semantic'])
+  })
+
+  it.each([
+    'tiene su lista de prodcutos de capilar',
+    'tiene su lista de productos de capilar',
+  ])('finds the capilar document when the full sentence has no exact FTS match: %s', async (query) => {
+    const { db, state } = makeDb()
+    const content = 'Catálogo capilar: https://heyzine.com/flip-book/4847ad1950.html'
+    state.ftsByQuery.capilar = [{ id: 'capilar', content }]
+
+    expect(await retrieveKnowledge(db, 'acct', { embeddingsApiKey: null }, query)).toEqual([content])
+    expect(state.rpcArgs[0].p_query).toBe(query)
+    expect(state.rpcArgs.some((args) => args.p_query === 'capilar')).toBe(true)
+    expect(state.rpcArgs.every((args) => args.p_account_id === 'acct')).toBe(true)
+    expect(h.embedTexts).not.toHaveBeenCalled()
+  })
+
+  it('keeps exact FTS results without broadening the query', async () => {
+    const { db, state } = makeDb()
+    state.fts = [{ id: 'capilar', content: 'Catálogo capilar' }]
+    expect(await retrieveKnowledge(db, 'acct', { embeddingsApiKey: null }, 'catálogo capilar')).toEqual(['Catálogo capilar'])
+    expect(state.rpcArgs).toHaveLength(1)
+  })
+
+  it('ranks fallback excerpts by matched terms, deduplicates, and respects k', async () => {
+    const { db, state } = makeDb()
+    state.ftsByQuery.shampoo = [
+      { id: 'generic', content: 'Shampoo genérico' },
+      { id: 'capilar', content: 'Shampoo capilar' },
+    ]
+    state.ftsByQuery.capilar = [
+      { id: 'capilar', content: 'Shampoo capilar' },
+      { id: 'other', content: 'Tónico capilar' },
+    ]
+    expect(await retrieveKnowledge(db, 'acct', { embeddingsApiKey: null }, 'quiero shampoo capilar', 2)).toEqual(['Shampoo capilar', 'Shampoo genérico'])
+  })
+
+  it('bounds fallback calls and never retries a one-word query', async () => {
+    const { db, state } = makeDb()
+    await retrieveKnowledge(db, 'acct', { embeddingsApiKey: null }, 'capilar')
+    expect(state.rpcCalls).toHaveLength(1)
+    state.rpcCalls = []
+    await retrieveKnowledge(db, 'acct', { embeddingsApiKey: null }, 'uno dos tres cuatro cinco seis siete ocho nueve diez')
+    expect(state.rpcCalls.length).toBeLessThanOrEqual(7)
   })
 
   it('tops up with FTS and dedupes when semantic is short', async () => {

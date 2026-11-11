@@ -14,6 +14,25 @@ interface MatchRow {
   content: string
 }
 
+// plainto_tsquery('simple', query) requires EVERY word to match, including
+// greetings, stop words and typos. Keep that precise search first, then
+// retry a bounded set of meaningful terms when it returns no matches.
+const LEXICAL_STOP_WORDS = new Set(
+  ('a al algo alguna algunas alguno algunos ante con como cómo cual cuál cuales cuáles ' +
+    'cuando cuándo de del desde donde dónde el ella ellas ellos en es esa esas ese esos ' +
+    'esta estas este estos favor gracias hay hola la las le les lo los me mi mis nos ' +
+    'o para pero por puede pueden puedes que qué quiero quisiera se si sí sin sobre ' +
+    'su sus te tiene tienen tienes tu tus un una unas unos usted ustedes y ya ' +
+    'buen buenos buena buenas dia día dias días tarde tardes noche noches ' +
+    'the a an and are can could do does for have i in is it me my of on please ' +
+    'tell that this to want what which with you your').split(/\s+/),
+)
+
+function lexicalFallbackTerms(query: string): string[] {
+  const words = query.toLowerCase().normalize('NFC').match(/[\p{L}\p{N}]+/gu) ?? []
+  return [...new Set(words.filter((word) => word.length >= 3 && !LEXICAL_STOP_WORDS.has(word)))].slice(0, 6)
+}
+
 /**
  * (Re)build the chunks for one document. Deletes the document's
  * existing chunks, re-chunks the content, and — when the account has an
@@ -138,6 +157,33 @@ export async function retrieveKnowledge(
         for (const row of data as MatchRow[]) {
           if (picked.size >= k) break
           if (!picked.has(row.id)) picked.set(row.id, row.content)
+        }
+
+        if (data.length === 0) {
+          const terms = lexicalFallbackTerms(query)
+          // A single-term query has already been tried above.
+          const fallbackTerms = terms.filter((term) => term !== query.toLowerCase().trim())
+          const results = await Promise.all(fallbackTerms.map(async (term) => {
+            const { data: matches, error: matchError } = await db.rpc('match_ai_knowledge_fts', {
+              p_account_id: accountId,
+              p_query: term,
+              p_match_count: k,
+            })
+            return !matchError && Array.isArray(matches) ? matches as MatchRow[] : []
+          }))
+          const ranked = new Map<string, MatchRow & { matchedTerms: number }>()
+          for (const matches of results) {
+            for (const row of matches) {
+              const previous = ranked.get(row.id)
+              if (previous) previous.matchedTerms++
+              else ranked.set(row.id, { ...row, matchedTerms: 1 })
+            }
+          }
+          // Prefer excerpts matching several terms; preserve RPC order on ties.
+          for (const row of [...ranked.values()].sort((a, b) => b.matchedTerms - a.matchedTerms)) {
+            if (picked.size >= k) break
+            if (!picked.has(row.id)) picked.set(row.id, row.content)
+          }
         }
       }
     } catch (err) {
