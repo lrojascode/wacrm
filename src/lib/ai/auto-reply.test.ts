@@ -105,7 +105,7 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
       { type: 'image', mediaType: 'image/jpeg', base64: 'aW1n' },
     ] }])
 
-    await dispatchInboundToAiReply({ ...ARGS, mediaOnly: 'image' })
+    await dispatchInboundToAiReply({ ...ARGS, inboundMedia: { type: 'image', hasCaption: false } })
 
     expect(h.buildConversationContext).toHaveBeenCalledWith(expect.anything(), 'conv-1', 50, {
       accountId: 'acct-1', readImages: true, readPdfs: true,
@@ -116,8 +116,8 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
 
   it('does not answer a captionless attachment when its type is disabled', async () => {
     h.loadAiConfig.mockResolvedValue(aiConfig({ replyReadImages: false }))
-    await dispatchInboundToAiReply({ ...ARGS, mediaOnly: 'image' })
-    await dispatchInboundToAiReply({ ...ARGS, mediaOnly: 'document' })
+    await dispatchInboundToAiReply({ ...ARGS, inboundMedia: { type: 'image', hasCaption: false } })
+    await dispatchInboundToAiReply({ ...ARGS, inboundMedia: { type: 'document', hasCaption: false } })
     expect(h.buildConversationContext).not.toHaveBeenCalled()
     expect(h.generateReply).not.toHaveBeenCalled()
   })
@@ -225,6 +225,60 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
 })
 
 describe('dispatchInboundToAiReply — handoff', () => {
+  it('reconsiders a handoff on a captioned photo when product availability is unknown', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ systemPrompt: 'Hand off if the product is not in the catalog.' }))
+    const messages = [{ role: 'user', content: [
+      { type: 'text', text: '¿Tienen este producto?' },
+      { type: 'image', mediaType: 'image/jpeg', base64: 'aW1n' },
+    ] }]
+    h.buildConversationContext.mockResolvedValue(messages)
+    h.retrieveKnowledge.mockResolvedValue(['El catálogo menciona otro producto.'])
+    const confirmation = 'En la foto se lee AMAGLEN. Aún no tengo confirmada la disponibilidad.'
+    h.generateReply.mockResolvedValueOnce({ text: '', handoff: true })
+      .mockResolvedValueOnce({ text: confirmation, handoff: false })
+
+    await dispatchInboundToAiReply({ ...ARGS, inboundMedia: { type: 'image', hasCaption: true } })
+
+    expect(h.generateReply).toHaveBeenCalledTimes(2)
+    expect(h.generateReply).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      messages, systemPrompt: expect.stringContaining('acknowledge a clearly visible product name'),
+    }))
+    expect(h.generateReply).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      messages, systemPrompt: expect.stringContaining('Reconsider the proposed handoff'),
+    }))
+    expect(h.state.updatePayload).toBeNull()
+    expect(h.state.rpcCalls).toHaveLength(1)
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: confirmation }))
+  })
+
+  it('asks for a clearer photo after recovering an erroneous handoff for unreadable media', async () => {
+    h.buildConversationContext.mockResolvedValue([{
+      role: 'user', content: '[Image attachment was unavailable to read]',
+    }])
+    const clarification = '¿Puedes reenviar la foto o indicar el código del producto?'
+    h.generateReply.mockResolvedValueOnce({ text: '', handoff: true })
+      .mockResolvedValueOnce({ text: clarification, handoff: false })
+
+    await dispatchInboundToAiReply({ ...ARGS, inboundMedia: { type: 'image', hasCaption: false } })
+
+    expect(h.state.updatePayload).toBeNull()
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: clarification }))
+  })
+
+  it('preserves a confirmed request for a human even when a photo is attached', async () => {
+    h.buildConversationContext.mockResolvedValue([{ role: 'user', content: [
+      { type: 'text', text: 'Quiero hablar con una persona' },
+      { type: 'image', mediaType: 'image/jpeg', base64: 'aW1n' },
+    ] }])
+    h.generateReply.mockResolvedValue({ text: '', handoff: true })
+
+    await dispatchInboundToAiReply({ ...ARGS, inboundMedia: { type: 'image', hasCaption: true } })
+
+    expect(h.generateReply).toHaveBeenCalledTimes(2)
+    expect(h.state.updatePayload).toMatchObject({ ai_autoreply_disabled: true })
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
   it('disables auto-reply, writes a summary, and does not send on handoff', async () => {
     h.loadAiConfig.mockResolvedValue(aiConfig({ autoReplyMaxPerConversation: 50 }))
     h.state.conv = { ...h.state.conv, ai_reply_count: 2 }

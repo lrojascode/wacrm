@@ -862,17 +862,21 @@ async function processMessage(
 
   // AI auto-reply also handles captionless images and PDFs. The agent
   // checks the account's media settings before replying to those events.
-  const imageOnly = message.type === 'image' && !inboundText.trim()
-  const pdfOnly = message.type === 'document' && !message.document?.caption?.trim() &&
+  const isPdf = message.type === 'document' &&
     (mediaType?.split(';')[0].trim().toLowerCase() === 'application/pdf' ||
       /\.pdf$/i.test(message.document?.filename ?? ''))
-  if (!flowConsumed && !interactiveReplyId && (inboundText.trim() || imageOnly || pdfOnly)) {
+  const inboundMedia = message.type === 'image'
+    ? { type: 'image' as const, hasCaption: Boolean(inboundText.trim()) }
+    : isPdf
+      ? { type: 'document' as const, hasCaption: Boolean(message.document?.caption?.trim()) }
+      : undefined
+  if (!flowConsumed && !interactiveReplyId && (inboundText.trim() || inboundMedia)) {
     await dispatchInboundToAiReply({
       accountId,
       conversationId: conversation.id,
       contactId: contactRecord.id,
       configOwnerUserId,
-      ...(imageOnly ? { mediaOnly: 'image' } : pdfOnly ? { mediaOnly: 'document' } : {}),
+      inboundMedia,
     })
   }
 
