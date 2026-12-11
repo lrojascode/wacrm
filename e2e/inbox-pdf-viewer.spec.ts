@@ -67,6 +67,18 @@ test("opens historical inbound and outbound PDFs in the chat without AI", async 
     const canvas = dialog.getByRole("img", { name: /página 1 de 2|page 1 of 2/i });
     await expect(canvas).toBeVisible();
     expect(await pageColor(canvas)).toEqual([255, 0, 0, 255]);
+    const scrollPane = canvas.locator("..");
+    await expect(scrollPane).toHaveCSS("overflow-y", "scroll");
+    await expect(scrollPane).toHaveCSS("scrollbar-gutter", "stable");
+    const staysVisible = await canvas.evaluate(async (element: HTMLCanvasElement) => {
+      const width = element.width;
+      for (let frame = 0; frame < 24; frame++) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        if (element.width !== width || getComputedStyle(element).display === "none") return false;
+      }
+      return true;
+    });
+    expect(staysVisible).toBe(true);
 
     await dialog.getByRole("button", { name: /página siguiente|next page/i }).click();
     const second = dialog.getByRole("img", { name: /página 2 de 2|page 2 of 2/i });

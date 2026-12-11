@@ -3,7 +3,7 @@ import { loadAiConfig } from './config'
 import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
-import { buildSystemPrompt } from './defaults'
+import { ATTACHMENT_HANDOFF_REVIEW, buildSystemPrompt } from './defaults'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { replyKnowledgeQuery } from './query'
@@ -19,8 +19,7 @@ interface DispatchArgs {
   /** The account's WhatsApp config owner, used for the outbound send's
    *  audit columns (mirrors how the flow runner passes it through). */
   configOwnerUserId: string
-  /** When the inbound had an attachment and no actual caption. */
-  mediaOnly?: 'image' | 'document'
+  inboundMedia?: { type: 'image' | 'document'; hasCaption: boolean }
 }
 
 /**
@@ -45,15 +44,17 @@ interface DispatchArgs {
 export async function dispatchInboundToAiReply(
   args: DispatchArgs,
 ): Promise<void> {
-  const { accountId, conversationId, contactId, configOwnerUserId, mediaOnly } = args
+  const { accountId, conversationId, contactId, configOwnerUserId, inboundMedia } = args
 
   try {
     const db = supabaseAdmin()
 
     const config = await loadAiConfig(db, accountId)
     if (!config || !config.autoReplyEnabled) return
-    if (mediaOnly === 'image' && !config.replyReadImages) return
-    if (mediaOnly === 'document' && !config.replyReadPdfs) return
+    const attachmentReply = inboundMedia?.type === 'image'
+      ? config.replyReadImages
+      : inboundMedia?.type === 'document' && config.replyReadPdfs
+    if (inboundMedia && !inboundMedia.hasCaption && !attachmentReply) return
 
     // Deterministic, user-configured responders win over the LLM — the
     // caller already excludes messages a Flow consumed. Message-level
@@ -131,16 +132,25 @@ export async function dispatchInboundToAiReply(
       userPrompt: config.systemPrompt,
       mode: 'auto_reply',
       knowledge,
+      attachmentReply,
     })
 
-    const { text, handoff, usage } = await generateReply({
+    const generation = {
       config,
       systemPrompt,
       messages,
       retryWithoutRejectedAttachments: true,
-    })
-
-    recordUsage(usage)
+    }
+    let reply = await generateReply(generation)
+    recordUsage(reply.usage)
+    if (reply.handoff && attachmentReply) {
+      reply = await generateReply({
+        ...generation,
+        systemPrompt: `${systemPrompt}\n\n${ATTACHMENT_HANDOFF_REVIEW}`,
+      })
+      recordUsage(reply.usage)
+    }
+    const { text, handoff } = reply
 
     if (handoff || !text) {
       // The model can't (or shouldn't) answer — stop auto-replying on

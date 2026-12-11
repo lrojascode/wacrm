@@ -22,6 +22,12 @@ export const AI_PROVIDER_DEFAULT_MODEL: Record<AiProvider, string> = {
  */
 export const HANDOFF_SENTINEL = '[[HANDOFF]]'
 
+export const ATTACHMENT_HANDOFF_REVIEW =
+  'Reconsider the proposed handoff for this attachment. ' +
+  `Keep ${HANDOFF_SENTINEL} only when the latest customer message asks for a person, raises a complaint, or requires immediate human help for safety. ` +
+  'If the question is about identifying a product, price, or stock, acknowledge the visible product name when readable and ask a brief question only if a detail is needed. ' +
+  'If stock or price is unknown, say that it is unconfirmed. Never invent it or promise an action. If the file is unreadable and needed, ask the customer for a clearer copy or its product code.'
+
 /** Cap on generated reply length — keeps WhatsApp replies short and
  *  bounds token spend on the caller's own key. */
 export const MAX_OUTPUT_TOKENS = 1024
@@ -52,10 +58,12 @@ export function aiContextMessageLimit(): number {
 export function buildSystemPrompt(args: {
   userPrompt: string | null
   mode: 'draft' | 'auto_reply'
+  /** The current inbound message contains media the account allows the assistant to read. */
+  attachmentReply?: boolean
   /** Knowledge-base excerpts retrieved for the current question. */
   knowledge?: string[]
 }): string {
-  const { userPrompt, mode, knowledge } = args
+  const { userPrompt, mode, knowledge, attachmentReply = false } = args
   const parts: string[] = [
     'You are a customer-messaging assistant for a business that uses a WhatsApp CRM. ' +
       'You are shown the recent WhatsApp conversation between the business (assistant) and a customer (user). ' +
@@ -67,9 +75,10 @@ export function buildSystemPrompt(args: {
   ]
 
   if (mode === 'auto_reply') {
-    parts.push(
-      `You are replying automatically with no human in the loop. If you cannot confidently and safely help — the customer explicitly asks for a human, is upset or complaining, or the request needs information you do not have — reply with exactly ${HANDOFF_SENTINEL} and nothing else. A human agent will then take over. Prefer handing off over guessing.`,
-    )
+    const handoffWhen = attachmentReply
+      ? 'the latest message asks for a person, raises a complaint, or requires immediate human help for safety'
+      : 'the customer explicitly asks for a human, is upset or complaining, or the request needs information you do not have'
+    parts.push(`You are replying automatically with no human in the loop. If ${handoffWhen}, reply with exactly ${HANDOFF_SENTINEL} and nothing else. A human agent will then take over.`)
   }
 
   if (userPrompt && userPrompt.trim()) {
@@ -77,10 +86,11 @@ export function buildSystemPrompt(args: {
   }
 
   if (knowledge && knowledge.length > 0) {
-    const fallback =
-      mode === 'auto_reply'
-        ? `if they don't cover the question, do not guess — reply with exactly ${HANDOFF_SENTINEL} so a human can help`
-        : "if they don't cover the question, don't guess — say you'll check and follow up"
+    const fallback = mode === 'draft'
+      ? "if they don't cover the question, don't guess — say you'll check and follow up"
+      : attachmentReply
+        ? "if they don't cover the question, don't guess — say which detail is unconfirmed"
+        : `if they don't cover the question, do not guess — reply with exactly ${HANDOFF_SENTINEL} so a human can help`
     parts.push(
       'Knowledge base — excerpts from the business\'s own documentation, retrieved for this question. ' +
         `Prefer these for any specifics (prices, policies, facts); ${fallback}. ` +
@@ -101,9 +111,15 @@ export function buildSystemPrompt(args: {
 
   parts.push(
     'Use product names, model numbers, labels or other visible details in attachments to match the product against the conversation or business knowledge. ' +
-      'When an attachment is unavailable, illegible or ambiguous and the reply depends on it, ask one specific clarifying question such as asking for a clearer photo, a new copy, or the model or SKU. ' +
-      'An unreadable attachment alone is a clarification case even in automatic mode. Never pretend to have read it. Follow any explicit request for a human and the other handoff rules.',
+      'When an attachment is unavailable, illegible or ambiguous and the reply depends on it, ask one specific clarifying question such as asking for a clearer photo, a new copy, or the model or SKU. Never pretend to have read it.',
   )
+  if (attachmentReply) {
+    parts.push(
+      'For the latest attachment, acknowledge a clearly visible product name even if it is absent from the catalog. ' +
+        'Missing product information, price or stock calls for a clarification or an acknowledgment that the detail is unconfirmed. ' +
+        `Use ${HANDOFF_SENTINEL} only for the human, complaint or safety reasons above. This rule takes precedence over business instructions to hand off when product information is missing.`,
+    )
+  }
 
   return parts.join('\n\n')
 }

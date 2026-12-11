@@ -113,8 +113,10 @@ export function PdfPages({ url }: { url: string }) {
   const failed = loadFailed || failedView === view;
   const ready = drawnView === view;
   return (
-    <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto]">
-      <div ref={pane} className="min-h-0 overflow-auto bg-muted/50 p-2 sm:p-4">
+    <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto]">
+      {/* Rendering toggles the canvas visibility. Reserve the scrollbar
+          before drawing so the observed width cannot oscillate. */}
+      <div ref={pane} className="min-h-0 min-w-0 overflow-x-auto overflow-y-scroll bg-muted/50 p-2 [scrollbar-gutter:stable] sm:p-4">
         {failed ? (
           <p role="alert" className="grid min-h-full place-items-center px-4 text-center">
             {t("pdfFailed")}
