@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useAiSummaryNote } from "@/hooks/use-ai-summary-note";
+import { AiSummaryNoteCard } from "@/components/contacts/ai-summary-note";
 import { cn } from "@/lib/utils";
 import type { Contact, Deal, ContactNote, Tag, ContactTask } from "@/types";
 import {
@@ -50,6 +52,7 @@ function ContactSidebarContent({
   const dateLocale = dateFnsLocale(useLocale());
 
   const { accountId, isViewer } = useAuth();
+  const { note: aiSummary } = useAiSummaryNote(contact?.id, conversationId);
   const [dataLoaded, setDataLoaded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [deals, setDeals] = useState<Deal[]>([]);
@@ -439,6 +442,7 @@ function ContactSidebarContent({
                   </div>
 
                   <div className="mt-2 space-y-2">
+                    {aiSummary && <AiSummaryNoteCard note={aiSummary} />}
                     {notes.map((note) => (
                       <div
                         key={note.id}

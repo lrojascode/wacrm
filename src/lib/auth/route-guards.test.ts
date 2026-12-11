@@ -56,6 +56,7 @@ const UNAUTHENTICATED_BY_DESIGN: Record<string, string> = {
   "automations/cron/route.ts": "Cron — x-cron-secret header",
   "flows/cron/route.ts": "Cron — x-cron-secret header",
   "ads/sync/route.ts": "Cron — x-cron-secret header",
+  "ai/summary/cron/route.ts": "AI summary cron — x-cron-secret header",
 };
 
 function listRouteFiles(dir: string): string[] {

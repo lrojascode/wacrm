@@ -104,11 +104,10 @@ export async function retrieveKnowledge(
   db: SupabaseClient,
   accountId: string,
   config: Pick<AiConfig, 'embeddingsApiKey'>,
-  queryText: string,
+  queryText: string | (() => Promise<string>),
   k = 5,
 ): Promise<string[]> {
-  const query = queryText.trim()
-  if (!query || k <= 0) return []
+  if (k <= 0 || (typeof queryText === 'string' && !queryText.trim())) return []
 
   // Skip everything when the account has no knowledge base — otherwise
   // every draft / auto-reply would pay for a query embedding + two RPCs
@@ -123,6 +122,9 @@ export async function retrieveKnowledge(
   } catch {
     return []
   }
+
+  const query = (typeof queryText === 'string' ? queryText : await queryText()).trim()
+  if (!query) return []
 
   const picked = new Map<string, string>() // id → content, preserves order
 

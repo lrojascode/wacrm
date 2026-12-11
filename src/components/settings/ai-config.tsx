@@ -27,6 +27,14 @@ import {
 import { SettingsPanelHead } from './settings-panel-head';
 import { AiKnowledgeCard } from './ai-knowledge';
 import { AI_PROVIDER_DEFAULT_MODEL } from '@/lib/ai/defaults';
+import {
+  DEFAULT_AI_ACCOUNT_SETTINGS,
+  MAX_AI_CONTEXT_MESSAGES,
+  MAX_AUTO_REPLIES_PER_CONVERSATION,
+  isAiSummaryTimeZone,
+  readAiAccountSettings,
+  type AiAccountSettings,
+} from '@/lib/ai/settings';
 import type { AiProvider } from '@/lib/ai/types';
 import type { AccountMember } from '@/types';
 import { fetchAccountMembers, memberLabel } from '@/lib/account/members';
@@ -48,12 +56,49 @@ const KEY_PLACEHOLDER: Record<AiProvider, string> = {
   anthropic: 'sk-ant-...',
 };
 
+const REPLY_ATTACHMENT_SETTINGS = ['replyReadImages', 'replyReadPdfs'] as const;
+const SUMMARY_SETTINGS = [
+  'summaryReadImages',
+  'summaryReadPdfs',
+  'summaryOnClose',
+  'summaryDailyEnabled',
+] as const;
+
+function newAccountSettings(): AiAccountSettings {
+  return {
+    ...DEFAULT_AI_ACCOUNT_SETTINGS,
+    summaryTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  };
+}
+
+function SettingToggle({
+  id,
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <Label htmlFor={id}>{label}</Label>
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
 export function AiConfig() {
   const { accountId, accountRole, profileLoading } = useAuth();
   const canEdit = accountRole ? canEditSettings(accountRole) : false;
   const t = useTranslations('Settings.aiConfig');
 
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -71,7 +116,7 @@ export function AiConfig() {
   const [systemPrompt, setSystemPrompt] = useState('');
   const [isActive, setIsActive] = useState(false);
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(false);
-  const [maxPerConversation, setMaxPerConversation] = useState(3);
+  const [settings, setSettings] = useState(DEFAULT_AI_ACCOUNT_SETTINGS);
   // Empty string = leave unassigned (shared queue).
   const [handoffAgentId, setHandoffAgentId] = useState('');
   const [members, setMembers] = useState<AccountMember[]>([]);
@@ -81,38 +126,44 @@ export function AiConfig() {
   // refetches instead of showing the previous account's config. Mirrors
   // the loadedAccountIdRef pattern in whatsapp-config.tsx.
   const loadedAccountIdRef = useRef<string | null>(null);
+  const requestIdRef = useRef(0);
 
   const fetchConfig = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
+    setLoadFailed(false);
     try {
       const res = await fetch('/api/ai/config');
       const data = await res.json();
+      if (requestId !== requestIdRef.current) return;
       if (!res.ok) {
+        setLoadFailed(true);
         toast.error(data.error ?? t('loadFailed'));
         return;
       }
-      if (data.configured) {
-        setConfigured(true);
-        setProvider(data.provider);
-        setModel(data.model);
-        setSystemPrompt(data.system_prompt ?? '');
-        setIsActive(data.is_active);
-        setAutoReplyEnabled(data.auto_reply_enabled);
-        setMaxPerConversation(data.auto_reply_max_per_conversation ?? 3);
-        setHandoffAgentId(data.handoff_agent_id ?? '');
-        setHasStoredKey(Boolean(data.has_key));
-        setApiKey(data.has_key ? MASKED_KEY : '');
-        setKeyEdited(false);
-        setHasStoredEmbeddingsKey(Boolean(data.has_embeddings_key));
-        setEmbeddingsKey(data.has_embeddings_key ? MASKED_KEY : '');
-        setEmbeddingsKeyEdited(false);
-      }
+      const hasConfig = data.configured === true;
+      setConfigured(hasConfig);
+      setProvider(hasConfig ? data.provider : 'openai');
+      setModel(hasConfig ? data.model : AI_PROVIDER_DEFAULT_MODEL.openai);
+      setSystemPrompt(data.system_prompt ?? '');
+      setIsActive(data.is_active === true);
+      setAutoReplyEnabled(data.auto_reply_enabled === true);
+      setSettings(hasConfig ? readAiAccountSettings(data) : newAccountSettings());
+      setHandoffAgentId(data.handoff_agent_id ?? '');
+      setHasStoredKey(Boolean(data.has_key));
+      setApiKey(data.has_key ? MASKED_KEY : '');
+      setKeyEdited(false);
+      setHasStoredEmbeddingsKey(Boolean(data.has_embeddings_key));
+      setEmbeddingsKey(data.has_embeddings_key ? MASKED_KEY : '');
+      setEmbeddingsKeyEdited(false);
     } catch {
+      if (requestId !== requestIdRef.current) return;
+      setLoadFailed(true);
       toast.error(t('loadFailed'));
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!accountId || loadedAccountIdRef.current === accountId) return;
@@ -141,6 +192,11 @@ export function AiConfig() {
   const embeddingsKeyPayload = () =>
     embeddingsKeyEdited ? embeddingsKey.trim() || null : undefined;
 
+  const setSetting = <Key extends keyof AiAccountSettings>(
+    key: Key,
+    value: AiAccountSettings[Key],
+  ) => setSettings((previous) => ({ ...previous, [key]: value }));
+
   const buildBody = () => ({
     provider,
     model: model.trim(),
@@ -149,7 +205,16 @@ export function AiConfig() {
     system_prompt: systemPrompt.trim() || null,
     is_active: isActive,
     auto_reply_enabled: autoReplyEnabled,
-    auto_reply_max_per_conversation: maxPerConversation,
+    auto_reply_max_per_conversation: settings.autoReplyMaxPerConversation,
+    context_messages: settings.contextMessages,
+    reply_read_images: settings.replyReadImages,
+    reply_read_pdfs: settings.replyReadPdfs,
+    summary_read_images: settings.summaryReadImages,
+    summary_read_pdfs: settings.summaryReadPdfs,
+    summary_on_close: settings.summaryOnClose,
+    summary_daily_enabled: settings.summaryDailyEnabled,
+    summary_daily_time: settings.summaryDailyTime || DEFAULT_AI_ACCOUNT_SETTINGS.summaryDailyTime,
+    summary_time_zone: settings.summaryTimeZone.trim(),
     handoff_agent_id: handoffAgentId || null,
   });
 
@@ -184,6 +249,10 @@ export function AiConfig() {
       toast.error(t('missingApiKey'));
       return;
     }
+    if (!isAiSummaryTimeZone(settings.summaryTimeZone.trim())) {
+      toast.error(t('invalidSummaryTimeZone'));
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch('/api/ai/config', {
@@ -215,8 +284,12 @@ export function AiConfig() {
         setHasStoredKey(false);
         setApiKey('');
         setKeyEdited(false);
+        setHasStoredEmbeddingsKey(false);
+        setEmbeddingsKey('');
+        setEmbeddingsKeyEdited(false);
         setIsActive(false);
         setAutoReplyEnabled(false);
+        setSettings(newAccountSettings());
         setSystemPrompt('');
         setHandoffAgentId('');
       } else {
@@ -233,8 +306,16 @@ export function AiConfig() {
   if (loading || profileLoading) {
     return (
       <div className="flex items-center justify-center py-16 text-muted-foreground">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('loadFailed')} {/* Re-using label or a global one, wait, loading is better. Let's use useTranslations from overview or just hardcode Loading... actually I should add loading to aiConfig */}
-        {/* Wait, I didn't add loading to aiConfig. I'll just use loading. */}
+        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('loading')}
+      </div>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <div role="alert" className="space-y-3">
+        <p>{t('loadFailed')}</p>
+        <Button variant="outline" onClick={() => void fetchConfig()}>{t('retry')}</Button>
       </div>
     );
   }
@@ -444,14 +525,37 @@ export function AiConfig() {
                 id="ai-max"
                 type="number"
                 min={1}
-                max={20}
-                value={maxPerConversation}
+                max={MAX_AUTO_REPLIES_PER_CONVERSATION}
+                value={settings.autoReplyMaxPerConversation}
                 onChange={(e) =>
-                  setMaxPerConversation(
-                    Math.min(20, Math.max(1, Number(e.target.value) || 1)),
+                  setSetting(
+                    'autoReplyMaxPerConversation',
+                    Math.min(MAX_AUTO_REPLIES_PER_CONVERSATION, Math.max(1, Math.floor(Number(e.target.value)) || 1)),
                   )
                 }
                 disabled={disabled || !autoReplyEnabled}
+                className="w-20"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <Label htmlFor="ai-context-messages">{t('contextMessages')}</Label>
+                <p className="text-xs text-muted-foreground">{t('contextMessagesDesc')}</p>
+              </div>
+              <Input
+                id="ai-context-messages"
+                type="number"
+                min={1}
+                max={MAX_AI_CONTEXT_MESSAGES}
+                value={settings.contextMessages}
+                onChange={(e) =>
+                  setSetting(
+                    'contextMessages',
+                    Math.min(MAX_AI_CONTEXT_MESSAGES, Math.max(1, Math.floor(Number(e.target.value)) || 1)),
+                  )
+                }
+                disabled={disabled}
                 className="w-20"
               />
             </div>
@@ -482,6 +586,71 @@ export function AiConfig() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t('replyAttachments')}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {REPLY_ATTACHMENT_SETTINGS.map((key) => (
+              <SettingToggle
+                key={key}
+                id={`ai-${key}`}
+                label={t(key)}
+                checked={settings[key]}
+                disabled={disabled}
+                onChange={(checked) => setSetting(key, checked)}
+              />
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t('summaryTitle')}</CardTitle>
+            <CardDescription>{t('summaryDesc')}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {SUMMARY_SETTINGS.map((key) => (
+              <SettingToggle
+                key={key}
+                id={`ai-${key}`}
+                label={t(key)}
+                checked={settings[key]}
+                disabled={disabled}
+                onChange={(checked) => setSetting(key, checked)}
+              />
+            ))}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="ai-summary-time">{t('summaryDailyTime')}</Label>
+                <Input
+                  id="ai-summary-time"
+                  type="time"
+                  value={settings.summaryDailyTime}
+                  onChange={(e) => setSetting('summaryDailyTime', e.target.value)}
+                  disabled={disabled}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ai-summary-zone">{t('summaryTimeZone')}</Label>
+                <Input
+                  id="ai-summary-zone"
+                  list="ai-summary-zone-options"
+                  value={settings.summaryTimeZone}
+                  onChange={(e) => setSetting('summaryTimeZone', e.target.value)}
+                  disabled={disabled}
+                />
+                <datalist id="ai-summary-zone-options">
+                  <option value="UTC" />
+                  {Intl.supportedValuesOf?.('timeZone').map((zone) => (
+                    <option key={zone} value={zone} />
+                  ))}
+                </datalist>
+              </div>
             </div>
           </CardContent>
         </Card>

@@ -40,15 +40,12 @@ export async function POST(request: Request) {
     }
 
     const messages: ChatMessage[] = rawMessages
-      .filter(
-        (m: unknown): m is ChatMessage =>
-          !!m &&
-          typeof m === 'object' &&
-          ((m as ChatMessage).role === 'user' ||
-            (m as ChatMessage).role === 'assistant') &&
-          typeof (m as ChatMessage).content === 'string' &&
-          (m as ChatMessage).content.trim().length > 0,
-      )
+      .filter((message: unknown): message is ChatMessage => {
+        if (!message || typeof message !== 'object') return false
+        const { role, content } = message as Partial<ChatMessage>
+        return (role === 'user' || role === 'assistant') &&
+          typeof content === 'string' && content.trim().length > 0
+      })
       .slice(-MAX_TURNS)
 
     if (messages.length === 0) {

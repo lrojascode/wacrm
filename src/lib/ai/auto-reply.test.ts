@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { AiConfig } from './types'
+import { DEFAULT_AI_ACCOUNT_SETTINGS } from './settings'
 
 // Shared, hoisted mock state so the module mocks can close over it.
 const h = vi.hoisted(() => ({
@@ -37,13 +38,12 @@ vi.mock('@/lib/supabase/admin', () => ({
         return chain
       }
       // conversations
+      const lookup = {
+        eq: () => lookup,
+        maybeSingle: () => Promise.resolve({ data: h.state.conv, error: null }),
+      }
       return {
-        select: () => ({
-          eq: () => ({
-            maybeSingle: () =>
-              Promise.resolve({ data: h.state.conv, error: null }),
-          }),
-        }),
+        select: () => lookup,
         update: (payload: Record<string, unknown>) => {
           h.state.updatePayload = payload
           return { eq: () => Promise.resolve({ error: null }) }
@@ -68,13 +68,13 @@ const ARGS = {
 
 function aiConfig(overrides: Partial<AiConfig> = {}): AiConfig {
   return {
+    ...DEFAULT_AI_ACCOUNT_SETTINGS,
     provider: 'openai',
     model: 'gpt-test',
     apiKey: 'sk-test',
     systemPrompt: null,
     isActive: true,
     autoReplyEnabled: true,
-    autoReplyMaxPerConversation: 3,
     handoffAgentId: null,
     embeddingsApiKey: null,
     ...overrides,
@@ -99,6 +99,29 @@ beforeEach(() => {
 })
 
 describe('dispatchInboundToAiReply — eligibility gates', () => {
+  it('uses the configured context and attachment settings for a captionless image', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ contextMessages: 50, replyReadPdfs: true }))
+    h.buildConversationContext.mockResolvedValue([{ role: 'user', content: [
+      { type: 'image', mediaType: 'image/jpeg', base64: 'aW1n' },
+    ] }])
+
+    await dispatchInboundToAiReply({ ...ARGS, mediaOnly: 'image' })
+
+    expect(h.buildConversationContext).toHaveBeenCalledWith(expect.anything(), 'conv-1', 50, {
+      accountId: 'acct-1', readImages: true, readPdfs: true,
+    })
+    expect(h.generateReply.mock.calls[0][0].systemPrompt).toContain('ask one specific clarifying question')
+    expect(h.engineSendText).toHaveBeenCalledOnce()
+  })
+
+  it('does not answer a captionless attachment when its type is disabled', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ replyReadImages: false }))
+    await dispatchInboundToAiReply({ ...ARGS, mediaOnly: 'image' })
+    await dispatchInboundToAiReply({ ...ARGS, mediaOnly: 'document' })
+    expect(h.buildConversationContext).not.toHaveBeenCalled()
+    expect(h.generateReply).not.toHaveBeenCalled()
+  })
+
   it('claims a slot and sends on the happy path', async () => {
     await dispatchInboundToAiReply(ARGS)
     expect(h.state.rpcCalls).toEqual([
@@ -178,6 +201,21 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
     expect(h.engineSendText).not.toHaveBeenCalled()
   })
 
+  it.each([
+    { aiReplyCount: 49, sends: true },
+    { aiReplyCount: 50, sends: false },
+  ])('honors a 50-reply cap with $aiReplyCount replies already sent', async ({ aiReplyCount, sends }) => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ autoReplyMaxPerConversation: 50 }))
+    h.state.conv = { ...h.state.conv, ai_reply_count: aiReplyCount }
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledTimes(sends ? 1 : 0)
+    expect(h.state.rpcCalls).toEqual(sends ? [{
+      name: 'claim_ai_reply_slot',
+      args: { conversation_id: 'conv-1', max_replies: 50 },
+    }] : [])
+    expect(h.state.updatePayload).toBeNull()
+  })
+
   it('skips when there is nothing to reply to', async () => {
     h.buildConversationContext.mockResolvedValue([])
     await dispatchInboundToAiReply(ARGS)
@@ -188,6 +226,8 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
 
 describe('dispatchInboundToAiReply — handoff', () => {
   it('disables auto-reply, writes a summary, and does not send on handoff', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ autoReplyMaxPerConversation: 50 }))
+    h.state.conv = { ...h.state.conv, ai_reply_count: 2 }
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
     expect(h.engineSendText).not.toHaveBeenCalled()

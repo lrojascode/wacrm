@@ -8,7 +8,25 @@ import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit
 import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
 import { validateAiCredentials } from '@/lib/ai/validate'
 import { embedTexts } from '@/lib/ai/embeddings'
+import {
+  AI_ACCOUNT_SETTINGS_COLUMNS,
+  DEFAULT_AI_ACCOUNT_SETTINGS,
+  MAX_AI_CONTEXT_MESSAGES,
+  MAX_AUTO_REPLIES_PER_CONVERSATION,
+  isAiSummaryTimeZone,
+  readAiAccountSettings,
+  type AiAccountSettingsRow,
+} from '@/lib/ai/settings'
 import { AiError, type AiProvider } from '@/lib/ai/types'
+
+const BOOLEAN_SETTINGS = [
+  'reply_read_images',
+  'reply_read_pdfs',
+  'summary_read_images',
+  'summary_read_pdfs',
+  'summary_on_close',
+  'summary_daily_enabled',
+] as const
 
 function bad(message: string) {
   return NextResponse.json({ error: message }, { status: 400 })
@@ -30,7 +48,7 @@ export async function GET() {
       // `api_key` is selected only to derive `has_key` — it is stripped
       // out below and never returned to the client.
       .select(
-        'provider, model, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key',
+        `provider, model, system_prompt, is_active, auto_reply_enabled, handoff_agent_id, api_key, embeddings_api_key, ${AI_ACCOUNT_SETTINGS_COLUMNS}` as const,
       )
       .eq('account_id', accountId)
       .maybeSingle()
@@ -91,9 +109,46 @@ export async function POST(request: Request) {
     const isActive = body.is_active === true
     const autoReplyEnabled = body.auto_reply_enabled === true
 
-    let maxPer = Number(body.auto_reply_max_per_conversation)
-    if (!Number.isFinite(maxPer)) maxPer = 3
-    maxPer = Math.min(20, Math.max(1, Math.floor(maxPer)))
+    // Omitted settings preserve the saved values. On a new config the
+    // database supplies the account defaults.
+    const settingsPatch: Partial<AiAccountSettingsRow> = {}
+    if ('auto_reply_max_per_conversation' in body) {
+      const requested = Number(body.auto_reply_max_per_conversation)
+      const maxPer = Number.isFinite(requested)
+        ? requested
+        : DEFAULT_AI_ACCOUNT_SETTINGS.autoReplyMaxPerConversation
+      settingsPatch.auto_reply_max_per_conversation = Math.min(
+        MAX_AUTO_REPLIES_PER_CONVERSATION,
+        Math.max(1, Math.floor(maxPer)),
+      )
+    }
+    if ('context_messages' in body) {
+      const count = body.context_messages
+      if (!Number.isInteger(count) || count < 1 || count > MAX_AI_CONTEXT_MESSAGES) {
+        return bad(`context_messages must be an integer between 1 and ${MAX_AI_CONTEXT_MESSAGES}`)
+      }
+      settingsPatch.context_messages = count
+    }
+    for (const setting of BOOLEAN_SETTINGS) {
+      if (!(setting in body)) continue
+      const value = body[setting]
+      if (typeof value !== 'boolean') return bad(`${setting} must be a boolean`)
+      settingsPatch[setting] = value
+    }
+    if ('summary_daily_time' in body) {
+      const time = body.summary_daily_time
+      if (typeof time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(time)) {
+        return bad('summary_daily_time must be a local time in HH:mm format')
+      }
+      settingsPatch.summary_daily_time = time.slice(0, 5)
+    }
+    if ('summary_time_zone' in body) {
+      const zone = typeof body.summary_time_zone === 'string' ? body.summary_time_zone.trim() : ''
+      if (!isAiSummaryTimeZone(zone)) {
+        return bad('summary_time_zone must be a valid named time zone')
+      }
+      settingsPatch.summary_time_zone = zone
+    }
 
     // Handoff routing target for auto-reply. A non-empty string must be a
     // member of this account (else the conversation would be assigned to a
@@ -158,13 +213,13 @@ export async function POST(request: Request) {
     if (credentialsChanged) {
       try {
         await validateAiCredentials({
+          ...readAiAccountSettings(settingsPatch),
           provider,
           model,
           apiKey: apiKeyPlain,
           systemPrompt,
           isActive,
           autoReplyEnabled,
-          autoReplyMaxPerConversation: maxPer,
           handoffAgentId: null,
           embeddingsApiKey: null,
         })
@@ -204,7 +259,7 @@ export async function POST(request: Request) {
       system_prompt: systemPrompt,
       is_active: isActive,
       auto_reply_enabled: autoReplyEnabled,
-      auto_reply_max_per_conversation: maxPer,
+      ...settingsPatch,
     }
     // Only touch the handoff target when the form actually sent the field,
     // so a partial save (e.g. flipping a toggle) doesn't wipe it.

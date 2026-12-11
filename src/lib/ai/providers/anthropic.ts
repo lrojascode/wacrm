@@ -1,4 +1,4 @@
-import { AiError, type ChatMessage, type ProviderResult } from '../types'
+import { AiError, type ChatContentPart, type ChatMessage, type ProviderResult } from '../types'
 import { MAX_OUTPUT_TOKENS } from '../defaults'
 import {
   mergeConsecutive,
@@ -14,6 +14,15 @@ const ANTHROPIC_VERSION = '2023-06-01'
 interface AnthropicResponse {
   content?: { type?: string; text?: string }[]
   usage?: { input_tokens?: number; output_tokens?: number }
+}
+
+function encodePart(part: ChatContentPart) {
+  if (part.type === 'text') return part
+  return {
+    type: part.type,
+    source: { type: 'base64', media_type: part.mediaType, data: part.base64 },
+    ...(part.type === 'document' ? { title: part.filename } : {}),
+  }
 }
 
 /**
@@ -55,7 +64,10 @@ export async function generateAnthropic(args: ProviderArgs): Promise<ProviderRes
         model,
         system: systemPrompt,
         max_tokens: MAX_OUTPUT_TOKENS,
-        messages: normalizeForAnthropic(messages),
+        messages: normalizeForAnthropic(messages).map(({ role, content }) => ({
+          role,
+          content: typeof content === 'string' ? content : content.map(encodePart),
+        })),
       }),
       signal: AbortSignal.timeout(timeoutMs),
     })

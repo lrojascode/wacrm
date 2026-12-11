@@ -24,6 +24,23 @@ forzarla borrando datos. Recargar sesiones antiguas después del deploy. El cier
 requiere comparar PostgreSQL y ambas sesiones, más iPhone/Android físicos.
 No activar `E2E_PROVIDER_MOCKS` en Coolify ni ejecutar el seed allí.
 
+## Entrega de adjuntos y resúmenes de IA (055 a 058)
+
+1. En una base existente, aplicar `ai-attachments-summaries.sql` antes de
+   desplegar el código. Verificar las cuatro filas nuevas con
+   `check-applied.sql`.
+2. Construir la aplicación con Node 24, la versión usada por CI. El visor
+   de PDF carga el trabajador de renderizado desde la propia aplicación.
+3. Programar una solicitud GET cada minuto a `/api/ai/summary/cron` con el
+   encabezado `x-cron-secret`. Su valor debe coincidir con
+   `AUTOMATION_CRON_SECRET` del servicio. Este proceso encola los resúmenes
+   diarios según el horario de cada cuenta y también procesa los cierres
+   pendientes. Si ya hay un trabajo equivalente, ambos modos lo comparten.
+4. Habilitar los modos de resumen desde los ajustes de IA de la cuenta y
+   comprobar el cierre de un chat de prueba y la llegada de la nota. La
+   primera ejecución diaria incluye chats históricos e inactivos. Si se
+   habilita en una cuenta grande, revisar la cola y el consumo del proveedor.
+
 ## 0. Antes de nada: saber dónde estás
 
 En el editor SQL de cada proyecto de cliente:
@@ -56,7 +73,7 @@ local, no de producción; está explicado en [README.md](README.md#nota-sobre-su
 Un solo archivo, una sola vez:
 
 ```
-docs/deploy/full-install.sql          -- migraciones 001 → 054
+docs/deploy/full-install.sql          -- migraciones 001 → 058
 ```
 
 Pesa ~300 KB. Si el editor se atraganta o reporta un error de sintaxis que no

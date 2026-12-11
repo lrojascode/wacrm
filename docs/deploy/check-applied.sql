@@ -47,6 +47,48 @@ GRANT SELECT, INSERT ON TABLE public.schema_release TO service_role;
 
 WITH checks AS (
   SELECT
+    '055 AI attachment settings' AS release,
+    (SELECT count(*) = 9 FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'ai_configs'
+        AND column_name IN (
+          'context_messages', 'reply_read_images', 'reply_read_pdfs',
+          'summary_read_images', 'summary_read_pdfs', 'summary_on_close',
+          'summary_daily_enabled', 'summary_daily_time', 'summary_time_zone'
+        ))
+      AND EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'public.ai_configs'::regclass
+          AND conname = 'ai_configs_auto_reply_max_per_conversation_check'
+          AND pg_get_constraintdef(oid) LIKE '%50%'
+      ) AS ok,
+    'docs/deploy/ai-attachments-summaries.sql' AS bundle
+  UNION ALL
+  SELECT
+    '056 AI conversation summaries',
+    to_regclass('public.ai_conversation_summaries') IS NOT NULL
+      AND to_regclass('public.ai_summary_content_versions') IS NOT NULL
+      AND to_regprocedure('public.claim_ai_summary_job()') IS NOT NULL
+      AND to_regprocedure('public.enqueue_ai_summary_job(uuid)') IS NOT NULL,
+    'docs/deploy/ai-attachments-summaries.sql'
+  UNION ALL
+  SELECT
+    '057 AI summary scheduling',
+    to_regclass('public.ai_summary_daily_state') IS NOT NULL
+      AND to_regprocedure('public.enqueue_due_ai_summary_jobs(timestamptz,integer)') IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM pg_trigger
+        WHERE NOT tgisinternal AND tgrelid = 'public.conversations'::regclass
+          AND tgname = 'enqueue_ai_summary_on_close'
+      ),
+    'docs/deploy/ai-attachments-summaries.sql'
+  UNION ALL
+  SELECT
+    '058 WhatsApp media lookup',
+    to_regclass('public.idx_messages_whatsapp_media_url') IS NOT NULL,
+    'docs/deploy/ai-attachments-summaries.sql'
+  UNION ALL
+  SELECT
     '054 inbox read state' AS release,
     to_regprocedure('public.acknowledge_inbox_messages(uuid,uuid[])') IS NOT NULL
       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='messages' AND column_name='inbox_unread')

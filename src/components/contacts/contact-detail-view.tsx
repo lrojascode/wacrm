@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
 import { useAuth } from '@/hooks/use-auth';
+import { useAiSummaryNote } from '@/hooks/use-ai-summary-note';
+import { AiSummaryNoteCard } from './ai-summary-note';
 import { formatCurrency } from '@/lib/currency';
 import {
   AUTO_DETECTED_SOURCES,
@@ -92,6 +94,7 @@ export function ContactDetailView({
   const [newNote, setNewNote] = useState('');
   const [savingNote, setSavingNote] = useState(false);
   const [loadingNotes, setLoadingNotes] = useState(false);
+  const { note: aiSummary, loading: loadingAiSummary } = useAiSummaryNote(open ? contactId : null);
 
   // Custom fields tab
   const [customFields, setCustomFields] = useState<CustomField[]>([]);
@@ -635,11 +638,12 @@ export function ContactDetailView({
                 </div>
 
                 <div className="flex-1 overflow-y-auto space-y-2">
-                  {loadingNotes ? (
+                  {aiSummary && <AiSummaryNoteCard note={aiSummary} />}
+                  {loadingNotes || (notes.length === 0 && loadingAiSummary) ? (
                     <div className="flex items-center justify-center py-8">
                       <Loader2 className="size-5 animate-spin text-muted-foreground" />
                     </div>
-                  ) : notes.length === 0 ? (
+                  ) : notes.length === 0 && !aiSummary ? (
                     <p className="text-sm text-muted-foreground text-center py-8">
                       {t('notesTab.noNotes')}
                     </p>
