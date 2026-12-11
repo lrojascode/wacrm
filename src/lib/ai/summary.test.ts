@@ -167,6 +167,10 @@ describe('conversation summary worker', () => {
     expect(inputs[2]).toContain('Final correction')
     expect(inputs).toHaveLength(4)
     expect(inputs.slice(0, 3).every((input) => input.length <= 20_000)).toBe(true)
+    const prompts = mocks.generate.mock.calls.map(([call]) => call.systemPrompt as string)
+    expect(prompts.slice(0, 3).every((prompt) => prompt.includes('for a later merge'))).toBe(true)
+    expect(prompts[3]).toContain('one fact or next action per bullet')
+    expect(prompts[3]).toContain('details from a file only when it clearly relates')
   })
 
   it('respects disabled summary attachments independently from replies', async () => {
@@ -182,6 +186,9 @@ describe('conversation summary worker', () => {
     })
     expect((await runAiSummaryJobs(db)).generated).toBe(1)
     expect(mocks.attachment).not.toHaveBeenCalled()
+    expect(mocks.generate).toHaveBeenCalledWith(expect.objectContaining({
+      systemPrompt: expect.stringContaining('one fact or next action per bullet'),
+    }))
     expect(finish).toHaveBeenCalledWith(expect.objectContaining({ skipped_attachments: [] }))
   })
 
