@@ -3,6 +3,7 @@ import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { validateAiCredentials } from '@/lib/ai/validate'
+import { DEFAULT_AI_ACCOUNT_SETTINGS } from '@/lib/ai/settings'
 import { AiError, type AiProvider } from '@/lib/ai/types'
 
 /**
@@ -64,13 +65,13 @@ export async function POST(request: Request) {
 
     try {
       await validateAiCredentials({
+        ...DEFAULT_AI_ACCOUNT_SETTINGS,
         provider,
         model,
         apiKey: apiKeyPlain,
         systemPrompt: null,
         isActive: true,
         autoReplyEnabled: false,
-        autoReplyMaxPerConversation: 3,
         handoffAgentId: null,
         embeddingsApiKey: null,
       })

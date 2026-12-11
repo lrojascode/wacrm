@@ -1,4 +1,4 @@
-import { AiError, type ProviderResult } from '../types'
+import { AiError, type ChatContentPart, type ProviderResult } from '../types'
 import { MAX_OUTPUT_TOKENS } from '../defaults'
 import {
   mergeConsecutive,
@@ -16,6 +16,26 @@ interface OpenAiResponse {
     prompt_tokens?: number
     completion_tokens?: number
     total_tokens?: number
+  }
+}
+
+function encodePart(part: ChatContentPart) {
+  switch (part.type) {
+    case 'text':
+      return part
+    case 'image':
+      return {
+        type: 'image_url',
+        image_url: { url: `data:${part.mediaType};base64,${part.base64}` },
+      }
+    case 'document':
+      return {
+        type: 'file',
+        file: {
+          filename: part.filename,
+          file_data: `data:${part.mediaType};base64,${part.base64}`,
+        },
+      }
   }
 }
 
@@ -39,7 +59,10 @@ export async function generateOpenAi(args: ProviderArgs): Promise<ProviderResult
         model,
         messages: [
           { role: 'system', content: systemPrompt },
-          ...mergeConsecutive(messages),
+          ...mergeConsecutive(messages).map(({ role, content }) => ({
+            role,
+            content: typeof content === 'string' ? content : content.map(encodePart),
+          })),
         ],
         max_completion_tokens: MAX_OUTPUT_TOKENS,
       }),

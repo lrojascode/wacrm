@@ -1,20 +1,25 @@
 import type { ReactNode } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Contact } from '@/types';
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   signals: [] as AbortSignal[],
+  summary: vi.fn(),
 }));
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
   useLocale: () => 'es',
+  useFormatter: () => ({ dateTime: () => '14 oct 2026' }),
 }));
 vi.mock('@/components/ui/scroll-area', () => ({
   ScrollArea: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ accountId: 'account', isViewer: false }),
+}));
+vi.mock('@/hooks/use-ai-summary-note', () => ({
+  useAiSummaryNote: mocks.summary,
 }));
 vi.mock('@/lib/supabase/client', () => ({
   createClient: () => ({
@@ -58,6 +63,7 @@ function deferred() {
 beforeEach(() => {
   mocks.query.mockReset();
   mocks.signals = [];
+  mocks.summary.mockReset().mockReturnValue({ note: null, loading: false });
 });
 
 it('keeps the panel mounted and never shows the previous contact data during a slow lookup', async () => {
@@ -100,4 +106,22 @@ it('removes loaded notes and note drafts immediately when selecting a different 
   expect(screen.getByTestId('contact-skeleton')).toBeVisible();
   await act(async () => next.resolve());
   expect(screen.getByText('Nota B')).toBeVisible();
+});
+
+it('shows the protected summary beside manual notes and names an unreadable PDF', async () => {
+  const updated_at = '2026-10-14T12:00:00Z';
+  mocks.summary.mockReturnValue({
+    note: { note_text: 'Acordaron diez unidades.', unreadable_attachments: ['cotización.pdf'], updated_at },
+    loading: false,
+  });
+  mocks.query.mockImplementation(async (table: string, id: string) => ({
+    data: table === 'contact_notes' ? [note(id)] : [],
+    error: null,
+  }));
+  render(<ContactSidebar contact={contact('A')} conversationId="A" />);
+  const card = await screen.findByRole('article');
+  expect(within(card).getByText('Acordaron diez unidades.')).toBeVisible();
+  expect(within(card).getByText('cotización.pdf')).toBeVisible();
+  expect(within(card).queryByRole('button')).toBeNull();
+  expect(screen.getByText('Nota A')).toBeVisible();
 });

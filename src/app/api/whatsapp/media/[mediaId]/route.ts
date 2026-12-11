@@ -30,9 +30,8 @@ function mediaFilename(mediaId: string, contentType: string): string {
   return `${safeId}.${ext}`;
 }
 
-// `viewer`: this proxies media the inbox renders, and a viewer can read
-// the inbox. The account scoping below is what keeps it to their own
-// media.
+// A viewer can read inbox media. Check the stored attachment first because
+// multiple CRM accounts can use Meta credentials with access to the same WABA.
 export const GET = withRoute(
   { minRole: 'viewer' },
   async (
@@ -44,10 +43,27 @@ export const GET = withRoute(
     try {
       const { mediaId } = await params;
 
-      if (!mediaId) {
+      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(mediaId)) {
         return NextResponse.json(
-          { error: 'Media ID is required' },
+          { error: 'Invalid media ID' },
           { status: 400 }
+        );
+      }
+
+      const { data: attachment, error: attachmentError } = await supabase
+        .from('messages')
+        .select('id, conversations!inner(account_id)')
+        .eq('media_url', `/api/whatsapp/media/${mediaId}`)
+        .like('media_url', '/api/whatsapp/media/%')
+        .eq('conversations.account_id', accountId)
+        .limit(1)
+        .maybeSingle();
+
+      if (attachmentError) throw attachmentError;
+      if (!attachment) {
+        return NextResponse.json(
+          { error: 'Attachment not found' },
+          { status: 404 }
         );
       }
 
@@ -67,8 +83,19 @@ export const GET = withRoute(
 
       const accessToken = decrypt(config.access_token);
 
-      // Get the download URL from Meta
       const mediaInfo = await getMediaUrl({ mediaId, accessToken });
+
+      // Historical document rows have opaque URLs and may have a caption
+      // instead of a filename. The inbox can check MIME without fetching
+      // the binary until the attachment is opened.
+      if (request.method === 'HEAD') {
+        return new Response(null, {
+          headers: {
+            'Content-Type': mediaInfo.mimeType,
+            'Cache-Control': 'private, no-store',
+          },
+        });
+      }
 
       // Download the binary data
       const { buffer, contentType } = await downloadMedia({
@@ -76,14 +103,15 @@ export const GET = withRoute(
         accessToken,
       });
 
-      const resolvedType =
-        contentType || mediaInfo.mimeType || 'application/octet-stream';
+      const resolvedType = contentType === 'application/octet-stream'
+        ? mediaInfo.mimeType || contentType
+        : contentType;
 
       return new Response(new Uint8Array(buffer), {
         status: 200,
         headers: {
           'Content-Type': resolvedType,
-          'Cache-Control': 'public, max-age=86400',
+          'Cache-Control': 'private, no-store',
           // `inline` so the browser still renders it in the <img>, but the
           // filename is what "Save image as" pre-fills. Without it the save
           // dialog offers the bare media id with no extension.
@@ -99,3 +127,5 @@ export const GET = withRoute(
     }
   }
 );
+
+export const HEAD = GET;

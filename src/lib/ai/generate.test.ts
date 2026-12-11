@@ -1,16 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { generateReply, parseGeneration } from './generate'
 import { AiError, type AiConfig } from './types'
+import { DEFAULT_AI_ACCOUNT_SETTINGS } from './settings'
 
 function config(overrides: Partial<AiConfig> = {}): AiConfig {
   return {
+    ...DEFAULT_AI_ACCOUNT_SETTINGS,
     provider: 'openai',
     model: 'gpt-test',
     apiKey: 'sk-test',
     systemPrompt: null,
     isActive: true,
     autoReplyEnabled: false,
-    autoReplyMaxPerConversation: 3,
     handoffAgentId: null,
     embeddingsApiKey: null,
     ...overrides,
@@ -71,6 +72,49 @@ describe('parseGeneration', () => {
 })
 
 describe('generateReply — OpenAI', () => {
+  it('keeps the caption and retries with a missing-image marker when the model rejects image bytes', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(errResponse(400, { error: { message: 'Image could not be read' } }))
+      .mockResolvedValueOnce(okResponse({ choices: [{ message: { content: '¿Puedes reenviar la foto?' } }] }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const reply = await generateReply({
+      config: config(),
+      systemPrompt: 'sys',
+      retryWithoutRejectedAttachments: true,
+      messages: [{ role: 'user', content: [
+        { type: 'text', text: '¿Tienen esto?' },
+        { type: 'image', mediaType: 'image/png', base64: 'cG5n' },
+      ] }],
+    })
+
+    expect(reply.text).toBe('¿Puedes reenviar la foto?')
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).messages[1]).toEqual({
+      role: 'user', content: '¿Tienen esto?\n[Image attachment was unavailable to read]',
+    })
+  })
+
+  it('serializes both image and PDF data in a valid user input for prior business media', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(okResponse({ choices: [{ message: { content: 'Ok' } }] }))
+    vi.stubGlobal('fetch', fetchMock)
+    await generateReply({
+      config: config(),
+      systemPrompt: 'sys',
+      messages: [
+        { role: 'assistant', content: [{ type: 'document', mediaType: 'application/pdf', filename: 'receipt.pdf', base64: 'cGRm' }] },
+        { role: 'user', content: [{ type: 'image', mediaType: 'image/png', base64: 'cG5n' }] },
+      ],
+    })
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).messages[1]).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: '[Earlier message from the business]' },
+        { type: 'file', file: { filename: 'receipt.pdf', file_data: 'data:application/pdf;base64,cGRm' } },
+        { type: 'image_url', image_url: { url: 'data:image/png;base64,cG5n' } },
+      ],
+    })
+  })
+
   it('calls the chat completions endpoint and returns the reply', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       okResponse({
@@ -129,6 +173,26 @@ describe('generateReply — OpenAI', () => {
 })
 
 describe('generateReply — Anthropic', () => {
+  it('serializes images and PDFs with Anthropic base64 source blocks', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(okResponse({ content: [{ type: 'text', text: 'Ok' }] }))
+    vi.stubGlobal('fetch', fetchMock)
+    await generateReply({
+      config: config({ provider: 'anthropic' }),
+      systemPrompt: 'sys',
+      messages: [{ role: 'user', content: [
+        { type: 'image', mediaType: 'image/jpeg', base64: 'anBn' },
+        { type: 'document', mediaType: 'application/pdf', filename: 'receipt.pdf', base64: 'cGRm' },
+      ] }],
+    })
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).messages[0]).toEqual({
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'anBn' } },
+        { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: 'cGRm' }, title: 'receipt.pdf' },
+      ],
+    })
+  })
+
   it('calls the messages endpoint with the version header and parses text blocks', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       okResponse({

@@ -1,12 +1,19 @@
 # Estado de vulnerabilidades de dependencias
 
-**Última actualización:** 2026-10-06 · **Comandos de referencia:** `pnpm audit --prod` y `pnpm audit:ci`
+**Última actualización:** 2026-12-10 · **Comandos de referencia:** `pnpm audit --prod` y `pnpm audit:ci`
 **Tareas relacionadas:** P0-DEP-01 (✅) · P0-DEP-02 (✅) · P0-DEP-03 (✅) · P0-DEP-04 (✅)
 **Spec:** [`docs/spec-endurecimiento-piloto.md`](../spec-endurecimiento-piloto.md)
 
 Este documento registra los advisories que **permanecen abiertos a propósito**, con su justificación y su condición de cierre. Un advisory sin entrada aquí es un fallo de proceso, no una excepción aceptada.
 
-## Estado vigente para el despliegue del arreglo del Inbox
+## Entrega de adjuntos y resúmenes de IA
+
+- Next.js se actualiza a **16.4.5**. También se corrigen transitivos de ESLint
+  y de las herramientas de pruebas, y el CLI de shadcn pasa a **4.24.1**.
+- El control `pnpm audit:ci` sigue bloqueando avisos altos o críticos.
+  Se retira la excepción caducada de `braces`, que ya no figura en la auditoría.
+
+## Historial del despliegue del arreglo del Inbox
 
 - `pnpm audit --prod`: **ninguna vulnerabilidad conocida**.
 - `pnpm audit:ci`: aprobado con **una excepción temporal de desarrollo**.

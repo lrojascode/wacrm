@@ -704,11 +704,6 @@ async function processMessage(
   // (see supabase/migrations/001_initial_schema.sql):
   //   conversation_id, sender_type, content_type, content_text,
   //   media_url, template_name, message_id, status, created_at
-  // `mediaType` is intentionally unused — the schema has no media_type
-  // column; the MIME type is only used to construct the proxy URL during
-  // parseMessageContent. Silence the unused-var warning:
-  void mediaType
-
   // The messages.content_type CHECK constraint (widened in migration 010
   // to add 'interactive' for button/list taps) allows:
   //   text, image, document, audio, video, location, template, interactive
@@ -865,17 +860,19 @@ async function processMessage(
     }).catch((err) => console.error('[automations] dispatch failed:', err))
   }
 
-  // AI auto-reply. Runs only for plain-text inbound the deterministic
-  // flow runner did NOT consume (flows win over the LLM), and only when
-  // the account has enabled it. Awaited inside `after()` (same reason as
-  // the webhook dispatch below); `dispatchInboundToAiReply` owns its
-  // eligibility gates + try/catch and never throws.
-  if (!flowConsumed && !interactiveReplyId && inboundText.trim()) {
+  // AI auto-reply also handles captionless images and PDFs. The agent
+  // checks the account's media settings before replying to those events.
+  const imageOnly = message.type === 'image' && !inboundText.trim()
+  const pdfOnly = message.type === 'document' && !message.document?.caption?.trim() &&
+    (mediaType?.split(';')[0].trim().toLowerCase() === 'application/pdf' ||
+      /\.pdf$/i.test(message.document?.filename ?? ''))
+  if (!flowConsumed && !interactiveReplyId && (inboundText.trim() || imageOnly || pdfOnly)) {
     await dispatchInboundToAiReply({
       accountId,
       conversationId: conversation.id,
       contactId: contactRecord.id,
       configOwnerUserId,
+      ...(imageOnly ? { mediaOnly: 'image' } : pdfOnly ? { mediaOnly: 'document' } : {}),
     })
   }
 
@@ -911,16 +908,19 @@ async function parseMessageContent(
    */
   interactiveReplyId: string | null
 }> {
-  // getMediaUrl signature is (mediaId, accessToken) — earlier code had
-  // the args swapped, so every verification hit an invalid Meta URL and
-  // fell through to the catch block, leaving mediaUrl as null. That's
-  // why images showed up as empty bubbles in the inbox.
+  // The authenticated webhook already supplies these opaque IDs. Keep
+  // image/document references even if the CDN is momentarily unavailable.
+  const mediaPath = (id: string) =>
+    /^[a-zA-Z0-9_-]{1,128}$/.test(id) ? `/api/whatsapp/media/${id}` : null
+
   const verifyAndBuildUrl = async (
     mediaId: string
   ): Promise<string | null> => {
+    const path = mediaPath(mediaId)
+    if (!path) return null
     try {
       await getMediaUrl({ mediaId, accessToken })
-      return `/api/whatsapp/media/${mediaId}`
+      return path
     } catch (error) {
       console.error(
         `Failed to verify media ${mediaId} with Meta:`,
@@ -948,7 +948,7 @@ async function parseMessageContent(
         return {
           ...empty,
           contentText: message.image.caption || null,
-          mediaUrl: await verifyAndBuildUrl(message.image.id),
+          mediaUrl: mediaPath(message.image.id),
           mediaType: message.image.mime_type,
         }
       }
@@ -971,7 +971,7 @@ async function parseMessageContent(
           ...empty,
           contentText:
             message.document.caption || message.document.filename || null,
-          mediaUrl: await verifyAndBuildUrl(message.document.id),
+          mediaUrl: mediaPath(message.document.id),
           mediaType: message.document.mime_type,
         }
       }

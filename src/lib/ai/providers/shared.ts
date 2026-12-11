@@ -1,4 +1,4 @@
-import { AiError, type AiUsage, type ChatMessage } from '../types'
+import { AiError, type AiUsage, type ChatContentPart, type ChatMessage } from '../types'
 
 // ============================================================
 // Bits shared by the OpenAI + Anthropic adapters.
@@ -90,6 +90,13 @@ export async function providerHttpError(
   })
 }
 
+/** These validation statuses can reject an individual media payload.
+ * Auth, rate limits and provider outages keep their original behavior. */
+export function isProviderContentRejection(error: unknown): boolean {
+  return error instanceof AiError && error.code === 'provider_error' &&
+    /\((400|413|415|422)\)/.test(error.message)
+}
+
 /**
  * Collapse consecutive same-role turns into one (joined with blank
  * lines). Anthropic requires strictly alternating roles; merging is
@@ -97,13 +104,28 @@ export async function providerHttpError(
  */
 export function mergeConsecutive(messages: ChatMessage[]): ChatMessage[] {
   const out: ChatMessage[] = []
-  for (const m of messages) {
+  for (const message of messages) {
+    // Both providers expect attachments as user inputs. Keep the sender
+    // explicit when quoting a historical attachment sent by the business.
+    const m: ChatMessage = message.role === 'assistant' &&
+        Array.isArray(message.content) && message.content.some((part) => part.type !== 'text')
+      ? {
+          role: 'user',
+          content: [{ type: 'text', text: '[Earlier message from the business]' }, ...message.content],
+        }
+      : message
     const last = out[out.length - 1]
     if (last && last.role === m.role) {
-      last.content = `${last.content}\n\n${m.content}`
+      last.content = typeof last.content === 'string' && typeof m.content === 'string'
+        ? `${last.content}\n\n${m.content}`
+        : [...contentParts(last.content), ...contentParts(m.content)]
     } else {
       out.push({ role: m.role, content: m.content })
     }
   }
   return out
+}
+
+function contentParts(content: ChatMessage['content']): ChatContentPart[] {
+  return typeof content === 'string' ? [{ type: 'text', text: content }] : content
 }

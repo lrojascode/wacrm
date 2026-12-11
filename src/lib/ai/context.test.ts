@@ -1,6 +1,10 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildConversationContext } from './context'
+import { resolveAiAttachment } from './attachments'
+
+vi.mock('./attachments', () => ({ resolveAiAttachment: vi.fn() }))
+afterEach(() => vi.clearAllMocks())
 
 /** Minimal fake matching the query chain in buildConversationContext:
  *  from().select().eq().eq().order().limit() → { data, error }. */
@@ -9,6 +13,7 @@ function fakeDb(rows: unknown[]): SupabaseClient {
     from: () => chain,
     select: () => chain,
     eq: () => chain,
+    in: () => chain,
     order: () => chain,
     limit: () => Promise.resolve({ data: rows, error: null }),
   }
@@ -16,6 +21,38 @@ function fakeDb(rows: unknown[]): SupabaseClient {
 }
 
 describe('buildConversationContext', () => {
+  it('omits disabled PDFs and keeps captionless customer images as binary parts', async () => {
+    const image = { type: 'image' as const, mediaType: 'image/png' as const, base64: 'cG5n' }
+    vi.mocked(resolveAiAttachment).mockResolvedValue(image)
+    const db = fakeDb([
+      { sender_type: 'customer', content_type: 'image', content_text: null, media_url: '/api/whatsapp/media/1001' },
+      { sender_type: 'customer', content_type: 'document', content_text: 'readme.pdf', media_url: '/api/whatsapp/media/1000' },
+      { sender_type: 'agent', content_type: 'text', content_text: 'A prior reply' },
+    ])
+
+    const out = await buildConversationContext(db, 'conv-1', 9, {
+      accountId: 'acct', readImages: true, readPdfs: false,
+    })
+
+    expect(out).toEqual([{ role: 'assistant', content: 'A prior reply' }, { role: 'user', content: [image] }])
+    expect(resolveAiAttachment).toHaveBeenCalledOnce()
+    expect(resolveAiAttachment).toHaveBeenCalledWith(db, 'acct', expect.objectContaining({
+      media_url: '/api/whatsapp/media/1001',
+    }), expect.any(AbortSignal))
+  })
+
+  it('gives the model an unavailable attachment marker and preserves its caption', async () => {
+    vi.mocked(resolveAiAttachment).mockResolvedValue(null)
+    const out = await buildConversationContext(fakeDb([
+      { sender_type: 'customer', content_type: 'document', content_text: 'Can you check this?', media_url: '/api/whatsapp/media/1000' },
+    ]), 'conv-1', 9, { accountId: 'acct', readImages: false, readPdfs: true })
+
+    expect(out).toEqual([{
+      role: 'user',
+      content: '[Document attachment was unavailable to read]\nCan you check this?',
+    }])
+  })
+
   it('maps sender_type to role and returns chronological order', async () => {
     // DB returns newest-first (created_at DESC); the fn reverses it.
     const rows = [

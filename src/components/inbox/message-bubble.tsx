@@ -8,7 +8,6 @@ import {
   Check,
   CheckCheck,
   XCircle,
-  FileText,
   MapPin,
   LayoutTemplate,
   ImageOff,
@@ -23,6 +22,7 @@ import { ReplyQuote } from "./reply-quote";
 import { MessageReactions } from "./message-reactions";
 import { InteractivePreview } from "@/components/interactive/interactive-preview";
 import { ImageLightbox } from "./image-lightbox";
+import { DocumentAttachment } from "./document-attachment";
 import { useTranslations } from "next-intl";
 
 interface MessageBubbleProps {
@@ -182,17 +182,7 @@ function MessageContent({ message, t }: { message: Message, t: ReturnType<typeof
         return <MediaUnavailable label={message.content_text || t("document")} t={t} />;
       }
       return (
-        <a
-          href={message.media_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm hover:bg-muted"
-        >
-          <FileText className="h-5 w-5 shrink-0 text-muted-foreground" />
-          <span className="truncate">
-            {message.content_text || t("document")}
-          </span>
-        </a>
+        <DocumentAttachment url={message.media_url} label={message.content_text || t("document")} />
       );
 
     case "template":

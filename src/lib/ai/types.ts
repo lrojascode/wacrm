@@ -1,3 +1,5 @@
+import type { AiAccountSettings } from './settings'
+
 // ============================================================
 // Shared types for the AI reply assistant (bring-your-own-key).
 //
@@ -13,14 +15,13 @@ export type AiProvider = 'openai' | 'anthropic'
  * `loadAiConfig` — `apiKey` is the plaintext BYO provider key
  * (stored AES-256-GCM-encrypted at rest).
  */
-export interface AiConfig {
+export interface AiConfig extends AiAccountSettings {
   provider: AiProvider
   model: string
   apiKey: string
   systemPrompt: string | null
   isActive: boolean
   autoReplyEnabled: boolean
-  autoReplyMaxPerConversation: number
   /** Where auto-reply hands a conversation off when the model bails: an
    *  agent's `auth.users.id`, or null to leave it unassigned (drop into
    *  the shared queue). */
@@ -31,10 +32,17 @@ export interface AiConfig {
   embeddingsApiKey: string | null
 }
 
+export type AiImageMediaType = 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp'
+
+export type ChatContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image'; mediaType: AiImageMediaType; base64: string }
+  | { type: 'document'; mediaType: 'application/pdf'; base64: string; filename: string }
+
 /** A single conversation turn in the shape both providers accept. */
 export interface ChatMessage {
   role: 'user' | 'assistant'
-  content: string
+  content: string | ChatContentPart[]
 }
 
 /**

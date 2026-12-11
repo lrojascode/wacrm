@@ -36,6 +36,7 @@ interface UsageResponse {
     total_tokens: number;
   };
   by_mode: {
+    summary: { calls: number; tokens: number };
     auto_reply: { calls: number; tokens: number };
     draft: { calls: number; tokens: number };
   };
@@ -113,8 +114,8 @@ export function AiUsageCard() {
               <BarChart3 className="h-4 w-4 text-primary" /> Token usage
             </CardTitle>
             <CardDescription>
-              Tokens spent on your provider key by drafts and the auto-reply
-              bot. Counts only — no message content is stored here.
+              Token counts for drafts, automatic replies, and conversation
+              summaries billed to your provider key.
             </CardDescription>
           </div>
           <Select
@@ -142,12 +143,12 @@ export function AiUsageCard() {
             <BarChart3 className="h-8 w-8 opacity-40" />
             <p>No AI usage in the last {data.window_days} days yet.</p>
             <p className="text-xs">
-              This fills in as the assistant drafts and auto-replies.
+              Drafts, automatic replies, and summaries will appear here.
             </p>
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
               <Stat label="Total tokens" value={formatCompactNumber(data.totals.total_tokens)} />
               <Stat label="LLM calls" value={String(data.totals.calls)} />
               <Stat
@@ -160,6 +161,7 @@ export function AiUsageCard() {
                 value={formatCompactNumber(data.by_mode.draft.tokens)}
                 icon={PencilLine}
               />
+              <Stat label="Summaries" value={formatCompactNumber(data.by_mode.summary.tokens)} />
             </div>
 
             <div>

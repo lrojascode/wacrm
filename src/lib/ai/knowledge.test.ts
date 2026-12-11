@@ -84,6 +84,19 @@ describe('retrieveKnowledge', () => {
     expect(state.rpcCalls).toEqual([])
   })
 
+  it('only expands a visual search query when the account has indexed knowledge', async () => {
+    const { db, state } = makeDb()
+    const query = vi.fn().mockResolvedValue('ACME Model S1')
+    state.chunkCount = 0
+    await retrieveKnowledge(db, 'acct', { embeddingsApiKey: null }, query)
+    expect(query).not.toHaveBeenCalled()
+
+    state.chunkCount = 1
+    state.ftsByQuery['ACME Model S1'] = [{ id: 's1', content: 'Model S1' }]
+    expect(await retrieveKnowledge(db, 'acct', { embeddingsApiKey: null }, query)).toEqual(['Model S1'])
+    expect(query).toHaveBeenCalledOnce()
+  })
+
   it('uses lexical FTS only when there is no embeddings key', async () => {
     const { db, state } = makeDb()
     state.fts = [{ id: 'f1', content: 'F1' }]

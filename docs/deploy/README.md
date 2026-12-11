@@ -20,6 +20,14 @@ históricos válidos y añade reconocimientos por mensaje. No usar un reset ni
 poner los contadores en cero. El preflight, compatibilidad y verificaciones
 están en [inbox-unread-and-mobile.md](../testing/inbox-unread-and-mobile.md).
 
+## Adjuntos y resúmenes de IA
+
+En una base existente, aplicar `ai-attachments-summaries.sql` antes de
+actualizar la aplicación. El bundle añade los ajustes de IA por cuenta,
+las notas protegidas y los trabajos de resumen. Cada cuenta puede activar
+los resúmenes diarios y al cierre de forma independiente. Usar Node 24
+para construir y probar esta entrega, igual que en CI.
+
 ## Cuál usar
 
 | Situación | Archivo |
@@ -30,7 +38,7 @@ están en [inbox-unread-and-mobile.md](../testing/inbox-unread-and-mobile.md).
 
 ### `full-install.sql` — instalación nueva
 
-Contiene las 54 migraciones (001 a 054) en orden, en un solo archivo. Es lo
+Contiene las 58 migraciones (001 a 058) en orden, en un solo archivo. Es lo
 que hay que correr cuando se levanta el CRM en una cuenta de Supabase nueva:
 otro cliente, otro entorno, una migración de proveedor.
 
@@ -108,7 +116,7 @@ TITLE="full install (fresh deployment, all migrations)" \
   ./scripts/deploy/bundle-migrations.sh docs/deploy/full-install.sql \
   001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 \
   021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 \
-  041 042 043 044 045 046 047 048 049 050 051 052 053 054
+  041 042 043 044 045 046 047 048 049 050 051 052 053 054 055 056 057 058
 ```
 
 3. Añadir la fila correspondiente en `check-applied.sql`, detectando algo que

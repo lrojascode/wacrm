@@ -8,6 +8,7 @@ import {
 import { HANDOFF_SENTINEL, aiRequestTimeoutMs } from './defaults'
 import { generateOpenAi } from './providers/openai'
 import { generateAnthropic } from './providers/anthropic'
+import { isProviderContentRejection } from './providers/shared'
 
 export interface GenerateArgs {
   config: AiConfig
@@ -15,6 +16,9 @@ export interface GenerateArgs {
   systemPrompt: string
   /** Recent conversation turns, oldest first. */
   messages: ChatMessage[]
+  /** Let a customer-facing reply ask for a clearer attachment when the
+   *  configured model rejects the bytes. Summaries track this separately. */
+  retryWithoutRejectedAttachments?: boolean
 }
 
 /**
@@ -23,7 +27,7 @@ export interface GenerateArgs {
  * of the raw text. Throws `AiError` on any provider/network failure.
  */
 export async function generateReply(args: GenerateArgs): Promise<GenerateResult> {
-  const { config, systemPrompt, messages } = args
+  const { config, systemPrompt, messages, retryWithoutRejectedAttachments } = args
   const timeoutMs = aiRequestTimeoutMs()
   const providerArgs = {
     apiKey: config.apiKey,
@@ -33,21 +37,32 @@ export async function generateReply(args: GenerateArgs): Promise<GenerateResult>
     timeoutMs,
   }
 
-  let result: { text: string; usage: AiUsage | null }
-  switch (config.provider) {
-    case 'openai':
-      result = await generateOpenAi(providerArgs)
-      break
-    case 'anthropic':
-      result = await generateAnthropic(providerArgs)
-      break
-    default:
-      throw new AiError(`Unsupported AI provider: ${config.provider}`, {
-        code: 'unsupported_provider',
-        status: 400,
-      })
+  const generate = config.provider === 'openai' ? generateOpenAi
+    : config.provider === 'anthropic' ? generateAnthropic : null
+  if (!generate) {
+    throw new AiError(`Unsupported AI provider: ${config.provider}`, {
+      code: 'unsupported_provider',
+      status: 400,
+    })
   }
 
+  const result = await generate(providerArgs).catch((error) => {
+    if (!retryWithoutRejectedAttachments || !isProviderContentRejection(error) ||
+      !messages.some((message) => Array.isArray(message.content) &&
+        message.content.some((part) => part.type !== 'text'))) throw error
+
+    return generate({
+      ...providerArgs,
+      messages: messages.map(({ role, content }) => ({
+        role,
+        content: typeof content === 'string'
+          ? content
+          : content.map((part) => part.type === 'text'
+            ? part.text
+            : `[${part.type === 'image' ? 'Image' : 'Document'} attachment was unavailable to read]`).join('\n'),
+      })),
+    })
+  })
   return parseGeneration(result.text, result.usage)
 }
 

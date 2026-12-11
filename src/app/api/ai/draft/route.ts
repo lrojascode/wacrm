@@ -6,10 +6,10 @@ import { buildConversationContext } from '@/lib/ai/context'
 import { retrieveKnowledge } from '@/lib/ai/knowledge'
 import { generateReply } from '@/lib/ai/generate'
 import { buildSystemPrompt } from '@/lib/ai/defaults'
-import { latestUserMessage } from '@/lib/ai/query'
+import { replyKnowledgeQuery } from '@/lib/ai/query'
 import { logAiUsage } from '@/lib/ai/usage'
 import { supabaseAdmin } from '@/lib/supabase/admin'
-import { AiError } from '@/lib/ai/types'
+import { AiError, type AiUsage } from '@/lib/ai/types'
 
 /**
  * POST /api/ai/draft  (agent+)
@@ -76,7 +76,11 @@ export async function POST(request: Request) {
       )
     }
 
-    const messages = await buildConversationContext(supabase, conversationId)
+    const messages = await buildConversationContext(supabase, conversationId, config.contextMessages, {
+      accountId,
+      readImages: config.replyReadImages,
+      readPdfs: config.replyReadPdfs,
+    })
     // Nothing to draft from — a brand-new thread with no customer text
     // would otherwise produce a nonsensical reply-to-nothing.
     if (messages.length === 0) {
@@ -89,13 +93,30 @@ export async function POST(request: Request) {
       )
     }
 
+    const recordUsage = (usage: AiUsage | null) => {
+      // The session role can't insert usage logs, and an unavailable
+      // service client must not take down the draft.
+      try {
+        void logAiUsage(supabaseAdmin(), {
+          accountId,
+          conversationId,
+          mode: 'draft',
+          provider: config.provider,
+          model: config.model,
+          usage,
+        })
+      } catch (logErr) {
+        console.error('[ai/draft] usage log skipped:', logErr)
+      }
+    }
+
     // Ground the draft in the account's knowledge base (best-effort —
     // returns [] when there's no KB or retrieval fails).
     const knowledge = await retrieveKnowledge(
       supabase,
       accountId,
       config,
-      latestUserMessage(messages),
+      replyKnowledgeQuery(messages, config, recordUsage),
     )
 
     const systemPrompt = buildSystemPrompt({
@@ -104,27 +125,11 @@ export async function POST(request: Request) {
       knowledge,
     })
 
-    const { text, handoff, usage } = await generateReply({ config, systemPrompt, messages })
+    const { text, handoff, usage } = await generateReply({
+      config, systemPrompt, messages, retryWithoutRejectedAttachments: true,
+    })
 
-    // Record spend on the account's BYO key. Best-effort + via the
-    // service role (the log has no `authenticated` INSERT policy). This
-    // must not fail or delay the draft the agent is waiting on, so:
-    //  - the whole thing is wrapped (constructing the admin client throws
-    //    if the service-role key is unset — that must not 500 the draft);
-    //  - it's fire-and-forget (`void`), not awaited, so the response
-    //    isn't held for a DB round-trip.
-    try {
-      void logAiUsage(supabaseAdmin(), {
-        accountId,
-        conversationId,
-        mode: 'draft',
-        provider: config.provider,
-        model: config.model,
-        usage,
-      })
-    } catch (logErr) {
-      console.error('[ai/draft] usage log skipped:', logErr)
-    }
+    recordUsage(usage)
 
     // Account prompts can accidentally request the auto-reply sentinel even
     // in draft mode. Never report success with an empty draft after stripping it.

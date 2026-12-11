@@ -1,4 +1,5 @@
 import type { ChatMessage } from './types'
+import { messageText } from './query'
 
 /** Longest the quoted customer message runs before we ellipsize it —
  *  keeps the internal note to a glanceable one-liner. */
@@ -23,9 +24,10 @@ export function buildHandoffSummary(args: {
 }): string {
   const { messages, replyCount } = args
 
-  const lastCustomer = [...messages]
-    .reverse()
-    .find((m) => m.role === 'user' && m.content.trim())
+  const lastCustomer = messages
+    .filter((message) => message.role === 'user')
+    .map((message) => messageText(message.content).trim())
+    .findLast(Boolean)
 
   const replies =
     replyCount === 0
@@ -36,7 +38,7 @@ export function buildHandoffSummary(args: {
 
   if (!lastCustomer) return base
 
-  const quote = truncate(lastCustomer.content.trim(), MAX_QUOTE_LEN)
+  const quote = truncate(lastCustomer, MAX_QUOTE_LEN)
   return `${base} Last customer message: “${quote}”`
 }
 
