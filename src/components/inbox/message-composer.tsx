@@ -772,7 +772,7 @@ export function MessageComposer({
   // ---- Render --------------------------------------------------------
 
   return (
-    <div data-composer className="border-border bg-card min-w-0 shrink-0 border-t p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3 max-lg:bg-background short:landscape:max-lg:py-1">
+    <div data-composer className="border-border bg-card min-w-0 shrink-0 border-t p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3 max-lg:bg-background lg:@container/composer short:landscape:max-lg:py-1">
       {!draft && !recording && (
         <div className="text-muted-foreground -mt-1 mb-1 flex min-h-9 items-center justify-between gap-2 px-1 text-[11px] lg:hidden short:landscape:hidden">
           <span className="flex min-w-0 items-center gap-1.5"><Phone aria-hidden className="text-success size-3.5 shrink-0" /> <span className="truncate">WhatsApp</span>{sessionTimer && <> · {sessionTimer}</>}</span>
@@ -805,7 +805,7 @@ export function MessageComposer({
           <Button
             variant="ghost"
             size="sm"
-            className="text-warning h-7 text-xs"
+            className={cn("text-warning h-7 text-xs", !draft && !recording && "lg:hidden")}
             disabled={loading}
             onClick={onOpenTemplates}
           >
@@ -890,247 +890,370 @@ export function MessageComposer({
           </Button>
         </div>
       ) : (
-        <div className="flex min-w-0 items-end gap-1 sm:gap-2">
-          {!noteMode && <>
-          {/* Attach menu — photo / video / document / voice. */}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              disabled={inputsDisabled || busy}
-              title={
-                readOnly
-                  ? t("readOnlyTitle")
-                  : inputsDisabled
-                    ? undefined
-                    : t("attachMedia")
-              }
-              aria-label={t("attachMedia")}
-              className="text-muted-foreground hover:text-foreground hidden h-9 w-9 shrink-0 items-center justify-center rounded-md p-0 disabled:cursor-not-allowed disabled:opacity-50 sm:inline-flex pointer-coarse:size-11"
-            >
-              {busy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Paperclip className="h-4 w-4" />
-              )}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="border-border bg-popover"
-            >
-              <DropdownMenuItem onClick={() => imageInputRef.current?.click()}>
-                <ImageIcon className="mr-2 h-4 w-4" />
-                {t("photo")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => videoInputRef.current?.click()}>
-                <Video className="mr-2 h-4 w-4" />
-                {t("video")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => documentInputRef.current?.click()}
-              >
-                <FileText className="mr-2 h-4 w-4" />
-                {t("document")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => void startRecording()}>
-                <Mic className="mr-2 h-4 w-4" />
-                {t("voiceNote")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+        <div className="flex min-w-0 items-end gap-1 sm:gap-2 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-x-2 lg:gap-y-1">
+          {!noteMode && (
+            <div className="contents lg:col-start-1 lg:row-start-2 lg:flex lg:items-center lg:gap-1 lg:@min-[34.375rem]/composer:row-start-1">
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  disabled={inputsDisabled || busy}
+                  title={
+                    readOnly
+                      ? t('readOnlyTitle')
+                      : inputsDisabled
+                        ? undefined
+                        : t('attachMedia')
+                  }
+                  aria-label={t('attachMedia')}
+                  className="text-muted-foreground hover:text-foreground hidden h-9 w-9 shrink-0 items-center justify-center rounded-md p-0 disabled:cursor-not-allowed disabled:opacity-50 sm:inline-flex pointer-coarse:size-11"
+                >
+                  {busy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Paperclip className="h-4 w-4" />
+                  )}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  className="border-border bg-popover"
+                >
+                  <DropdownMenuItem
+                    onClick={() => imageInputRef.current?.click()}
+                  >
+                    <ImageIcon className="mr-2 h-4 w-4" />
+                    {t('photo')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => videoInputRef.current?.click()}
+                  >
+                    <Video className="mr-2 h-4 w-4" />
+                    {t('video')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => documentInputRef.current?.click()}
+                  >
+                    <FileText className="mr-2 h-4 w-4" />
+                    {t('document')}
+                  </DropdownMenuItem>
+                  {isMobile && (
+                    <DropdownMenuItem onClick={() => void startRecording()}>
+                      <Mic className="mr-2 h-4 w-4" />
+                      {t('voiceNote')}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
-          {/* Mobile keeps secondary actions in one sheet so the text field
-              has room. Desktop retains the dedicated shortcuts. */}
-          {compact ? (
-            <ActionSheet
-              title={mobile("attach")}
-              triggerProps={{
-                disabled: loading || readOnly || busy,
-                "aria-label": t("moreActions"),
-                className:
-                  "text-muted-foreground inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md disabled:opacity-50",
-              }}
-              trigger={busy ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-5" />}
-            >
-              <SheetItem icon={Camera} disabled={inputsDisabled} onClick={() => cameraInputRef.current?.click()}>{mobile("camera")}</SheetItem>
-              <SheetItem icon={ImageIcon} disabled={inputsDisabled} onClick={() => imageInputRef.current?.click()}>{t("photo")}</SheetItem>
-              <SheetItem icon={Video} disabled={inputsDisabled} onClick={() => videoInputRef.current?.click()}>{t("video")}</SheetItem>
-              <SheetItem icon={FileText} disabled={inputsDisabled} onClick={() => documentInputRef.current?.click()}>{t("document")}</SheetItem>
-              <SheetItem icon={Mic} disabled={inputsDisabled} onClick={() => void startRecording()}>{t("voiceNote")}</SheetItem>
-              <SheetItem icon={LayoutTemplate} onClick={onOpenTemplates}>{t("sendTemplate")}</SheetItem>
-              <SheetItem icon={Sparkles} disabled={drafting || inputsDisabled} onClick={() => void handleDraft()}>{t("draftWithAI")}</SheetItem>
-              <SheetItem icon={MessageSquareDashed} disabled={inputsDisabled} onClick={() => openInteractiveBuilder()}>{t("interactiveMessage")}</SheetItem>
-              <SheetItem icon={Zap} disabled={inputsDisabled} onClick={() => setQuickReplyOpen(true)}>{t("quickReplies")}</SheetItem>
-            </ActionSheet>
-          ) : (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                disabled={loading || readOnly || busy}
-                aria-label={t("moreActions")}
-                title={
-                  readOnly
-                    ? t("readOnlyTitle")
-                    : inputsDisabled
-                      ? undefined
-                      : t("moreActions")
+              {!isMobile && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={inputsDisabled || busy}
+                  aria-label={t('voiceNote')}
+                  title={t('voiceNote')}
+                  onClick={() => void startRecording()}
+                  className="text-muted-foreground hidden size-9 shrink-0 p-0 lg:inline-flex pointer-coarse:size-11"
+                >
+                  <Mic className="size-4" aria-hidden="true" />
+                </Button>
+              )}
+
+              {showEmojiButton && (
+                <Popover open={emojiOpen} onOpenChange={handleEmojiOpenChange}>
+                  <PopoverTrigger
+                    disabled={inputsDisabled}
+                    aria-label={t('insertEmoji')}
+                    title={t('insertEmoji')}
+                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex size-9 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-2 disabled:opacity-50"
+                  >
+                    <Smile className="size-4" aria-hidden="true" />
+                  </PopoverTrigger>
+                  <PopoverContent
+                    side="top"
+                    align="start"
+                    sideOffset={8}
+                    aria-label={t('insertEmoji')}
+                    finalFocus={() =>
+                      emojiPickedRef.current ? textareaRef.current : true
+                    }
+                    className="w-80 p-0"
+                  >
+                    {emojiOpen && (
+                      <ComposerEmojiPicker onSelect={handlePickEmoji} />
+                    )}
+                  </PopoverContent>
+                </Popover>
+              )}
+
+              {compact ? (
+                <ActionSheet
+                  title={mobile('attach')}
+                  triggerProps={{
+                    disabled: loading || readOnly || busy,
+                    'aria-label': t('moreActions'),
+                    className:
+                      'text-muted-foreground inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md disabled:opacity-50',
+                  }}
+                  trigger={
+                    busy ? (
+                      <Loader2 className="size-5 animate-spin" />
+                    ) : (
+                      <Plus className="size-5" />
+                    )
+                  }
+                >
+                  <SheetItem
+                    icon={Camera}
+                    disabled={inputsDisabled}
+                    onClick={() => cameraInputRef.current?.click()}
+                  >
+                    {mobile('camera')}
+                  </SheetItem>
+                  <SheetItem
+                    icon={ImageIcon}
+                    disabled={inputsDisabled}
+                    onClick={() => imageInputRef.current?.click()}
+                  >
+                    {t('photo')}
+                  </SheetItem>
+                  <SheetItem
+                    icon={Video}
+                    disabled={inputsDisabled}
+                    onClick={() => videoInputRef.current?.click()}
+                  >
+                    {t('video')}
+                  </SheetItem>
+                  <SheetItem
+                    icon={FileText}
+                    disabled={inputsDisabled}
+                    onClick={() => documentInputRef.current?.click()}
+                  >
+                    {t('document')}
+                  </SheetItem>
+                  <SheetItem
+                    icon={Mic}
+                    disabled={inputsDisabled}
+                    onClick={() => void startRecording()}
+                  >
+                    {t('voiceNote')}
+                  </SheetItem>
+                  <SheetItem icon={LayoutTemplate} onClick={onOpenTemplates}>
+                    {t('sendTemplate')}
+                  </SheetItem>
+                  <SheetItem
+                    icon={Sparkles}
+                    disabled={drafting || inputsDisabled}
+                    onClick={() => void handleDraft()}
+                  >
+                    {t('draftWithAI')}
+                  </SheetItem>
+                  <SheetItem
+                    icon={MessageSquareDashed}
+                    disabled={inputsDisabled}
+                    onClick={() => openInteractiveBuilder()}
+                  >
+                    {t('interactiveMessage')}
+                  </SheetItem>
+                  <SheetItem
+                    icon={Zap}
+                    disabled={inputsDisabled}
+                    onClick={() => setQuickReplyOpen(true)}
+                  >
+                    {t('quickReplies')}
+                  </SheetItem>
+                </ActionSheet>
+              ) : (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    disabled={loading || readOnly || busy}
+                    aria-label={t('moreActions')}
+                    title={
+                      readOnly
+                        ? t('readOnlyTitle')
+                        : inputsDisabled
+                          ? undefined
+                          : t('moreActions')
+                    }
+                    className="text-muted-foreground hover:text-foreground inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md p-0 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:size-11"
+                  >
+                    {busy ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Plus className="h-4 w-4" />
+                    )}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    className="border-border bg-popover w-auto"
+                  >
+                    {!isMobile && (
+                      <>
+                        <DropdownMenuItem
+                          disabled={inputsDisabled || drafting}
+                          onClick={handleDraft}
+                        >
+                          {drafting ? (
+                            <Loader2 className="mr-2 size-4 animate-spin" />
+                          ) : (
+                            <Sparkles className="mr-2 size-4" />
+                          )}
+                          {t('draftWithAI')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={onOpenTemplates}>
+                          <LayoutTemplate className="mr-2 size-4" />
+                          {t('sendTemplate')}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                    <DropdownMenuItem
+                      disabled={inputsDisabled}
+                      onClick={() => openInteractiveBuilder()}
+                    >
+                      <MessageSquareDashed className="mr-2 h-4 w-4" />
+                      {t('interactiveMessage')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={inputsDisabled}
+                      onClick={() => setQuickReplyOpen(true)}
+                    >
+                      <Zap className="mr-2 h-4 w-4" />
+                      {t('quickReplies')}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+
+              {isMobile && (
+                <div className="hidden shrink-0 gap-2 sm:flex lg:hidden">
+                  <GatedButton
+                    variant="ghost"
+                    size="sm"
+                    canAct={!readOnly}
+                    gateReason="send messages"
+                    title={readOnly ? undefined : t('sendTemplate')}
+                    className="text-muted-foreground hover:text-foreground h-9 w-9 shrink-0 p-0"
+                    disabled={loading}
+                    onClick={onOpenTemplates}
+                  >
+                    <LayoutTemplate className="h-4 w-4" />
+                  </GatedButton>
+
+                  <GatedButton
+                    variant="ghost"
+                    size="sm"
+                    canAct={!readOnly}
+                    gateReason="send messages"
+                    disabled={drafting || inputsDisabled}
+                    title={readOnly ? undefined : t('draftWithAI')}
+                    className="text-muted-foreground hover:text-primary h-9 w-9 shrink-0 p-0"
+                    onClick={handleDraft}
+                  >
+                    {drafting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-4 w-4" />
+                    )}
+                  </GatedButton>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="contents lg:col-span-2 lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:items-end lg:gap-2 lg:@min-[34.375rem]/composer:col-span-1 lg:@min-[34.375rem]/composer:col-start-2">
+            <div className="relative flex min-w-0 flex-1">
+              <textarea
+                ref={textareaRef}
+                data-composer-input
+                value={noteMode ? noteText : text}
+                onChange={handleChange}
+                onKeyDown={handleKeyDown}
+                placeholder={
+                  noteMode
+                    ? mobile('notePlaceholder')
+                    : readOnly
+                      ? t('readOnlyPlaceholder')
+                      : sessionExpired
+                        ? t('sessionExpiredPlaceholder')
+                        : t(
+                            compact || !isMobile
+                              ? 'typeMessagePlaceholderMobile'
+                              : 'typeMessagePlaceholder'
+                          )
                 }
-                className="text-muted-foreground hover:text-foreground inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md p-0 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:size-11"
-              >
-                {busy ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Plus className="h-4 w-4" />
+                disabled={noteMode ? savingNote : inputsDisabled}
+                rows={1}
+                // Textarea keeps its own inline title — the GatedButton
+                // wrapping pattern doesn't apply to non-button inputs.
+                // The placeholder text also surfaces the read-only state.
+                title={readOnly && !noteMode ? t('readOnlyTitle') : undefined}
+                aria-describedby={
+                  (unreachable || continuesIn) && !noteMode
+                    ? REACH_HINT
+                    : undefined
+                }
+                aria-label={mobile(noteMode ? 'internalNote' : 'message')}
+                className={cn(
+                  // 16 px wherever there is a touch keyboard: iPhone zooms into less.
+                  'border-input bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 short:landscape:max-lg:py-2 min-h-11 min-w-0 flex-1 resize-none rounded-xl border px-3 py-2.5 text-base leading-6 transition-colors outline-none focus-visible:ring-3 sm:px-4 lg:min-h-0 lg:pointer-fine:text-sm lg:pointer-fine:leading-5',
+                  compact && !noteMode && 'bg-background rounded-lg pr-10',
+                  noteMode
+                    ? 'border-warning bg-warning/15'
+                    : (sessionExpired || readOnly) &&
+                        'cursor-not-allowed opacity-50'
                 )}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                className="border-border bg-popover w-auto"
-              >
-                <DropdownMenuItem
-                  disabled={inputsDisabled}
-                  onClick={() => openInteractiveBuilder()}
+              />
+              {compact && !noteMode && (
+                <button
+                  type="button"
+                  aria-label={t('draftWithAI')}
+                  disabled={inputsDisabled || drafting}
+                  onClick={() => void handleDraft()}
+                  className="text-primary absolute right-0 bottom-0 grid h-11 w-10 place-items-center disabled:opacity-40"
                 >
-                  <MessageSquareDashed className="mr-2 h-4 w-4" />
-                  {t("interactiveMessage")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={inputsDisabled}
-                  onClick={() => setQuickReplyOpen(true)}
-                >
-                  <Zap className="mr-2 h-4 w-4" />
-                  {t("quickReplies")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-
-          <div className="hidden shrink-0 gap-2 sm:flex">
-            <GatedButton
-              variant="ghost"
-              size="sm"
-              canAct={!readOnly}
-              gateReason="send messages"
-              title={readOnly ? undefined : t("sendTemplate")}
-              className="text-muted-foreground hover:text-foreground h-9 w-9 shrink-0 p-0"
-              disabled={loading}
-              onClick={onOpenTemplates}
-            >
-              <LayoutTemplate className="h-4 w-4" />
-            </GatedButton>
-
-            <GatedButton
-              variant="ghost"
-              size="sm"
-              canAct={!readOnly}
-              gateReason="send messages"
-              disabled={drafting || inputsDisabled}
-              title={readOnly ? undefined : t("draftWithAI")}
-              className="text-muted-foreground hover:text-primary h-9 w-9 shrink-0 p-0"
-              onClick={handleDraft}
-            >
-              {drafting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4" />
+                  {drafting ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="size-[18px]" />
+                  )}
+                </button>
               )}
-            </GatedButton>
-          </div>
+            </div>
 
-          </>}
-
-          {showEmojiButton && !noteMode && (
-            <Popover
-              open={emojiOpen}
-              onOpenChange={handleEmojiOpenChange}
-            >
-              <PopoverTrigger
-                disabled={inputsDisabled}
-                aria-label={t("insertEmoji")}
-                title={t("insertEmoji")}
-                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex size-9 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-2 disabled:opacity-50"
+            {noteMode ? (
+              <Button
+                size="sm"
+                disabled={!noteText.trim() || savingNote}
+                aria-label={mobile('saveNote')}
+                onClick={() => void handleSaveNote()}
+                className="bg-warning text-warning-foreground hover:bg-warning/90 h-11 w-11 shrink-0 p-0 disabled:opacity-40"
               >
-                <Smile className="size-4" aria-hidden="true" />
-              </PopoverTrigger>
-              <PopoverContent
-                side="top"
-                align="start"
-                sideOffset={8}
-                aria-label={t("insertEmoji")}
-                finalFocus={() =>
-                  emojiPickedRef.current ? textareaRef.current : true
-                }
-                className="w-80 p-0"
+                {savingNote ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <StickyNote className="size-4" />
+                )}
+              </Button>
+            ) : (
+              <GatedButton
+                size="sm"
+                canAct={!readOnly}
+                gateReason="send messages"
+                disabled={!text.trim() || inputsDisabled || sending}
+                aria-label={t('send')}
+                onClick={handleSend}
+                className="bg-primary hover:bg-primary/90 h-11 w-11 shrink-0 p-0 disabled:opacity-40 sm:h-9 sm:w-9"
               >
-                {emojiOpen && <ComposerEmojiPicker onSelect={handlePickEmoji} />}
-              </PopoverContent>
-            </Popover>
-          )}
-
-          <div className="relative flex min-w-0 flex-1">
-            <textarea
-              ref={textareaRef}
-              data-composer-input
-              value={noteMode ? noteText : text}
-              onChange={handleChange}
-              onKeyDown={handleKeyDown}
-              placeholder={
-                noteMode
-                  ? mobile("notePlaceholder")
-                  : readOnly
-                    ? t("readOnlyPlaceholder")
-                    : sessionExpired
-                      ? t("sessionExpiredPlaceholder")
-                      : t(
-                          compact
-                            ? "typeMessagePlaceholderMobile"
-                            : "typeMessagePlaceholder",
-                        )
-              }
-              disabled={noteMode ? savingNote : inputsDisabled}
-              rows={1}
-              // Textarea keeps its own inline title — the GatedButton
-              // wrapping pattern doesn't apply to non-button inputs.
-              // The placeholder text also surfaces the read-only state.
-              title={readOnly && !noteMode ? t("readOnlyTitle") : undefined}
-              aria-describedby={(unreachable || continuesIn) && !noteMode ? REACH_HINT : undefined}
-              aria-label={mobile(noteMode ? "internalNote" : "message")}
-              className={cn(
-                // 16 px wherever there is a touch keyboard: iPhone zooms into less.
-                "border-input bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 min-h-11 min-w-0 flex-1 resize-none rounded-xl border px-3 py-2.5 text-base leading-6 transition-colors outline-none sm:px-4 lg:min-h-0 lg:pointer-fine:text-sm lg:pointer-fine:leading-5 short:landscape:max-lg:py-2",
-                compact && !noteMode && "bg-background rounded-lg pr-10",
-                noteMode
-                  ? "border-warning bg-warning/15"
-                  : (sessionExpired || readOnly) && "cursor-not-allowed opacity-50",
-              )}
-            />
-            {compact && !noteMode && (
-              <button type="button" aria-label={t("draftWithAI")} disabled={inputsDisabled || drafting} onClick={() => void handleDraft()}
-                className="text-primary absolute right-0 bottom-0 grid h-11 w-10 place-items-center disabled:opacity-40">
-                {drafting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-[18px]" />}
-              </button>
+                <Send className="h-4 w-4" />
+              </GatedButton>
             )}
           </div>
-
-          {noteMode ? (
-            <Button
-              size="sm"
-              disabled={!noteText.trim() || savingNote}
-              aria-label={mobile("saveNote")}
-              onClick={() => void handleSaveNote()}
-              className="h-11 w-11 shrink-0 bg-warning p-0 text-warning-foreground hover:bg-warning/90 disabled:opacity-40"
-            >
-              {savingNote ? <Loader2 className="size-4 animate-spin" /> : <StickyNote className="size-4" />}
-            </Button>
-          ) : (
-            <GatedButton
-              size="sm"
-              canAct={!readOnly}
-              gateReason="send messages"
-              disabled={!text.trim() || inputsDisabled || sending}
-              aria-label={t("send")}
-              onClick={handleSend}
-              className="bg-primary hover:bg-primary/90 h-11 w-11 shrink-0 p-0 disabled:opacity-40 sm:h-9 sm:w-9"
-            >
-              <Send className="h-4 w-4" />
-            </GatedButton>
+          {!noteMode && (
+            <div className="text-muted-foreground hidden min-w-0 items-center justify-between gap-2 self-center text-[11px] lg:col-start-2 lg:row-start-2 lg:flex">
+              <span className="hidden lg:@min-[34.375rem]/composer:inline">
+                {t('newLineShortcut')}
+              </span>
+              <span className="ml-auto">{sessionTimer}</span>
+            </div>
           )}
         </div>
       )}
@@ -1149,13 +1272,9 @@ export function MessageComposer({
         </div>
       )}
 
-      {/* Hint sits outside the flex row so its height doesn't push
-          `items-end` buttons below the textarea. Indented to line up
-          under the textarea left edge. */}
       {!draft && !recording && !noteMode && (
-        <p className="text-muted-foreground mt-1 hidden justify-between gap-3 pl-[5.5rem] text-[11px] sm:flex short:landscape:max-lg:hidden">
+        <p className="text-muted-foreground mt-1 hidden pl-[5.5rem] text-[11px] sm:block lg:hidden short:landscape:max-lg:hidden">
           {t("draftHint")}
-          <span className="max-lg:hidden">{sessionTimer}</span>
         </p>
       )}
 

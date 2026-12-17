@@ -654,6 +654,7 @@
       "sessionExpiredPlaceholder": "Sesión expirada - usa una plantilla",
       "typeMessagePlaceholder": "Escribe un mensaje... (Shift+Enter para nueva línea)",
       "typeMessagePlaceholderMobile": "Escribe un mensaje...",
+      "newLineShortcut": "Shift+Enter para nueva línea",
       "readOnlyTitle": "Solo lectura — tu rol no puede enviar mensajes",
       "recording": "Grabando… {current} / {max}",
       "cancel": "Cancelar",

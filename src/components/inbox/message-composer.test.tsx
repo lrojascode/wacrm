@@ -22,6 +22,36 @@ beforeEach(() => {
   mocks.remove.mockResolvedValue(undefined);
 });
 
+it('ofrece el micrófono en escritorio y permite abrir plantillas desde Más cuando vence la sesión', async () => {
+  const onOpenTemplates = vi.fn();
+  const view = render(
+    <MessageComposer {...props} onOpenTemplates={onOpenTemplates} />
+  );
+  expect(screen.getByTitle('voiceNote')).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'sendTemplate' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'draftWithAI' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'moreActions' }));
+  expect(
+    await screen.findByRole('menuitem', { name: 'draftWithAI' })
+  ).not.toHaveAttribute('aria-disabled', 'true');
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+
+  view.rerender(
+    <MessageComposer
+      {...props}
+      sessionExpired
+      onOpenTemplates={onOpenTemplates}
+    />
+  );
+  expect(screen.getByTitle('voiceNote')).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'moreActions' }));
+  expect(
+    await screen.findByRole('menuitem', { name: 'draftWithAI' })
+  ).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'sendTemplate' }));
+  expect(onOpenTemplates).toHaveBeenCalledOnce();
+});
+
 it('blocks typing and sending until the initial thread is loaded, but keeps a controlled draft', () => {
   const onDraftChange = vi.fn();
   const view = render(
