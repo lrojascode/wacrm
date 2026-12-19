@@ -3341,6 +3341,18 @@
       "saveFailed": "It could not be saved."
     },
     "quickReplies": {
+      "shortcut": "Shortcut",
+      "shortcutPlaceholder": "greeting",
+      "shortcutHint": "Use lowercase letters, numbers, hyphens or underscores.",
+      "shortcutTaken": "Another quick reply already uses that shortcut.",
+      "shortcutInvalid": "The shortcut only allows lowercase letters, numbers, hyphens and underscores.",
+      "shortcutOrNameRequired": "Enter a shortcut or a name.",
+      "noShortcut": "No shortcut",
+      "nameOptionalPlaceholder": "Optional: the shortcut is used if left empty",
+      "nameTooLong": "The name cannot be longer than {max} characters.",
+      "textRequired": "Enter the reply text.",
+      "textTooLong": "The text cannot be longer than {max} characters.",
+      "limitReached": "There are already {max} quick replies, which is the maximum. Delete one to create another.",
       "title": "Quick replies",
       "description": "Reusable snippets — plain text or a saved interactive message — that agents can insert from the inbox composer.",
       "new": "New quick reply",

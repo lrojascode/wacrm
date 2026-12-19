@@ -65,6 +65,11 @@ BEGIN
     SELECT 1 FROM pg_indexes x WHERE x.schemaname = 'public' AND x.tablename = tabla
       AND strpos(x.indexdef, 'USING btree (' || columnas || ')') > 0);
   IF v_bad IS NOT NULL THEN RAISE EXCEPTION 'Faltan índices: %', v_bad; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public' AND tablename = 'messages' AND indexname = 'idx_messages_search_trgm'
+      AND indexdef LIKE '%USING gin%message_search_text%gin_trgm_ops%'
+  ) THEN RAISE EXCEPTION 'Falta el índice de búsqueda en mensajes'; END IF;
 
   -- En las tablas que más crecen, ninguno que sea el principio de otro.
   SELECT string_agg(format('%s (lo cubre %s)', a.indexrelid::regclass, b.indexrelid::regclass), ', ') INTO v_bad
@@ -102,10 +107,14 @@ FROM empresas, generate_series(1, 3000) n;
 INSERT INTO public.messages (conversation_id, sender_type, content_text, created_at)
 SELECT md5(e || 'v' || CASE WHEN n <= 3000 THEN 1 ELSE 2 + n % 2999 END)::uuid, CASE n % 2 WHEN 0 THEN 'agent' ELSE 'customer' END, 'hola', now() - n * interval '10 minutes'
 FROM empresas, generate_series(1, 30000) n ORDER BY n DESC;
+INSERT INTO public.messages (conversation_id, sender_type, content_text)
+SELECT md5(e || 'v' || n)::uuid, 'customer', 'El precio es 890 soles'
+FROM empresas, generate_series(5, 7) n;
 INSERT INTO public.broadcasts (id, user_id, account_id, name, template_name)
 SELECT md5(e || 'b' || n)::uuid, uid, cuenta, 'campaña', 'x' FROM empresas, generate_series(1, 5) n;
 INSERT INTO public.broadcast_recipients (broadcast_id, contact_id, status)
 SELECT md5(e || 'b' || (1 + n % 5))::uuid, md5(e || 'c' || (1 + n % 3000))::uuid, 'sent' FROM empresas, generate_series(1, 10000) n;
+SELECT gin_clean_pending_list('public.idx_messages_search_trgm'::regclass);
 ANALYZE public.contacts, public.conversations, public.messages, public.broadcasts, public.broadcast_recipients;
 
 -- Máximos holgados: lo que dejan a medias otras pruebas también ocupa páginas.
@@ -119,7 +128,10 @@ INSERT INTO lecturas VALUES
   ('panel, últimos mensajes', 'authenticated', 3000, $q$SELECT * FROM public.messages WHERE sender_type = 'customer' ORDER BY created_at DESC LIMIT 10$q$),
   ('campaña, destinatarios', 'authenticated', 2500, format('SELECT id, status FROM public.broadcast_recipients WHERE broadcast_id = %L', md5('ab1')::uuid)),
   ('mensaje entrante, campañas del contacto', 'service_role', 50, format($q$SELECT r.id FROM public.broadcast_recipients r JOIN public.broadcasts b ON b.id = r.broadcast_id
-     WHERE r.contact_id = %L AND b.account_id = %L AND r.status IN ('sent', 'delivered', 'read') ORDER BY r.created_at DESC LIMIT 1$q$, md5('ac7')::uuid, (SELECT cuenta FROM empresas WHERE e = 'a')));
+     WHERE r.contact_id = %L AND b.account_id = %L AND r.status IN ('sent', 'delivered', 'read') ORDER BY r.created_at DESC LIMIT 1$q$, md5('ac7')::uuid, (SELECT cuenta FROM empresas WHERE e = 'a'))),
+  ('búsqueda en mensajes, texto poco frecuente', 'service_role', 150,
+     format('SELECT * FROM public.search_messages(%L, %L, %L)',
+       (SELECT cuenta FROM empresas WHERE e = 'a'), (SELECT uid FROM empresas WHERE e = 'a'), '890'));
 GRANT SELECT ON lecturas TO authenticated, service_role;
 
 DO $$
