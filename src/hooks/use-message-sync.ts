@@ -16,6 +16,9 @@ import type { ThreadPage } from '@/lib/inbox/store';
 
 /** A screenful several times over, and a single request on opening a chat. */
 export const MESSAGE_PAGE = 100;
+export const JUMP_PAGE = 500;
+export const JUMP_MAX_PAGES = 10;
+export type JumpOutcome = 'found' | 'missing' | 'too_far' | 'error' | 'aborted';
 
 /** `created_at` and `id` come from a stored row, never from what was typed. */
 const before = (row: Message) =>
@@ -25,7 +28,8 @@ async function newestPage(
   client: SupabaseClient,
   conversationId: string,
   signal: AbortSignal,
-  cursor?: Message
+  cursor?: Message,
+  size = MESSAGE_PAGE
 ): Promise<Message[]> {
   let query = client
     .from('messages')
@@ -34,7 +38,7 @@ async function newestPage(
     .abortSignal(signal)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
-    .limit(MESSAGE_PAGE);
+    .limit(size);
   if (cursor) query = query.or(before(cursor));
   const { data, error } = await query;
   if (error) throw error;
@@ -254,11 +258,75 @@ export function useMessageSync(
     setOlder({ id: conversationId, loading: false, error });
   }, [conversationId]);
 
+  const loadOlderUntil = useCallback(
+    async (target: {
+      id: string;
+      created_at: string;
+    }): Promise<JumpOutcome> => {
+      if (!conversationId) return 'aborted';
+      if (latest.current.messages.some((row) => row.id === target.id))
+        return 'found';
+      let oldest = latest.current.messages.find((row) => !isOutgoing(row));
+      // Debería estar entre los cargados y no está: se borró.
+      if (
+        !oldest ||
+        Date.parse(target.created_at) > Date.parse(oldest.created_at)
+      )
+        return 'missing';
+      // Una sola carga de anteriores a la vez: esta sustituye a la que hubiera.
+      loadingOlder.current?.abort();
+      const controller = new AbortController();
+      loadingOlder.current = controller;
+      setOlder({ id: conversationId, loading: true, error: false });
+      let outcome: JumpOutcome = 'too_far';
+      try {
+        for (let page = 0; page < JUMP_MAX_PAGES; page += 1) {
+          const rows = await newestPage(
+            createClient(),
+            conversationId,
+            controller.signal,
+            oldest,
+            JUMP_PAGE
+          );
+          if (controller.signal.aborted) return 'aborted';
+          latest.current.onOlder?.(
+            conversationId,
+            rows,
+            rows.length >= JUMP_PAGE
+          );
+          if (rows.some((row) => row.id === target.id)) {
+            outcome = 'found';
+            break;
+          }
+          if (rows.length < JUMP_PAGE) {
+            outcome = 'missing';
+            break;
+          }
+          // El cursor sale de lo recibido, no de lo que React haya pintado ya.
+          oldest = rows[rows.length - 1];
+        }
+      } catch (reason) {
+        if (controller.signal.aborted) return 'aborted';
+        console.error('Failed to fetch earlier messages:', reason);
+        outcome = 'error';
+      }
+      if (loadingOlder.current === controller) loadingOlder.current = null;
+      setOlder({
+        id: conversationId,
+        loading: false,
+        error: outcome === 'error',
+      });
+      return outcome;
+    },
+    [conversationId]
+  );
+
   return {
     syncing: status.id === conversationId && status.syncing,
     error: status.id === conversationId && status.error,
     retry,
     loadOlder,
+    loadOlderUntil,
     loadingOlder: older.id === conversationId && older.loading,
     olderError: older.id === conversationId && older.error,
   };

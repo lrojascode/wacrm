@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   const parsed = parseQuickReplyCreate(await request.json().catch(() => null));
   if (!parsed.ok) {
     return NextResponse.json(
-      { error: parsed.error, code: parsed.code },
+      { error: parsed.error, code: parsed.code, variables: parsed.variables },
       { status: 400 }
     );
   }

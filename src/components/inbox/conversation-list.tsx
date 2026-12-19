@@ -12,6 +12,7 @@ import { play } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import type { Conversation, ConversationStatus, Tag } from '@/types';
 import {
+  CalendarClock,
   Search,
   ChevronDown,
   X,
@@ -36,7 +37,7 @@ import { ActionSheet, SheetOptions } from '@/components/layout/mobile-sheet';
 import { useBackToClose } from '@/lib/inbox/back-layers';
 import { shortTimeAgo } from '@/lib/inbox/short-time';
 import { ContactAvatar } from './contact-avatar';
-import { useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { dateFnsLocale } from '@/lib/i18n/date-locale';
 import { initials } from '@/lib/initials';
 import { Input } from '@/components/ui/input';
@@ -59,6 +60,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface ConversationListProps {
+  scheduledAt?: ReadonlyMap<string, string>;
   store: InboxStore;
   /** Newest first. */
   conversations: Conversation[];
@@ -107,6 +109,7 @@ export const ConversationList = memo(function ConversationList({
   store,
   conversations,
   activeConversationId,
+  scheduledAt,
   onSelect,
   onRequestDelete,
 }: ConversationListProps) {
@@ -567,6 +570,7 @@ export const ConversationList = memo(function ConversationList({
               <ConversationItem
                 key={conv.id}
                 conversation={conv}
+                scheduledAt={scheduledAt?.get(conv.id)}
                 isActive={conv.id === activeConversationId}
                 onSelect={onSelect}
                 onRequestDelete={onRequestDelete}
@@ -779,6 +783,7 @@ function MoreFailed({
 }
 
 interface ConversationItemProps {
+  scheduledAt?: string;
   conversation: Conversation;
   isActive: boolean;
   onSelect: (conversation: Conversation, byKeyboard?: boolean) => void;
@@ -792,6 +797,7 @@ interface ConversationItemProps {
 }
 
 const ConversationItem = memo(function ConversationItem({
+  scheduledAt,
   conversation,
   isActive,
   onSelect,
@@ -803,6 +809,16 @@ const ConversationItem = memo(function ConversationItem({
   const t = useTranslations('Inbox.conversationList');
   const tCalls = useTranslations('Calls');
   const thread = useTranslations('Inbox.messageThread');
+  const scheduled = useTranslations('Inbox.scheduled');
+  const format = useFormatter();
+  const scheduledLabel = scheduledAt
+    ? scheduled('listIndicator', {
+        date: format.dateTime(new Date(scheduledAt), {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }),
+      })
+    : undefined;
   const locale = useLocale();
   const contact = conversation.contact;
   const displayName =
@@ -969,6 +985,16 @@ const ConversationItem = memo(function ConversationItem({
                   className="bg-primary-soft text-primary grid size-5 place-items-center rounded-full text-[9px] font-bold max-lg:hidden"
                 >
                   {initials(agentName, 2)}
+                </span>
+              )}
+              {scheduledLabel && (
+                <span
+                  role="img"
+                  aria-label={scheduledLabel}
+                  title={scheduledLabel}
+                  className="text-muted-foreground"
+                >
+                  <CalendarClock aria-hidden className="size-3.5" />
                 </span>
               )}
               <span

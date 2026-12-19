@@ -9,6 +9,7 @@ import type { Notification } from '@/types';
 import {
   Bell,
   CalendarCheck,
+  CalendarX2,
   CheckCheck,
   Handshake,
   Loader2,
@@ -29,6 +30,7 @@ const TYPE_ICON: Record<Notification['type'] | 'missed_call', typeof Bell> = {
   task_due: CalendarCheck,
   ai_handoff: Bell,
   missed_call: PhoneMissed,
+  scheduled_message_failed: CalendarX2,
   webhook_failing: Bell,
 };
 
@@ -46,12 +48,26 @@ const LOCALIZED_TITLES: Partial<
 
 function useNotificationText() {
   const t = useTranslations('Notifications');
+  const scheduled = useTranslations('Inbox.scheduled');
   const mobile = useTranslations('Mobile');
   return (n: Notification): { title: string; body?: string } => {
     if (n.type === 'ai_handoff')
       return { title: t('handoffTitle'), body: t('handoffBody') };
     if (n.type === 'missed_call')
       return { title: t('missedCallTitle'), body: t('missedCallBody') };
+    if (n.type === 'scheduled_message_failed') {
+      const reason =
+        n.data?.reason && scheduled.has(`reasons.${n.data.reason}`)
+          ? n.data.reason
+          : 'internal';
+      return {
+        title: t('scheduledFailedTitle'),
+        body: t('scheduledFailedBody', {
+          contact: n.data?.contact_name ?? t('aContact'),
+          reason: scheduled(`reasons.${reason}`),
+        }),
+      };
+    }
     const title = LOCALIZED_TITLES[n.type]
       ? mobile(LOCALIZED_TITLES[n.type]!)
       : n.title;

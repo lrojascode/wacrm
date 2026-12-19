@@ -47,11 +47,12 @@ import { MobileDeals } from './mobile-deals';
 
 // Spec-defined seed — name (in `defaultStages`) and color per the product spec.
 const SPEC_DEFAULT_STAGES = [
-  { name: 'lead', color: '#3b82f6', position: 0 }, // blue
-  { name: 'qualified', color: '#eab308', position: 1 }, // yellow
-  { name: 'proposal', color: '#f97316', position: 2 }, // orange
-  { name: 'negotiation', color: '#8b5cf6', position: 3 }, // purple
-  { name: 'won', color: '#22c55e', position: 4 }, // green
+  { name: 'lead', color: '#3b82f6', position: 0, role: null },
+  { name: 'qualified', color: '#eab308', position: 1, role: null },
+  { name: 'proposal', color: '#f97316', position: 2, role: 'quoting' },
+  { name: 'negotiation', color: '#8b5cf6', position: 3, role: null },
+  { name: 'won', color: '#22c55e', position: 4, role: 'won' },
+  { name: 'lost', color: '#f43f5e', position: 5, role: 'lost' },
 ] as const;
 
 /** Cards per column on opening, and each time more are asked for. */
@@ -220,6 +221,7 @@ function PipelinesContent() {
         name: t(`defaultStages.${s.name}`),
         color: s.color,
         position: s.position,
+        role: s.role,
       }));
       await supabase.from('pipeline_stages').insert(stagesPayload);
 
@@ -267,6 +269,13 @@ function PipelinesContent() {
   ]);
 
   // Which pipeline the figures on screen are of.
+  const stageSettingsReady =
+    (stages.length > 0 ||
+      (board?.pipelineId === selectedPipelineId && board?.ok)) &&
+    stages.every(
+      (stage) =>
+        stage.pipeline_id === selectedPipelineId && stage.role !== undefined
+    );
   const summaryOf = useRef(selectedPipelineId);
   // A card dropped in a column may be older than the ones not loaded yet: it
   // does not say how far down that column has been read.
@@ -534,6 +543,7 @@ function PipelinesContent() {
       name: t(`defaultStages.${s.name}`),
       color: s.color,
       position: s.position,
+      role: s.role,
     }));
     await supabase.from('pipeline_stages').insert(stagesPayload);
 
@@ -605,6 +615,7 @@ function PipelinesContent() {
               <DropdownMenuSeparator className="bg-border" />
               {selectedPipeline && (
                 <DropdownMenuItem
+                  disabled={!stageSettingsReady}
                   onClick={() => setSettingsOpen(true)}
                   className="text-popover-foreground"
                 >

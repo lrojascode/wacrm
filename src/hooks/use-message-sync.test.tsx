@@ -173,3 +173,25 @@ it('finds an unread message behind a page with none from the customer', async ()
   await settled(view);
   expect(view.result.current.olderUnread).toEqual(['m0001']);
 });
+
+it('busca una coincidencia anterior con el cursor de cada página', async () => {
+  db.rows = range(1, 900);
+  const view = open();
+  await settled(view);
+  await act(async () => {
+    expect(await view.result.current.loadOlderUntil(row(200))).toBe('found');
+  });
+  expect(loaded(view)).toEqual(numbers(1, 900));
+});
+
+it('limita cuántas páginas se leen al saltar a una coincidencia muy antigua', async () => {
+  db.rows = range(1, 5_200);
+  const view = open();
+  await settled(view);
+  const before = db.reads;
+  await act(async () => {
+    expect(await view.result.current.loadOlderUntil(row(1))).toBe('too_far');
+  });
+  expect(db.reads - before).toBe(10);
+  expect(view.result.current.hasOlder).toBe(true);
+});

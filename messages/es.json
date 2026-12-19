@@ -562,7 +562,9 @@
     "handoffTitle": "Conversación pendiente de atención",
     "handoffBody": "Revisa el motivo de la transferencia en la bandeja.",
     "missedCallTitle": "Llamada de WhatsApp perdida",
-    "missedCallBody": "Hay una devolución de llamada pendiente para este contacto."
+    "missedCallBody": "Hay una devolución de llamada pendiente para este contacto.",
+    "scheduledFailedTitle": "Mensaje programado no enviado",
+    "scheduledFailedBody": "El mensaje programado para {contact} no se envió: {reason}."
   },
   "Inbox": {
     "page": {
@@ -699,7 +701,11 @@
       "uploadFailed": "No se pudo subir el archivo.",
       "unreachableHint": "WhatsApp no compartió el número de este contacto y todavía no se le puede responder. Podrás hacerlo cuando vuelva a escribir o si agregas su teléfono.",
       "continuesInHint": "Esta persona ahora escribe desde otro chat.",
-      "continuesInOpen": "Abrir ese chat"
+      "continuesInOpen": "Abrir ese chat",
+      "greetingMorning": "Buenos días",
+      "greetingAfternoon": "Buenas tardes",
+      "greetingEvening": "Buenas noches",
+      "quickReplyMissingData": "Faltan datos del contacto: {fields}. Revisa el mensaje antes de enviarlo."
     },
     "bubble": {
       "ad": {
@@ -845,6 +851,97 @@
       "away": "Ausente",
       "offline": "Sin conexión",
       "lastSeen": "Sin conexión; visto {time}"
+    },
+    "quickReplyVariables": {
+      "nombre": "Nombre",
+      "nombre_completo": "Nombre completo",
+      "telefono": "Teléfono",
+      "correo": "Correo",
+      "empresa": "Empresa del contacto",
+      "mi_nombre": "Mi nombre",
+      "mi_empresa": "Mi empresa",
+      "saludo": "Saludo según la hora"
+    },
+    "scheduled": {
+      "schedule": "Programar envío",
+      "createTitle": "Programar mensaje",
+      "editTitle": "Editar mensaje programado",
+      "description": "Se enviará solo a la hora que elijas, siempre dentro de la ventana de 24 horas de WhatsApp.",
+      "messageLabel": "Mensaje",
+      "messagePlaceholder": "Escribe el mensaje que se enviará",
+      "whenLabel": "Fecha y hora de envío",
+      "latestHint": "Puedes programarlo hasta el {date}. Después se cierra la ventana de 24 horas.",
+      "presetsLabel": "Horarios sugeridos",
+      "presetIn1h": "En 1 hora",
+      "presetIn3h": "En 3 horas",
+      "presetTomorrow9": "Mañana a las 9:00",
+      "presetLatest": "Antes del cierre ({time})",
+      "cancelOnReply": "Cancelar si el cliente escribe antes",
+      "cancelOnReplyHint": "Evita que llegue un mensaje fuera de contexto. Recibirás un aviso si se cancela.",
+      "confirm": "Programar",
+      "save": "Guardar cambios",
+      "close": "Cerrar",
+      "unavailableNever": "Este cliente todavía no ha escrito. Solo puedes programar un mensaje dentro de las 24 horas siguientes a su último mensaje.",
+      "unavailableExpired": "La ventana de 24 horas está cerrada. Para escribirle, usa una plantilla.",
+      "unavailableClosing": "La ventana de 24 horas está por cerrarse. Envía el mensaje ahora.",
+      "unavailableReply": "Quita la cita para programar el mensaje.",
+      "errorTooSoon": "Elige una hora al menos {minutes} minutos después de ahora.",
+      "errorTooLate": "Esa hora queda fuera de la ventana de 24 horas. Elige el {date} o antes.",
+      "errorInvalidDate": "Elige una fecha y hora válidas.",
+      "errorTextTooLong": "El mensaje supera los {max} caracteres.",
+      "errorLimitConversation": "Este chat ya tiene {max} mensajes programados. Cancela uno para programar otro.",
+      "errorLimitAccount": "Tu empresa alcanzó el máximo de mensajes programados. Inténtalo más tarde.",
+      "errorSchedulerUnavailable": "La programación de mensajes no está disponible en este momento. Inténtalo en unos minutos.",
+      "errorAlreadySending": "Este mensaje ya se está enviando o ya terminó.",
+      "toastCreated": "Mensaje programado para el {date}.",
+      "toastUpdated": "Cambios guardados.",
+      "toastCancelled": "Envío cancelado.",
+      "toastSentNow": "Mensaje enviado.",
+      "toastSendNowFailed": "No se pudo enviar ahora. El mensaje sigue programado.",
+      "toastNotSent": "No se envió: {reason}.",
+      "stripLabel": "Mensajes programados",
+      "scheduledFor": "Programado para el {date}",
+      "sending": "Enviando…",
+      "byAuthor": "Programado por {name}",
+      "willCancel": "El cliente ya respondió: este envío se cancelará.",
+      "actions": "Acciones del mensaje programado",
+      "edit": "Editar",
+      "sendNow": "Enviar ahora",
+      "cancel": "Cancelar envío",
+      "notSent": "No se envió: {reason}",
+      "useText": "Copiar al mensaje",
+      "dismiss": "Descartar",
+      "listIndicator": "Mensaje programado para el {date}",
+      "reasons": {
+        "customer_replied": "el cliente escribió antes",
+        "author_removed": "quien lo programó ya no puede responder chats",
+        "window_closed": "se cerró la ventana de 24 horas",
+        "too_late": "pasó demasiado tiempo desde la hora programada",
+        "meta_rejected": "WhatsApp lo rechazó",
+        "unconfirmed": "WhatsApp no confirmó el envío; revisa el chat antes de reenviarlo",
+        "whatsapp_not_configured": "WhatsApp no está conectado",
+        "unreachable": "no hay un número válido para este contacto",
+        "internal": "hubo un problema interno"
+      }
+    },
+    "search": {
+      "openInChat": "Buscar en el chat",
+      "placeholderInChat": "Buscar en este chat…",
+      "close": "Cerrar búsqueda",
+      "older": "Coincidencia anterior (más antigua)",
+      "newer": "Coincidencia siguiente (más reciente)",
+      "position": "{current} de {total}",
+      "positionCapped": "{current} de {total}+",
+      "cappedHint": "Se muestran las {count} coincidencias más recientes. Escribe algo más específico para ver otras.",
+      "searching": "Buscando…",
+      "noResults": "Sin coincidencias",
+      "tooShortChat": "Escribe al menos 2 caracteres",
+      "error": "No se pudo buscar. Reintentar",
+      "timeout": "La búsqueda tardó demasiado. Escribe algo más específico.",
+      "rateLimited": "Demasiadas búsquedas seguidas. Espera unos segundos.",
+      "loadingMatch": "Cargando el mensaje…",
+      "messageGone": "Ese mensaje ya no existe",
+      "tooFar": "Ese mensaje está demasiado atrás para saltar a él ({date})"
     }
   },
   "Calls": {
@@ -1179,7 +1276,7 @@
       "newPipeline": "Nuevo embudo",
       "pipelineName": "Nombre del embudo",
       "pipelineNamePlaceholder": "p. ej., Ventas Empresariales",
-      "defaultStagesDesc": "Las etapas por defecto (Nuevo prospecto → Ganado) se crearán automáticamente.",
+      "defaultStagesDesc": "Las etapas por defecto (Nuevo prospecto → Ganado, y Perdido) se crearán automáticamente.",
       "cancel": "Cancelar",
       "creating": "Creando...",
       "createPipelineBtn": "Crear embudo",
@@ -1196,7 +1293,8 @@
         "qualified": "Calificado",
         "proposal": "Propuesta enviada",
         "negotiation": "Negociación",
-        "won": "Ganado"
+        "won": "Ganado",
+        "lost": "Perdido"
       }
     },
     "board": {
@@ -1301,7 +1399,15 @@
       "stageName": "Nombre de la etapa",
       "reorderInstructions": "Pulsa Espacio para tomar la etapa, usa las flechas arriba y abajo para moverla, y Espacio para soltarla. Escape cancela.",
       "reorderPosition": "{name}, posición {position} de {total}.",
-      "reorderCancelled": "{name} sigue donde estaba."
+      "reorderCancelled": "{name} sigue donde estaba.",
+      "stageRole": "Papel de la etapa {name}",
+      "roleNone": "Etapa normal",
+      "roleQuoting": "Cotizando",
+      "roleWon": "Ganados",
+      "roleLost": "Perdidos",
+      "rolesHint": "Elige qué etapa usan los botones Cotizando, Ganado y Perdido del chat. Solo una etapa por papel.",
+      "toastStageHasOpenDeals": "«{name}» tiene negocios abiertos. Muévelos o ciérralos antes de hacerla una etapa de cierre.",
+      "toastMissingRoles": "Guardado. Falta elegir la etapa de Cotizando o la de Ganados: los botones del chat la necesitan."
     },
     "analytics": {
       "totalDeals": "Total de negocios",
@@ -3376,7 +3482,21 @@
       "nameRequired": "Ponle un nombre a la respuesta rápida.",
       "created": "Respuesta rápida creada.",
       "updated": "Respuesta rápida actualizada.",
-      "deleteConfirm": "¿Eliminar esta respuesta rápida?"
+      "deleteConfirm": "¿Eliminar esta respuesta rápida?",
+      "insertVariable": "Insertar variable",
+      "usedVariables": "Si falta el dato",
+      "fallbackLabel": "Si no hay «{variable}», escribir",
+      "fallbackPlaceholder": "Vacío: no se escribe nada",
+      "unknownVariables": "Estas variables no existen: {list}. Usa los botones para insertarlas.",
+      "preview": "Vista previa",
+      "previewWithData": "Con datos",
+      "previewWithoutData": "Sin datos",
+      "sampleName": "Ana García",
+      "samplePhone": "+1 555 0100",
+      "sampleEmail": "ana@example.com",
+      "sampleCompany": "Ejemplo S. A.",
+      "sampleAgent": "Carla Ruiz",
+      "sampleAccount": "Mi empresa"
     },
     "timezone": {
       "title": "Zona horaria de la empresa",

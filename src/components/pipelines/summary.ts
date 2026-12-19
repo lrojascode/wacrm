@@ -1,3 +1,4 @@
+import { isFinalStage } from './stages';
 import { currencyCode, totalsByCurrency, type Money } from '@/lib/currency';
 import type { Deal, PipelineStage } from '@/types';
 
@@ -26,15 +27,16 @@ export function computeStageProbability(
   stage: PipelineStage,
   sortedStages: PipelineStage[]
 ): number {
-  const n = sortedStages.length;
-  if (n <= 1) return 1;
-  const index = sortedStages.findIndex((s) => s.id === stage.id);
-  if (index < 0) return 0;
-  if (index === n - 1) return 1;
-  const slots = n - 1;
-  if (slots <= 1) return 0.1;
-  const t = index / (slots - 1);
-  return 0.1 + t * (0.9 - 0.1);
+  if (sortedStages.length <= 1) return 1;
+  const current = sortedStages.find((item) => item.id === stage.id);
+  if (!current) return 0;
+  if (current.role === 'lost') return 0;
+  if (isFinalStage(current.id, sortedStages)) return 1;
+  const open = sortedStages.filter(
+    (item) => item.role !== 'lost' && !isFinalStage(item.id, sortedStages)
+  );
+  const index = open.indexOf(current);
+  return open.length <= 1 ? 0.1 : 0.1 + (index / (open.length - 1)) * 0.8;
 }
 
 export const countDeals = (groups: readonly DealGroup[]) =>

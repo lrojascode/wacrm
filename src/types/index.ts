@@ -220,6 +220,7 @@ export type NotificationType =
   | 'task_due'
   | 'ai_handoff'
   | 'missed_call'
+  | 'scheduled_message_failed'
   | 'webhook_failing';
 
 export interface Notification {
@@ -235,7 +236,12 @@ export interface Notification {
   title: string;
   body?: string;
   /** What an assignment is about, to word it in the reader's language (077). */
-  data?: { actor_name?: string; contact_name?: string; deal_title?: string };
+  data?: {
+    actor_name?: string;
+    contact_name?: string;
+    deal_title?: string;
+    reason?: string;
+  };
   read_at?: string;
   created_at: string;
 }
@@ -409,7 +415,10 @@ export interface Pipeline {
   created_at: string;
 }
 
+export type StageRole = 'quoting' | 'won' | 'lost';
+
 export interface PipelineStage {
+  role?: StageRole | null;
   id: string;
   pipeline_id: string;
   name: string;
@@ -421,6 +430,11 @@ export interface PipelineStage {
 export type DealStatus = 'open' | 'won' | 'lost';
 
 export interface Deal {
+  lost_reason_id?: string | null;
+  lost_reason_note?: string | null;
+  products_note?: string | null;
+  closed_by?: string | null;
+  is_new_customer?: boolean | null;
   id: string;
   /** Who created it; null once that account is gone (migration 085). The company is `account_id`. */
   user_id: string | null;

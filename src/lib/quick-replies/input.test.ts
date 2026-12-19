@@ -105,3 +105,21 @@ describe('edición de respuestas rápidas', () => {
     expect(parseQuickReplyPatch(body)).toMatchObject({ ok: false, code });
   });
 });
+
+it('rechaza variables desconocidas al crear o editar y conserva las plantillas válidas', () => {
+  const invalid = { title: 'Hola', content_text: 'Hola {{nombres}}' };
+  const rejection = {
+    ok: false,
+    code: 'unknown_variable',
+    variables: ['nombres'],
+  };
+  expect(parseQuickReplyCreate(invalid)).toMatchObject(rejection);
+  expect(parseQuickReplyPatch(invalid)).toMatchObject(rejection);
+  expect(parseQuickReplyPatch({ ...invalid, kind: 'text' })).toMatchObject(
+    rejection
+  );
+  const content = 'Hola {{ Nombre | cliente }}';
+  expect(
+    parseQuickReplyCreate({ ...invalid, content_text: content })
+  ).toMatchObject({ row: { content_text: content } });
+});

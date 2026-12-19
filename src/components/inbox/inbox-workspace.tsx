@@ -18,7 +18,11 @@ import {
   openChat,
 } from '@/lib/inbox/navigation';
 import { toast } from 'sonner';
-import type { Conversation, ConversationStatus } from '@/types';
+import type {
+  Conversation,
+  ConversationStatus,
+  ScheduledMessage,
+} from '@/types';
 import { useInboxReadQueue } from './inbox-read-provider';
 import { useInboxSlice } from './inbox-data-provider';
 import { useInboxMessages } from '@/hooks/use-inbox-messages';
@@ -27,18 +31,22 @@ import { MessageThread } from '@/components/inbox/message-thread';
 import { ContactSidebar } from '@/components/inbox/contact-sidebar';
 import { DeleteConversationDialog } from './delete-conversation-dialog';
 import { useOnline } from './use-online';
+import { useAuth } from '@/hooks/use-auth';
+import { useScheduledMessages } from './use-scheduled-messages';
 import { useCan } from '@/hooks/use-can';
 import { AlertTriangle, WifiOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // Remembers the agent's show/hide choice for the desktop contact panel
 // across reloads and sessions (device-scoped, like the theme prefs).
+const NO_SCHEDULED: ScheduledMessage[] = [];
 const CONTACT_PANEL_STORAGE_KEY = 'wacrm:inbox:contact-panel-open';
 
 // Owned by the static /inbox layout, above the dynamic route identity. The
 // data lives in `store`, above the routes, so it outlives this screen.
 export function InboxWorkspace({ store }: { store: InboxStore }) {
   const t = useTranslations('Inbox.page');
+  const { accountId } = useAuth();
   const readQueue = useInboxReadQueue();
   /**
    * The open conversation, taken from the URL rather than held only in
@@ -55,6 +63,7 @@ export function InboxWorkspace({ store }: { store: InboxStore }) {
   const conversations = useInboxSlice(store, (state) => state.conversations);
   const loaded = useInboxSlice(store, (state) => state.loaded);
   const resyncToken = useInboxSlice(store, (state) => state.resyncToken);
+  const scheduled = useScheduledMessages(accountId, resyncToken);
   const isConnected = useInboxSlice(store, (state) => state.realtimeConnected);
   const whatsappConnected = useInboxSlice(
     store,
@@ -369,6 +378,7 @@ export function InboxWorkspace({ store }: { store: InboxStore }) {
           )}
         >
           <ConversationList
+            scheduledAt={scheduled.nextPendingAt}
             store={store}
             conversations={conversations}
             activeConversationId={activeConversation?.id ?? null}
@@ -394,6 +404,10 @@ export function InboxWorkspace({ store }: { store: InboxStore }) {
           )}
         >
           <MessageThread
+            scheduled={
+              scheduled.byConversation.get(routeConvId ?? '') ?? NO_SCHEDULED
+            }
+            onScheduledChanged={scheduled.refresh}
             initialLookupError={lookupErrorId === routeConvId && !!routeConvId}
             requestedConversationId={routeConvId}
             draft={draft}

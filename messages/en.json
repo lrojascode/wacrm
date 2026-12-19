@@ -562,7 +562,9 @@
     "handoffTitle": "Conversation waiting for a person",
     "handoffBody": "See why it was handed over in the inbox.",
     "missedCallTitle": "Missed WhatsApp call",
-    "missedCallBody": "There is a call back pending for this contact."
+    "missedCallBody": "There is a call back pending for this contact.",
+    "scheduledFailedTitle": "Scheduled message not sent",
+    "scheduledFailedBody": "The message scheduled for {contact} was not sent: {reason}."
   },
   "Inbox": {
     "page": {
@@ -699,7 +701,11 @@
       "uploadFailed": "The file could not be uploaded.",
       "unreachableHint": "WhatsApp did not share this contact's number, so you can't reply yet. You will be able to when they write again or if you add their phone.",
       "continuesInHint": "This person now writes from another chat.",
-      "continuesInOpen": "Open that chat"
+      "continuesInOpen": "Open that chat",
+      "greetingMorning": "Good morning",
+      "greetingAfternoon": "Good afternoon",
+      "greetingEvening": "Good evening",
+      "quickReplyMissingData": "Some contact details are missing: {fields}. Check the message before sending it."
     },
     "bubble": {
       "ad": {
@@ -845,6 +851,97 @@
       "away": "Away",
       "offline": "Offline",
       "lastSeen": "Offline; last seen {time}"
+    },
+    "quickReplyVariables": {
+      "nombre": "First name",
+      "nombre_completo": "Full name",
+      "telefono": "Phone",
+      "correo": "Email",
+      "empresa": "Contact's company",
+      "mi_nombre": "My name",
+      "mi_empresa": "My company",
+      "saludo": "Greeting by time of day"
+    },
+    "scheduled": {
+      "schedule": "Schedule send",
+      "createTitle": "Schedule message",
+      "editTitle": "Edit scheduled message",
+      "description": "It will be sent automatically at the time you choose, always within the WhatsApp 24-hour window.",
+      "messageLabel": "Message",
+      "messagePlaceholder": "Write the message to send",
+      "whenLabel": "Send date and time",
+      "latestHint": "You can schedule it until {date}. After that, the 24-hour window closes.",
+      "presetsLabel": "Suggested send times",
+      "presetIn1h": "In 1 hour",
+      "presetIn3h": "In 3 hours",
+      "presetTomorrow9": "Tomorrow at 9:00",
+      "presetLatest": "Before the window closes ({time})",
+      "cancelOnReply": "Cancel if the customer writes first",
+      "cancelOnReplyHint": "Prevents a message from arriving out of context. You will be notified if it is cancelled.",
+      "confirm": "Schedule",
+      "save": "Save changes",
+      "close": "Close",
+      "unavailableNever": "This customer has not written yet. You can only schedule a message within 24 hours of their last message.",
+      "unavailableExpired": "The 24-hour window is closed. Use a template to write to them.",
+      "unavailableClosing": "The 24-hour window is about to close. Send the message now.",
+      "unavailableReply": "Remove the quote to schedule the message.",
+      "errorTooSoon": "Choose a time at least {minutes} minutes from now.",
+      "errorTooLate": "That time is outside the 24-hour window. Choose {date} or earlier.",
+      "errorInvalidDate": "Choose a valid date and time.",
+      "errorTextTooLong": "The message is longer than {max} characters.",
+      "errorLimitConversation": "This chat already has {max} scheduled messages. Cancel one to schedule another.",
+      "errorLimitAccount": "Your company reached the maximum number of scheduled messages. Try again later.",
+      "errorSchedulerUnavailable": "Message scheduling is not available right now. Try again in a few minutes.",
+      "errorAlreadySending": "This message is already being sent or has already finished.",
+      "toastCreated": "Message scheduled for {date}.",
+      "toastUpdated": "Changes saved.",
+      "toastCancelled": "Send cancelled.",
+      "toastSentNow": "Message sent.",
+      "toastSendNowFailed": "Could not send it now. The message is still scheduled.",
+      "toastNotSent": "Not sent: {reason}.",
+      "stripLabel": "Scheduled messages",
+      "scheduledFor": "Scheduled for {date}",
+      "sending": "Sending…",
+      "byAuthor": "Scheduled by {name}",
+      "willCancel": "The customer already replied: this send will be cancelled.",
+      "actions": "Scheduled message actions",
+      "edit": "Edit",
+      "sendNow": "Send now",
+      "cancel": "Cancel send",
+      "notSent": "Not sent: {reason}",
+      "useText": "Copy to message",
+      "dismiss": "Dismiss",
+      "listIndicator": "Message scheduled for {date}",
+      "reasons": {
+        "customer_replied": "the customer wrote first",
+        "author_removed": "the person who scheduled it can no longer reply to chats",
+        "window_closed": "the 24-hour window closed",
+        "too_late": "too much time passed since the scheduled time",
+        "meta_rejected": "WhatsApp rejected it",
+        "unconfirmed": "WhatsApp did not confirm the send; check the chat before sending it again",
+        "whatsapp_not_configured": "WhatsApp is not connected",
+        "unreachable": "there is no valid number for this contact",
+        "internal": "there was an internal problem"
+      }
+    },
+    "search": {
+      "openInChat": "Search in chat",
+      "placeholderInChat": "Search this chat…",
+      "close": "Close search",
+      "older": "Previous match (older)",
+      "newer": "Next match (newer)",
+      "position": "{current} of {total}",
+      "positionCapped": "{current} of {total}+",
+      "cappedHint": "Showing the {count} most recent matches. Type something more specific to see others.",
+      "searching": "Searching…",
+      "noResults": "No matches",
+      "tooShortChat": "Type at least 2 characters",
+      "error": "Search failed. Try again",
+      "timeout": "The search took too long. Type something more specific.",
+      "rateLimited": "Too many searches in a row. Wait a few seconds.",
+      "loadingMatch": "Loading the message…",
+      "messageGone": "That message no longer exists",
+      "tooFar": "That message is too far back to jump to ({date})"
     }
   },
   "Calls": {
@@ -1179,7 +1276,7 @@
       "newPipeline": "New Pipeline",
       "pipelineName": "Pipeline Name",
       "pipelineNamePlaceholder": "e.g., Enterprise Sales",
-      "defaultStagesDesc": "Default stages (New Lead → Won) will be created automatically.",
+      "defaultStagesDesc": "Default stages (New Lead → Won, plus Lost) will be created automatically.",
       "cancel": "Cancel",
       "creating": "Creating...",
       "createPipelineBtn": "Create Pipeline",
@@ -1196,7 +1293,8 @@
         "qualified": "Qualified",
         "proposal": "Proposal Sent",
         "negotiation": "Negotiation",
-        "won": "Won"
+        "won": "Won",
+        "lost": "Lost"
       }
     },
     "board": {
@@ -1301,7 +1399,15 @@
       "stageName": "Stage name",
       "reorderInstructions": "Press Space to pick up the stage, use the up and down arrows to move it, and Space to drop it. Escape cancels.",
       "reorderPosition": "{name}, position {position} of {total}.",
-      "reorderCancelled": "{name} stays where it was."
+      "reorderCancelled": "{name} stays where it was.",
+      "stageRole": "Role of the {name} stage",
+      "roleNone": "Regular stage",
+      "roleQuoting": "Quoting",
+      "roleWon": "Won",
+      "roleLost": "Lost",
+      "rolesHint": "Choose which stage the chat's Quoting, Won and Lost buttons use. Only one stage per role.",
+      "toastStageHasOpenDeals": "\"{name}\" has open deals. Move or close them before making it a closing stage.",
+      "toastMissingRoles": "Saved. The Quoting or Won stage isn't set: the chat buttons need it."
     },
     "analytics": {
       "totalDeals": "Total Deals",
@@ -3376,7 +3482,21 @@
       "nameRequired": "Give the quick reply a name.",
       "created": "Quick reply created.",
       "updated": "Quick reply updated.",
-      "deleteConfirm": "Delete this quick reply?"
+      "deleteConfirm": "Delete this quick reply?",
+      "insertVariable": "Insert variable",
+      "usedVariables": "If the detail is missing",
+      "fallbackLabel": "If there is no “{variable}”, write",
+      "fallbackPlaceholder": "Empty: nothing is written",
+      "unknownVariables": "These variables do not exist: {list}. Use the buttons to insert them.",
+      "preview": "Preview",
+      "previewWithData": "With details",
+      "previewWithoutData": "Without details",
+      "sampleName": "Ana García",
+      "samplePhone": "+1 555 0100",
+      "sampleEmail": "ana@example.com",
+      "sampleCompany": "Example Inc.",
+      "sampleAgent": "Carla Ruiz",
+      "sampleAccount": "My company"
     },
     "timezone": {
       "title": "Business time zone",

@@ -108,3 +108,16 @@ it('mover una tarjeta lleva su importe de una columna a la otra', () => {
     ['s1', 1, 40],
   ]);
 });
+
+it('las seis etapas reparten la probabilidad entre las abiertas y excluyen Perdidos', () => {
+  const roles = [null, null, 'quoting', null, 'won', 'lost'] as const;
+  const stages = roles.map((role, position) => ({
+    id: `s${position}`,
+    position,
+    role,
+  })) as PipelineStage[];
+  const expected = [0.1, 0.1 + 0.8 / 3, 0.1 + 1.6 / 3, 0.9, 1, 0];
+  stages.forEach((stage, index) =>
+    expect(computeStageProbability(stage, stages)).toBeCloseTo(expected[index])
+  );
+});

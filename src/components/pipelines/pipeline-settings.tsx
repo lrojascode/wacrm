@@ -20,7 +20,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { createClient } from '@/lib/supabase/client';
-import type { Pipeline, PipelineStage } from '@/types';
+import type { Pipeline, PipelineStage, StageRole } from '@/types';
 import {
   Dialog,
   DialogContent,
@@ -140,7 +140,31 @@ export function PipelineSettings({
       name: s.name,
       color: s.color,
       position: i,
+      role: s.role ?? null,
     }));
+
+    const newClosing = stageRows.filter(
+      (stage) =>
+        (stage.role === 'won' || stage.role === 'lost') &&
+        stages.find((previous) => previous.id === stage.id)?.role !== stage.role
+    );
+    for (const stage of newClosing) {
+      const checked = await supabase
+        .from('deals')
+        .select('id', { count: 'exact', head: true })
+        .eq('pipeline_id', pipeline.id)
+        .eq('stage_id', stage.id)
+        .or('status.eq.open,status.is.null');
+      if (checked.error || (checked.count ?? 0) > 0) {
+        toast.error(
+          checked.error
+            ? t('toastFailedSave')
+            : t('toastStageHasOpenDeals', { name: stage.name })
+        );
+        setSaving(false);
+        return;
+      }
+    }
 
     const [renameRes, stagesRes] = await Promise.all([
       supabase
@@ -161,6 +185,11 @@ export function PipelineSettings({
     onPipelinesChanged();
     onStagesChanged();
     toast.success(t('toastSaved'));
+    if (
+      !stageRows.some((stage) => stage.role === 'won') ||
+      !stageRows.some((stage) => stage.role === 'quoting')
+    )
+      toast.warning(t('toastMissingRoles'));
   }
 
   async function handleAddStage() {
@@ -285,6 +314,9 @@ export function PipelineSettings({
                 <h3 className="text-muted-foreground text-sm font-medium">
                   {t('stages')}
                 </h3>
+                <p className="text-muted-foreground text-xs">
+                  {t('rolesHint')}
+                </p>
                 <DndContext
                   sensors={sensors}
                   accessibility={accessibility}
@@ -310,6 +342,17 @@ export function PipelineSettings({
                             updated[index] = { ...updated[index], color: v };
                             setLocalStages(updated);
                           }}
+                          onRoleChange={(role) =>
+                            setLocalStages((current) =>
+                              current.map((row) =>
+                                row.id === stage.id
+                                  ? { ...row, role }
+                                  : role && row.role === role
+                                    ? { ...row, role: null }
+                                    : row
+                              )
+                            )
+                          }
                           onRemove={() => handleRemoveStage(stage.id)}
                           colors={STAGE_COLORS}
                           t={t}
@@ -407,6 +450,7 @@ function SortableStageRow({
   stage,
   onNameChange,
   onColorChange,
+  onRoleChange,
   onRemove,
   colors,
   t,
@@ -414,6 +458,7 @@ function SortableStageRow({
   stage: PipelineStage;
   onNameChange: (v: string) => void;
   onColorChange: (v: string) => void;
+  onRoleChange: (role: StageRole | null) => void;
   onRemove: () => void;
   colors: string[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -462,6 +507,19 @@ function SortableStageRow({
         onChange={(e) => onNameChange(e.target.value)}
         className="text-foreground focus:border-border h-7 flex-1 border-transparent bg-transparent text-sm"
       />
+      <select
+        aria-label={t('stageRole', { name: stage.name })}
+        className="border-border bg-background h-7 min-w-0 rounded-md border px-1 text-xs"
+        value={stage.role ?? ''}
+        onChange={(event) =>
+          onRoleChange((event.target.value || null) as StageRole | null)
+        }
+      >
+        <option value="">{t('roleNone')}</option>
+        <option value="quoting">{t('roleQuoting')}</option>
+        <option value="won">{t('roleWon')}</option>
+        <option value="lost">{t('roleLost')}</option>
+      </select>
       <IconButton
         label={t('deleteStage', { name: stage.name })}
         size="icon-xs"

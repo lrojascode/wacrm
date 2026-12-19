@@ -9,6 +9,7 @@ import {
   Clock,
   RefreshCw,
   RotateCcw,
+  Search,
   Trash2,
   UserRound,
   UserRoundPlus,
@@ -60,6 +61,7 @@ interface MobileChatSheetsProps {
   onSnooze: () => void;
   onStatusChange: (status: ConversationStatus) => void;
   onViewContact: () => void;
+  onSearch?: () => void;
   onRefresh?: () => void;
   refreshing: boolean;
   onDelete?: () => void;
@@ -75,6 +77,7 @@ export function MobileChatSheets(props: MobileChatSheetsProps) {
     contactDeal,
   } = props;
   const t = useTranslations('Mobile');
+  const search = useTranslations('Inbox.search');
   const list = useTranslations('Inbox.conversationList');
   const [moving, setMoving] = useState(false);
   /** Moved to the last stage, and still open. */
@@ -114,6 +117,11 @@ export function MobileChatSheets(props: MobileChatSheetsProps) {
   return (
     <>
       <ActionSheet title={t('chatActions')} {...control('menu')}>
+        {props.onSearch && (
+          <SheetItem icon={Search} onClick={props.onSearch}>
+            {search('openInChat')}
+          </SheetItem>
+        )}
         {canWrite && (
           <SheetItem icon={UserRoundPlus} onClick={() => openNext('assign')}>
             {t('assignOperator')}

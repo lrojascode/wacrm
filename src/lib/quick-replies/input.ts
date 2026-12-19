@@ -1,3 +1,4 @@
+import { unknownVariables } from './variables';
 import { validateInteractivePayload } from '@/lib/whatsapp/interactive';
 import type { Json, TablesInsert } from '@/types/database';
 import { isValidShortcut, normalizeShortcut } from './shortcut';
@@ -16,12 +17,14 @@ type QuickReplyErrorCode =
   | 'text_required'
   | 'text_too_long'
   | 'invalid_shortcut'
-  | 'invalid_interactive';
+  | 'invalid_interactive'
+  | 'unknown_variable';
 
 interface QuickReplyInputError {
   ok: false;
   code: QuickReplyErrorCode;
   error: string;
+  variables?: string[];
 }
 
 type QuickReplyRow = Pick<
@@ -64,6 +67,12 @@ function parseText(value: unknown, required: boolean) {
   if (value.length > QUICK_REPLY_LIMITS.text) {
     return invalid('text_too_long', 'content_text is too long');
   }
+  const variables = unknownVariables(value);
+  if (variables.length)
+    return {
+      ...invalid('unknown_variable', 'content_text has unknown variables'),
+      variables,
+    };
   return value;
 }
 

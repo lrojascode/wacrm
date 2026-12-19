@@ -31,7 +31,11 @@ import { failureReason } from '@/lib/inbox/failure-reason';
 import { useFailureText } from './use-failure-text';
 import { isOutgoing } from '@/lib/inbox/outgoing';
 
+import { HighlightedText } from './highlighted-text';
+
 interface MessageBubbleProps {
+  searchQuery?: string;
+  searchCurrent?: boolean;
   message: Message;
   /** Who wrote it. Read aloud; on screen the side and colour tell. */
   author?: string;
@@ -219,9 +223,11 @@ function MediaImage({ url, alt }: { url: string; alt: string }) {
 }
 
 function MessageContent({
+  searchQuery,
   message,
   t,
 }: {
+  searchQuery?: string;
   message: Message;
   t: ReturnType<typeof useTranslations>;
 }) {
@@ -229,7 +235,10 @@ function MessageContent({
     case 'text':
       return (
         <p className="text-sm break-words whitespace-pre-wrap">
-          {message.content_text}
+          <HighlightedText
+            text={message.content_text ?? ''}
+            query={searchQuery}
+          />
         </p>
       );
 
@@ -246,7 +255,10 @@ function MessageContent({
           )}
           {message.content_text && (
             <p className="mt-1 text-sm break-words whitespace-pre-wrap">
-              {message.content_text}
+              <HighlightedText
+                text={message.content_text ?? ''}
+                query={searchQuery}
+              />
             </p>
           )}
         </div>
@@ -266,7 +278,10 @@ function MessageContent({
           )}
           {message.content_text && (
             <p className="mt-1 text-sm break-words whitespace-pre-wrap">
-              {message.content_text}
+              <HighlightedText
+                text={message.content_text ?? ''}
+                query={searchQuery}
+              />
             </p>
           )}
         </div>
@@ -308,7 +323,10 @@ function MessageContent({
           </span>
           {message.content_text && (
             <p className="mt-1 text-sm break-words whitespace-pre-wrap">
-              {message.content_text}
+              <HighlightedText
+                text={message.content_text ?? ''}
+                query={searchQuery}
+              />
             </p>
           )}
         </div>
@@ -343,14 +361,25 @@ function MessageContent({
               {t('buttonReply')}
             </span>
             <p className="text-sm break-words whitespace-pre-wrap">
-              {message.content_text || t('interactiveReply')}
+              {message.content_text ? (
+                <HighlightedText
+                  text={message.content_text}
+                  query={searchQuery}
+                />
+              ) : (
+                t('interactiveReply')
+              )}
             </p>
           </div>
         );
       }
       return (
         <p className="text-sm break-words whitespace-pre-wrap">
-          {message.content_text || t('interactiveReply')}
+          {message.content_text ? (
+            <HighlightedText text={message.content_text} query={searchQuery} />
+          ) : (
+            t('interactiveReply')
+          )}
         </p>
       );
     }
@@ -358,13 +387,19 @@ function MessageContent({
     default:
       return (
         <p className="text-sm break-words whitespace-pre-wrap">
-          {message.content_text || t('unsupported')}
+          {message.content_text ? (
+            <HighlightedText text={message.content_text} query={searchQuery} />
+          ) : (
+            t('unsupported')
+          )}
         </p>
       );
   }
 }
 
 export function MessageBubble({
+  searchQuery,
+  searchCurrent,
   message,
   author,
   reply,
@@ -444,8 +479,11 @@ export function MessageBubble({
     <div className={cn('flex flex-col', isAgent ? 'items-end' : 'items-start')}>
       {ad && <MessageAd ad={ad} id={`ad-${message.id}`} />}
       <div
+        data-search-current={searchCurrent || undefined}
         className={cn(
           'relative rounded-2xl px-3 py-2',
+          searchCurrent &&
+            'ring-primary ring-offset-background ring-2 ring-offset-2',
           isAgent
             ? // On mobile the account accent tints the bubble instead of
               // filling it. Content inside uses --primary-foreground, so
@@ -469,7 +507,7 @@ export function MessageBubble({
               onPrimary={isAgent}
             />
           )}
-          <MessageContent message={message} t={t} />
+          <MessageContent message={message} t={t} searchQuery={searchQuery} />
         </div>
         <div
           className={cn(

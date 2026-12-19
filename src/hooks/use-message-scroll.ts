@@ -130,5 +130,27 @@ export function useMessageScroll(
     return () => observer.disconnect();
   }, [conversationId, loaded, messages, savedPositions]);
 
-  return { scrollRef, onScroll, followOwnSend };
+  /** Bring a loaded message a third of the way down. False if it is not on the page. */
+  const scrollToMessage = useCallback(
+    (id: string): boolean => {
+      const element = scrollRef.current;
+      if (!element) return false;
+      const node = [
+        ...element.querySelectorAll<HTMLElement>('[data-message-id]'),
+      ].find((row) => row.dataset.messageId === id);
+      if (!node) return false;
+      element.scrollTop +=
+        node.getBoundingClientRect().top -
+        element.getBoundingClientRect().top -
+        element.clientHeight / 3;
+      // From here on this is the place to keep.
+      position.current = readPosition(element);
+      if (conversationId && loaded)
+        savedPositions?.current.set(conversationId, position.current);
+      return true;
+    },
+    [conversationId, loaded, savedPositions]
+  );
+
+  return { scrollRef, onScroll, followOwnSend, scrollToMessage };
 }

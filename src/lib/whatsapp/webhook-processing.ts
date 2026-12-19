@@ -7,6 +7,7 @@ import {
 } from '@/lib/whatsapp/phone-utils';
 import { runAutomationsForTrigger } from '@/lib/automations/engine';
 import { dispatchInboundToFlows } from '@/lib/flows/engine';
+import { sendAwayNoticeIfClosed } from '@/lib/business-hours/away-notice';
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply';
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver';
 import {
@@ -1176,6 +1177,17 @@ export async function attendMessage(
     });
     if (error) log.error('ai.skip_not_recorded', { error, conversationId });
   }
+
+  await sendAwayNoticeIfClosed({
+    accountId,
+    conversationId,
+    contactId,
+    wamid: message.id,
+    messageType: message.type,
+    messageAt: new Date(Number(message.timestamp) * 1000),
+    canReply,
+    flowConsumed,
+  });
 
   // message.received webhook (public API). Awaited — not fire-and-forget
   // — because we're inside the route's `after()` block, which only keeps

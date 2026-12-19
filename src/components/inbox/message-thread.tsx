@@ -4,6 +4,7 @@ import {
   memo,
   useState,
   useEffect,
+  useLayoutEffect,
   useCallback,
   useMemo,
   useRef,
@@ -27,6 +28,18 @@ import { SnoozeDialog } from './snooze-dialog';
 import { useWorkspacePermissions } from '@/hooks/use-workspace-permissions';
 import { useAuth } from '@/hooks/use-auth';
 import { usePresence } from '@/hooks/use-presence';
+import { useBackToClose } from '@/lib/inbox/back-layers';
+import {
+  normalizeSearchQuery,
+  type MessageSearchHit,
+} from '@/lib/inbox/message-search';
+import { useThreadSearch } from '@/hooks/use-thread-search';
+import {
+  ScheduleMessageDialog,
+  type ScheduleInitial,
+} from './schedule-message-dialog';
+import { ScheduledMessagesStrip } from './scheduled-messages-strip';
+import { ThreadSearchBar } from './thread-search-bar';
 import { useMessageSync } from '@/hooks/use-message-sync';
 import { ThreadSkeleton } from './thread-skeleton';
 import type { ReadingPosition } from '@/hooks/use-message-scroll';
@@ -44,7 +57,10 @@ import {
   type SendRequest,
 } from '@/lib/inbox/outgoing';
 import { sendTarget } from '@/lib/whatsapp/recipient';
-import { sessionWindow } from '@/lib/inbox/session-window';
+import {
+  lastCustomerMessageAt,
+  sessionWindow,
+} from '@/lib/inbox/session-window';
 import type { ThreadPage } from '@/lib/inbox/store';
 import { hasMinRole } from '@/lib/auth/roles';
 import { cn } from '@/lib/utils';
@@ -58,6 +74,7 @@ import type {
   ConversationStatus,
   MessageTemplate,
   Profile,
+  ScheduledMessage,
   InteractiveMessagePayload,
 } from '@/types';
 import {
@@ -68,6 +85,7 @@ import {
   Clock,
   ArrowLeft,
   RefreshCw,
+  Search,
   PanelRightOpen,
   PanelRightClose,
   CircleCheck,
@@ -123,7 +141,11 @@ function renderTemplateBody(body: string, params: string[]): string {
   });
 }
 
+const NO_SCHEDULED: ScheduledMessage[] = [];
+
 interface MessageThreadProps {
+  scheduled?: ScheduledMessage[];
+  onScheduledChanged?: () => void;
   initialLookupError?: boolean;
   requestedConversationId?: string | null;
   draft?: string;
@@ -282,6 +304,8 @@ export function MessageThread({
   initialLookupError = false,
   draft,
   onDraftChange,
+  scheduled = NO_SCHEDULED,
+  onScheduledChanged,
   readingPositions,
   contact,
   messages,
@@ -308,7 +332,7 @@ export function MessageThread({
   const tTimer = useTranslations('Inbox.sessionTimer');
   const tQuote = useTranslations('Inbox.replyQuote');
 
-  const { user, accountId } = useAuth();
+  const { user, accountId, profile, account, accountRole } = useAuth();
   const { can } = useWorkspacePermissions();
   const canWrite = can('conversations.write');
   const canViewContact = can('contacts.read');
@@ -346,6 +370,7 @@ export function MessageThread({
     error: loadError,
     retry,
     loadOlder,
+    loadOlderUntil,
     loadingOlder,
     olderError,
   } = useMessageSync(
@@ -356,12 +381,13 @@ export function MessageThread({
     onOlderMessages,
     threadLoaded
   );
-  const { scrollRef, onScroll, followOwnSend } = useMessageScroll(
-    conversationId,
-    messages,
-    messagesLoaded,
-    readingPositions
-  );
+  const { scrollRef, onScroll, followOwnSend, scrollToMessage } =
+    useMessageScroll(
+      conversationId,
+      messages,
+      messagesLoaded,
+      readingPositions
+    );
   usePresentedInboxMessages(
     conversationId,
     messages,
@@ -421,6 +447,19 @@ export function MessageThread({
   const [replyTo, setReplyTo] = useState<ReplyDraft | null>(null);
   // The message the arrow keys are on; the last one until then.
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  const tSearch = useTranslations('Inbox.search');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const [scheduling, setScheduling] = useState<{
+    initial: ScheduleInitial;
+    clear?: () => void;
+  } | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [currentMatch, setCurrentMatch] = useState(0);
+  const [jumping, setJumping] = useState(false);
+  const [scrollTarget, setScrollTarget] = useState<string | null>(null);
+  const searchOperation = useRef(0);
   const [localConversationId, setLocalConversationId] =
     useState(conversationId);
   if (localConversationId !== conversationId) {
@@ -428,7 +467,97 @@ export function MessageThread({
     setReplyTo(null);
     setTemplateModalOpen(false);
     setFocusedId(null);
+    setScheduling(null);
+    setSearchOpen(false);
+    setSearchQuery('');
+    setCurrentMatch(0);
+    setJumping(false);
+    setScrollTarget(null);
   }
+
+  useEffect(
+    () => () => {
+      searchOperation.current += 1;
+    },
+    [conversationId]
+  );
+
+  const openSearch = () => {
+    setSearchOpen(true);
+    requestAnimationFrame(() => {
+      searchInput.current?.focus();
+      searchInput.current?.select();
+    });
+  };
+
+  const updateSearch = (value: string) => {
+    setSearchQuery(value);
+    if (normalizeSearchQuery(value) === normalizeSearchQuery(searchQuery))
+      return;
+    searchOperation.current += 1;
+    setCurrentMatch(0);
+    setJumping(false);
+    setScrollTarget(null);
+  };
+
+  const closeSearch = () => {
+    updateSearch('');
+    setSearchOpen(false);
+    if (searchButton.current?.getClientRects().length)
+      searchButton.current.focus();
+    else scrollRef.current?.focus();
+  };
+  useBackToClose(searchOpen, closeSearch);
+
+  const goToMatch = async (hit: MessageSearchHit, index: number) => {
+    const operation = ++searchOperation.current;
+    setCurrentMatch(index);
+    setScrollTarget(null);
+    if (scrollToMessage(hit.id)) {
+      setJumping(false);
+      return;
+    }
+    setJumping(true);
+    const result = await loadOlderUntil(hit);
+    if (operation !== searchOperation.current) return;
+    setJumping(false);
+    if (result === 'found') setScrollTarget(hit.id);
+    else if (result === 'missing') toast.error(tSearch('messageGone'));
+    else if (result === 'too_far') {
+      toast.error(
+        tSearch('tooFar', {
+          date: format.dateTime(new Date(hit.created_at), {
+            dateStyle: 'medium',
+          }),
+        })
+      );
+    } else if (result === 'error') toast.error(tSearch('error'));
+  };
+
+  const threadSearch = useThreadSearch(
+    conversationId,
+    searchQuery,
+    searchOpen,
+    (hits) => {
+      if (hits[0]) void goToMatch(hits[0], 0);
+    }
+  );
+  const hitIds = useMemo(
+    () => new Set(threadSearch.hits.map((hit) => hit.id)),
+    [threadSearch.hits]
+  );
+  const activeHit = threadSearch.hits[currentMatch]?.id;
+  const highlightQuery = normalizeSearchQuery(searchQuery);
+  useLayoutEffect(() => {
+    if (scrollTarget && scrollToMessage(scrollTarget)) {
+      // Isolate the update from the layout effect and consume this exact jump.
+      queueMicrotask(() =>
+        setScrollTarget((current) =>
+          current === scrollTarget ? null : current
+        )
+      );
+    }
+  }, [scrollTarget, messages, scrollToMessage]);
 
   // Profiles are bounded by RLS to rows the current user is allowed to
   // see — today that's just the current user, but the dropdown keeps the
@@ -479,6 +608,7 @@ export function MessageThread({
   );
 
   // 24-hour window. `now` moves on its own, so it also closes on screen.
+  const windowAnchor = lastCustomerMessageAt(messages, lastCustomerAt);
   const session = sessionWindow(messages, lastCustomerAt, now);
   const sessionExpired =
     session.state === 'never' || session.state === 'expired';
@@ -1056,6 +1186,10 @@ export function MessageThread({
               <MessageRow
                 key={message.id}
                 message={message}
+                searchQuery={
+                  hitIds.has(message.id) ? highlightQuery : undefined
+                }
+                searchCurrent={message.id === activeHit}
                 author={author}
                 contact={contact}
                 parent={parent}
@@ -1080,6 +1214,9 @@ export function MessageThread({
     notes,
     hasOlder,
     focusedId,
+    hitIds,
+    activeHit,
+    highlightQuery,
     t,
     format,
     quoted,
@@ -1150,6 +1287,17 @@ export function MessageThread({
         'max-lg:bg-background flex min-h-0 min-w-0 flex-1 flex-col max-lg:bg-none!',
         DOODLE_BG_CLASSES
       )}
+      onKeyDown={(event) => {
+        if (
+          messagesLoaded &&
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          event.key.toLowerCase() === 'f'
+        ) {
+          event.preventDefault();
+          openSearch();
+        }
+      }}
     >
       {/* Header — solid card surface sits on top of the doodle so the
           name/avatar/dropdowns stay legible. */}
@@ -1291,6 +1439,18 @@ export function MessageThread({
               </button>
             )}
 
+            <button
+              type="button"
+              ref={searchButton}
+              onClick={openSearch}
+              disabled={!messagesLoaded}
+              aria-label={tSearch('openInChat')}
+              title={tSearch('openInChat')}
+              aria-expanded={searchOpen}
+              className="text-muted-foreground hover:bg-muted hover:text-foreground hidden size-7 items-center justify-center rounded-md disabled:opacity-60 lg:inline-flex"
+            >
+              <Search className="size-4" />
+            </button>
             {/* Manual refresh — forces a refetch of the messages + the
               conversation list (the parent bumps its resyncToken). Useful
               when realtime missed an event or the agent just wants to be
@@ -1444,6 +1604,33 @@ export function MessageThread({
         </div>
       )}
 
+      {searchOpen && hasSelection && (
+        <ThreadSearchBar
+          inputRef={searchInput}
+          query={searchQuery}
+          onQueryChange={updateSearch}
+          status={threadSearch.status}
+          errorCode={threadSearch.errorCode}
+          total={threadSearch.hits.length}
+          current={currentMatch}
+          capped={threadSearch.capped}
+          jumping={jumping}
+          onOlder={() =>
+            void goToMatch(
+              threadSearch.hits[currentMatch + 1],
+              currentMatch + 1
+            )
+          }
+          onNewer={() =>
+            void goToMatch(
+              threadSearch.hits[currentMatch - 1],
+              currentMatch - 1
+            )
+          }
+          onRetry={threadSearch.retry}
+          onClose={closeSearch}
+        />
+      )}
       {/* Messages Area */}
       {/* `data-testid` because a conversation's last message renders in
           two places at once — here as a bubble, and in the list as the
@@ -1586,9 +1773,33 @@ export function MessageThread({
         </div>
       )}
 
+      {hasSelection && messagesLoaded && scheduled.length > 0 && (
+        <ScheduledMessagesStrip
+          key={conversation.id}
+          rows={scheduled}
+          windowAnchor={windowAnchor}
+          currentUserId={user?.id}
+          canWrite={canWrite}
+          canManageAll={!!accountRole && hasMinRole(accountRole, 'supervisor')}
+          assignedAgentId={assignedAgentId}
+          authorName={(id) =>
+            assignable.find((person) => person.user_id === id)?.full_name
+          }
+          onEdit={(row) => setScheduling({ initial: { mode: 'edit', row } })}
+          onUseText={(text) =>
+            onDraftChange?.(draft ? `${draft}\n${text}` : text)
+          }
+          onChanged={onScheduledChanged}
+        />
+      )}
       {/* Composer */}
       {hasSelection && (
         <MessageComposer
+          variables={{
+            contact: canViewContact ? contact : null,
+            agentName: profile?.full_name,
+            accountName: account?.name,
+          }}
           accountId={accountId}
           key={`composer:${conversation.id}`}
           loading={!messagesLoaded}
@@ -1607,6 +1818,12 @@ export function MessageThread({
           onSendMedia={handleSendMedia}
           onSendInteractive={handleSendInteractive}
           onOpenTemplates={handleOpenTemplates}
+          onSchedule={
+            canWrite && messagesLoaded
+              ? (text, clear) =>
+                  setScheduling({ initial: { mode: 'create', text }, clear })
+              : undefined
+          }
           onSaveNote={
             contact && canViewContact && can('contacts.write')
               ? handleSaveNote
@@ -1617,6 +1834,24 @@ export function MessageThread({
         />
       )}
 
+      {scheduling && hasSelection && (
+        <ScheduleMessageDialog
+          key={conversation.id}
+          conversationId={conversation.id}
+          windowAnchor={windowAnchor}
+          initial={scheduling.initial}
+          onClose={() =>
+            setScheduling((current) =>
+              current === scheduling ? null : current
+            )
+          }
+          onSaved={() => {
+            if (latest.current.conversationId === conversationId)
+              scheduling.clear?.();
+            onScheduledChanged?.();
+          }}
+        />
+      )}
       {snoozeOpen && accountId && (
         <SnoozeDialog
           conversationId={conversation.id}
@@ -1647,6 +1882,7 @@ export function MessageThread({
           onSnooze={() => setSnoozeOpen(true)}
           onStatusChange={(next) => void handleStatusChange(next)}
           onViewContact={() => setProfileOpen(true)}
+          onSearch={messagesLoaded ? openSearch : undefined}
           onRefresh={onRefresh ? handleRefreshClick : undefined}
           refreshing={syncing}
           onDelete={onDelete}
@@ -1694,6 +1930,8 @@ export function MessageThread({
 }
 
 interface MessageRowProps {
+  searchQuery?: string;
+  searchCurrent?: boolean;
   message: Message;
   author: string;
   contact: Contact | null;
@@ -1712,6 +1950,8 @@ interface MessageRowProps {
 
 /** One message. It renders again only when something of its own changes. */
 const MessageRow = memo(function MessageRow({
+  searchQuery,
+  searchCurrent,
   message,
   author,
   contact,
@@ -1763,6 +2003,8 @@ const MessageRow = memo(function MessageRow({
       }}
     >
       <MessageBubble
+        searchQuery={searchQuery}
+        searchCurrent={searchCurrent}
         message={message}
         author={author}
         reply={
