@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Trash2, MessageSquare, Loader2 } from 'lucide-react';
+import { Trash2, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import { isClosingStage, isOpenDeal } from './stages';
