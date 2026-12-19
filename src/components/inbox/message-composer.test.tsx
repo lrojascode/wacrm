@@ -186,3 +186,29 @@ it('Enter inserta el atajo activo y conserva el resto del borrador sin enviar', 
     vi.unstubAllGlobals();
   }
 });
+
+it('abre la programación con el borrador y solo lo limpia si sigue siendo el mismo', () => {
+  const onSchedule = vi.fn();
+  const onDraftChange = vi.fn();
+  const view = render(
+    <MessageComposer
+      {...props}
+      draftText=" Hola "
+      onDraftChange={onDraftChange}
+      onSchedule={onSchedule}
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'schedule' }));
+  expect(onSchedule).toHaveBeenCalledWith('Hola', expect.any(Function));
+  const [, clear] = onSchedule.mock.calls[0];
+  view.rerender(
+    <MessageComposer
+      {...props}
+      draftText="Borrador nuevo"
+      onDraftChange={onDraftChange}
+      onSchedule={onSchedule}
+    />
+  );
+  act(() => clear());
+  expect(onDraftChange).not.toHaveBeenCalled();
+});

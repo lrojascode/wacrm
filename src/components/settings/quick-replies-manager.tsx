@@ -17,7 +17,8 @@ import { Input } from '@/components/ui/input';
 import { Field } from '@/components/ui/field';
 import { IconButton } from '@/components/ui/icon-button';
 import { statusErrorKey } from '@/lib/i18n/errors';
-import { Textarea } from '@/components/ui/textarea';
+import { QuickReplyVariableEditor } from './quick-reply-variable-editor';
+import { unknownVariables } from '@/lib/quick-replies/variables';
 import {
   Dialog,
   DialogContent,
@@ -124,6 +125,8 @@ export function QuickRepliesManager() {
       toast.error(t('textTooLong', { max: maxText }));
       return;
     }
+    if (draft.kind === 'text' && unknownVariables(draft.content_text).length)
+      return;
     const payload =
       draft.kind === 'interactive'
         ? {
@@ -158,6 +161,13 @@ export function QuickRepliesManager() {
             break;
           case 'title_too_long':
             toast.error(t('nameTooLong', { max: maxTitle }));
+            break;
+          case 'unknown_variable':
+            toast.error(
+              t('unknownVariables', {
+                list: (result.variables ?? []).join(', '),
+              })
+            );
             break;
           case 'text_too_long':
             toast.error(t('textTooLong', { max: maxText }));
@@ -343,14 +353,11 @@ export function QuickRepliesManager() {
                 />
               </div>
               {draft.kind === 'text' ? (
-                <Textarea
+                <QuickReplyVariableEditor
                   value={draft.content_text}
-                  onChange={(e) =>
-                    setDraft({ ...draft, content_text: e.target.value })
+                  onChange={(content_text) =>
+                    setDraft({ ...draft, content_text })
                   }
-                  placeholder={t('textPlaceholder')}
-                  aria-label={t('textPlaceholder')}
-                  className="bg-muted text-foreground min-h-28"
                 />
               ) : (
                 <InteractiveBuilder
@@ -370,7 +377,14 @@ export function QuickRepliesManager() {
             >
               {t('cancel')}
             </Button>
-            <Button onClick={save} disabled={saving}>
+            <Button
+              onClick={save}
+              disabled={
+                saving ||
+                (draft?.kind === 'text' &&
+                  unknownVariables(draft.content_text).length > 0)
+              }
+            >
               {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
               {t('save')}
             </Button>

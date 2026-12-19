@@ -74,7 +74,7 @@ sequenceDiagram
   P->>D: avisos, resúmenes y webhooks salientes
 ```
 
-Entrada en `src/app/api/whatsapp/webhook/`; lógica en `src/lib/whatsapp/webhook-processing.ts` y `webhook-processing-intake.ts`.
+Entrada en `src/app/api/whatsapp/webhook/`; lógica en `src/lib/whatsapp/webhook-processing.ts` y `webhook-processing-intake.ts`. Si la empresa está cerrada, tiene el aviso activado y el mensaje no lo atendió un flujo ni lo respondió la IA, `src/lib/business-hours/away-notice.ts` puede enviar un aviso por chat y periodo de cierre.
 
 La entrega se guarda antes de responder `200`: si el proceso muere o la base no responde, se repite como un reintento de Meta y lo ya guardado no se toca. Si la empresa tiene la cola encendida, cada mensaje, grupo de estados y llamada es un trabajo propio (ver «Cola de trabajos»). Quien escribe sin mostrar su número se identifica por su id de usuario de WhatsApp (`wa_user_id`, migración 086).
 
@@ -111,6 +111,7 @@ Borrar el acceso de una persona no borra datos de la empresa: su autoría pasa a
 | Automatizaciones | `src/lib/automations/`, `src/components/automations/` |
 | Flujos visuales | `src/lib/flows/`, `src/components/flows/` |
 | IA | `src/lib/ai/`: respuesta, contexto, conocimiento, adjuntos, resúmenes (automáticos y a petición, con «Generar notas») y memoria |
+| Horario de atención y aviso fuera de horario | `src/lib/business-hours/` |
 | Anuncios y atribución | `src/lib/ads/`, `src/lib/attribution/`, enlaces `/l/[slug]`; tarjeta del anuncio en el chat: `src/components/inbox/message-ad.tsx` |
 | Llamadas | `src/lib/calls/`, `src/lib/whatsapp/call-webhook.ts` |
 | API pública | `src/app/api/v1/`, [docs/public-api.md](../public-api.md) |

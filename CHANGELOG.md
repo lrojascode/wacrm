@@ -11,6 +11,12 @@ and polish.
 
 ## Sin publicar
 
+- Las respuestas rápidas admiten variables, valores de reserva y una vista previa en Ajustes.
+- Desde el chat se pueden programar, editar, cancelar o adelantar mensajes dentro de la ventana de atención de WhatsApp.
+- La búsqueda dentro del chat resalta las coincidencias y permite saltar entre ellas.
+- El webhook puede enviar el aviso fuera de horario en empresas que lo tengan activado.
+- Cada embudo permite elegir sus etapas de cotización, ganados y perdidos.
+
 - Escribir `/` en el compositor abre un menú de respuestas rápidas para insertar en el chat.
 
 - Ajustes → Respuestas rápidas permite guardar un atajo opcional por respuesta.

@@ -14,6 +14,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import {
   Send,
+  CalendarClock,
   LayoutTemplate,
   Paperclip,
   Image as ImageIcon,
@@ -75,6 +76,12 @@ import {
 } from '@/components/interactive/interactive-builder';
 import { validateInteractivePayload } from '@/lib/whatsapp/interactive';
 import type { InteractiveMessagePayload, QuickReply } from '@/types';
+import {
+  buildVariableValues,
+  greetingPeriod,
+  resolveVariables,
+  type QuickReplyVariableContext,
+} from '@/lib/quick-replies/variables';
 import { QuickReplyMenu, quickReplyOptionId } from './quick-reply-menu';
 import { findSlashToken } from '@/lib/quick-replies/slash-token';
 import { rankQuickReplies } from '@/lib/quick-replies/match';
@@ -148,6 +155,8 @@ interface MediaDraft {
 }
 
 interface MessageComposerProps {
+  onSchedule?: (text: string, clear: () => void) => void;
+  variables?: QuickReplyVariableContext;
   accountId?: string | null;
   conversationId: string;
   loading?: boolean;
@@ -249,6 +258,8 @@ async function releaseRecorder(recorder: VoiceRecorder | null) {
 }
 
 export function MessageComposer({
+  onSchedule,
+  variables,
   accountId,
   conversationId,
   loading = false,
@@ -268,6 +279,7 @@ export function MessageComposer({
   onClearReply,
 }: MessageComposerProps) {
   const t = useTranslations('Inbox.composer');
+  const scheduled = useTranslations('Inbox.scheduled');
   const mobile = useTranslations('Mobile');
   const tInteractive = useTranslations('Interactive.errors');
   const routeError = useRouteError();
@@ -285,6 +297,10 @@ export function MessageComposer({
     },
     [onDraftChange, text]
   );
+  const draftSnapshot = useRef({ text, setText });
+  useEffect(() => {
+    draftSnapshot.current = { text, setText };
+  }, [text, setText]);
   const [sending, setSending] = useState(false);
   // Internal notes have their own draft and their own save path. Sharing
   // the message draft would leave a private note one tap away from being
@@ -352,6 +368,15 @@ export function MessageComposer({
   const readOnly = !(writeAllowed ?? canSend);
   // Media (like free-form text) is only allowed inside the 24h window.
   const inputsDisabled = loading || readOnly || sessionExpired;
+  const canSchedule =
+    !!onSchedule && !inputsDisabled && !replyTo && !unreachable && !continuesIn;
+  const handleSchedule = () => {
+    if (!canSchedule) return;
+    onSchedule(text.trim(), () => {
+      if (draftSnapshot.current.text === text)
+        draftSnapshot.current.setText('');
+    });
+  };
   const menuId = useId(); // importar useId de react
   const quickReplies = useQuickReplies();
   const cacheKey = accountId ?? 'default';
@@ -662,6 +687,32 @@ export function MessageComposer({
   type QuickReplyTarget =
     { mode: 'append' } | { mode: 'replace'; start: number; end: number };
 
+  const tVariables = useTranslations('Inbox.quickReplyVariables');
+  const resolveQuickReplyText = useCallback(
+    (template: string): string => {
+      const period = greetingPeriod(new Date().getHours());
+      const greeting =
+        period === 'morning'
+          ? t('greetingMorning')
+          : period === 'afternoon'
+            ? t('greetingAfternoon')
+            : t('greetingEvening');
+      const { text: resolved, missing } = resolveVariables(
+        template,
+        buildVariableValues({ ...variables, greeting })
+      );
+      if (missing.length > 0) {
+        toast.warning(
+          t('quickReplyMissingData', {
+            fields: missing.map((key) => tVariables(key)).join(', '),
+          })
+        );
+      }
+      return resolved;
+    },
+    [variables, t, tVariables]
+  );
+
   const applyQuickReply = useCallback(
     (qr: QuickReply, target: QuickReplyTarget) => {
       if (qr.kind === 'interactive' && qr.interactive_payload) {
@@ -674,7 +725,7 @@ export function MessageComposer({
         openInteractiveBuilder(qr.interactive_payload);
         return;
       }
-      const body = qr.content_text ?? '';
+      const body = resolveQuickReplyText(qr.content_text ?? '');
       if (target.mode === 'replace') {
         const position = target.start + body.length;
         setText(text.slice(0, target.start) + body + text.slice(target.end));
@@ -697,7 +748,7 @@ export function MessageComposer({
         }
       });
     },
-    [text, setText, openInteractiveBuilder]
+    [text, setText, openInteractiveBuilder, resolveQuickReplyText]
   );
 
   const handlePickQuickReply = useCallback(
@@ -1282,6 +1333,15 @@ export function MessageComposer({
                   >
                     {t('quickReplies')}
                   </SheetItem>
+                  {onSchedule && (
+                    <SheetItem
+                      icon={CalendarClock}
+                      disabled={!canSchedule}
+                      onClick={handleSchedule}
+                    >
+                      {scheduled('schedule')}
+                    </SheetItem>
+                  )}
                 </ActionSheet>
               ) : (
                 <DropdownMenu>
@@ -1340,6 +1400,15 @@ export function MessageComposer({
                       <Zap className="mr-2 h-4 w-4" />
                       {t('quickReplies')}
                     </DropdownMenuItem>
+                    {isMobile && onSchedule && (
+                      <DropdownMenuItem
+                        disabled={!canSchedule}
+                        onClick={handleSchedule}
+                      >
+                        <CalendarClock className="mr-2 size-4" />
+                        {scheduled('schedule')}
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
@@ -1490,17 +1559,33 @@ export function MessageComposer({
                 )}
               </Button>
             ) : (
-              <GatedButton
-                size="sm"
-                canAct={!readOnly}
-                gateReason="send messages"
-                disabled={!text.trim() || inputsDisabled || sending}
-                aria-label={t('send')}
-                onClick={handleSend}
-                className="bg-primary hover:bg-primary/90 h-11 w-11 shrink-0 p-0 disabled:opacity-40 sm:h-9 sm:w-9"
-              >
-                <Send className="h-4 w-4" />
-              </GatedButton>
+              <>
+                {!isMobile && onSchedule && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={!canSchedule}
+                    aria-label={scheduled('schedule')}
+                    title={scheduled(replyTo ? 'unavailableReply' : 'schedule')}
+                    onClick={handleSchedule}
+                    className="text-muted-foreground hidden size-9 shrink-0 p-0 lg:inline-flex"
+                  >
+                    <CalendarClock className="size-4" aria-hidden />
+                  </Button>
+                )}
+                <GatedButton
+                  size="sm"
+                  canAct={!readOnly}
+                  gateReason="send messages"
+                  disabled={!text.trim() || inputsDisabled || sending}
+                  aria-label={t('send')}
+                  onClick={handleSend}
+                  className="bg-primary hover:bg-primary/90 h-11 w-11 shrink-0 p-0 disabled:opacity-40 sm:h-9 sm:w-9"
+                >
+                  <Send className="h-4 w-4" />
+                </GatedButton>
+              </>
             )}
           </div>
           {!noteMode && (
