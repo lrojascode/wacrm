@@ -1,6 +1,6 @@
 import type { Message } from '@/types';
 
-const WINDOW_MS = 24 * 60 * 60_000;
+export const WINDOW_MS = 24 * 60 * 60_000;
 /** From here on it is worth a warning. */
 const SOON_MS = 4 * 60 * 60_000;
 
@@ -18,9 +18,7 @@ export function sessionWindow(
   now: number
 ): SessionWindow {
   if (!messages.length) return { state: 'unknown' };
-  const last =
-    messages.findLast((message) => message.sender_type === 'customer')
-      ?.created_at ?? lastCustomerAt;
+  const last = lastCustomerMessageAt(messages, lastCustomerAt);
   if (!last) return { state: 'never' };
   const left = Date.parse(last) + WINDOW_MS - now;
   if (left <= 0) return { state: 'expired' };
@@ -30,4 +28,14 @@ export function sessionWindow(
     hours: Math.floor(left / 3_600_000),
     minutes: Math.max(1, Math.floor(left / 60_000)),
   };
+}
+
+export function lastCustomerMessageAt(
+  messages: readonly Message[],
+  fallback: string | null
+): string | null {
+  return (
+    messages.findLast((message) => message.sender_type === 'customer')
+      ?.created_at ?? fallback
+  );
 }

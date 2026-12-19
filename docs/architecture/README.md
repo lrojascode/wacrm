@@ -106,7 +106,8 @@ Borrar el acceso de una persona no borra datos de la empresa: su autoría pasa a
 |---|---|
 | Bandeja | `src/components/inbox/`, `src/lib/inbox/` (almacén en memoria con páginas del servidor, un pulso cada 15 s, tiempo real con un canal por empresa y cola de lectura) |
 | Contactos | `src/app/(dashboard)/contacts/`, `src/components/contacts/`, `src/lib/contacts/` |
-| Embudos | `src/app/(dashboard)/pipelines/`, `src/components/pipelines/` |
+| Embudos | `src/app/(dashboard)/pipelines/`, `src/components/pipelines/`, `src/lib/deals/`, `/api/deals/*` |
+| Mensajes programados | `src/lib/scheduled-messages/`, `src/lib/inbox/schedule-window.ts` |
 | Automatizaciones | `src/lib/automations/`, `src/components/automations/` |
 | Flujos visuales | `src/lib/flows/`, `src/components/flows/` |
 | IA | `src/lib/ai/`: respuesta, contexto, conocimiento, adjuntos, resúmenes (automáticos y a petición, con «Generar notas») y memoria |
@@ -132,6 +133,7 @@ Las llama un programador externo con el encabezado `x-cron-secret`. La lista que
 |---|---|---|
 | `GET /api/jobs/cron` | 1 minuto | Termina la cola tras un reinicio, reintentos y trabajos con fecha |
 | `GET /api/automations/cron` | 1 minuto | Esperas y chats pospuestos |
+| `GET /api/scheduled-messages/cron` | 1 minuto | Mensajes programados |
 | `POST /api/calls/cron` | 1 minuto | Reparto, llamadas perdidas y transcripciones |
 | `GET /api/ai/summary/cron` | 1 minuto | Resúmenes y caducidad de memoria |
 | `GET /api/flows/cron` | 5 minutos | Caducidad de flujos |

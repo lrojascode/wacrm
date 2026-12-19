@@ -60,7 +60,8 @@ function wallTime(date: Date, zone: string): string {
 }
 
 /** Calendar day, `YYYY-MM-DD`. */
-export const dayKey = (date: Date, zone = current): string => wallTime(date, zone).slice(0, 10);
+export const dayKey = (date: Date, zone = current): string =>
+  wallTime(date, zone).slice(0, 10);
 
 /**
  * The instant of a date and time without a zone, as `<input
@@ -70,7 +71,13 @@ export function fromWallTime(value: string, zone = current): Date {
   const asUtc = Date.parse(`${value}Z`);
   if (Number.isNaN(asUtc)) return new Date(NaN);
   const offset = (at: number) =>
-    Date.parse(`${wallTime(new Date(at), zone)}Z`) - Math.floor(at / 1000) * 1000;
+    Date.parse(`${wallTime(new Date(at), zone)}Z`) -
+    Math.floor(at / 1000) * 1000;
   // Twice: the first guess can land on the other side of a clock change.
   return new Date(asUtc - offset(asUtc - offset(asUtc)));
+}
+
+/** Fecha y hora local para un campo datetime-local. */
+export function toWallTimeInput(date: Date, zone = current): string {
+  return wallTime(date, zone).slice(0, 16);
 }

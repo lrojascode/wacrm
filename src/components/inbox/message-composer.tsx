@@ -1,6 +1,7 @@
-"use client";
+'use client';
 
 import {
+  useId,
   useState,
   useRef,
   useCallback,
@@ -8,9 +9,9 @@ import {
   useLayoutEffect,
   KeyboardEvent,
   type ReactNode,
-} from "react";
-import Link from "next/link";
-import dynamic from "next/dynamic";
+} from 'react';
+import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {
   Send,
   LayoutTemplate,
@@ -31,57 +32,73 @@ import {
   MessageSquareDashed,
   Zap,
   Smile,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { GatedButton } from "@/components/ui/gated-button";
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { GatedButton } from '@/components/ui/gated-button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from '@/components/ui/dropdown-menu';
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { useCan } from "@/hooks/use-can";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import { ActionSheet, MOBILE_DIALOG_SHEET, SheetItem } from "@/components/layout/mobile-sheet";
-import { useBackToClose } from "@/lib/inbox/back-layers";
-import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+} from '@/components/ui/dialog';
+import { useCan } from '@/hooks/use-can';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import {
+  ActionSheet,
+  MOBILE_DIALOG_SHEET,
+  SheetItem,
+} from '@/components/layout/mobile-sheet';
+import { useBackToClose } from '@/lib/inbox/back-layers';
+import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 import {
   uploadAccountMedia,
   deleteAccountMedia,
   MEDIA_MAX_BYTES_BY_KIND,
-} from "@/lib/storage/upload-media";
-import { createClient } from "@/lib/supabase/client";
-import { shrinkImage } from "@/lib/media/shrink-image";
-import { ReplyQuote } from "./reply-quote";
-import { useTranslations } from "next-intl";
-import { useRouteError } from "@/lib/i18n/use-route-error";
-import { interactiveErrorCode } from "@/components/interactive/interactive-errors";
+} from '@/lib/storage/upload-media';
+import { createClient } from '@/lib/supabase/client';
+import { shrinkImage } from '@/lib/media/shrink-image';
+import { ReplyQuote } from './reply-quote';
+import { useTranslations } from 'next-intl';
+import { useRouteError } from '@/lib/i18n/use-route-error';
+import { interactiveErrorCode } from '@/components/interactive/interactive-errors';
 import {
   InteractiveBuilder,
   blankButtonsPayload,
-} from "@/components/interactive/interactive-builder";
-import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
-import type { InteractiveMessagePayload, QuickReply } from "@/types";
-import { QuickReplyPicker } from "./quick-reply-picker";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+} from '@/components/interactive/interactive-builder';
+import { validateInteractivePayload } from '@/lib/whatsapp/interactive';
+import type { InteractiveMessagePayload, QuickReply } from '@/types';
+import { QuickReplyMenu, quickReplyOptionId } from './quick-reply-menu';
+import { findSlashToken } from '@/lib/quick-replies/slash-token';
+import { rankQuickReplies } from '@/lib/quick-replies/match';
+import {
+  useQuickReplies,
+  loadQuickReplies,
+  invalidateQuickReplies,
+} from '@/lib/quick-replies/store';
+import { QuickReplyPicker } from './quick-reply-picker';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 
-const ComposerEmojiPicker = dynamic(() => import("./composer-emoji-picker"), {
+const ComposerEmojiPicker = dynamic(() => import('./composer-emoji-picker'), {
   ssr: false,
 });
 
 /** Media content types an agent can send from the composer. */
-export type ComposerMediaKind = "image" | "video" | "document" | "audio";
+export type ComposerMediaKind = 'image' | 'video' | 'document' | 'audio';
 
 /** Supabase Storage bucket holding agent-sent chat attachments (migration 023). */
-export const CHAT_MEDIA_BUCKET = "chat-media";
+export const CHAT_MEDIA_BUCKET = 'chat-media';
 
 /** Meta caps media captions at 1024 chars. Enforced here and in the send route. */
 const MEDIA_CAPTION_MAX = 1024;
@@ -114,11 +131,11 @@ interface ReplyDraft {
 // the file picker so unsupported files are rejected before upload rather
 // than failing with a confusing Storage error. Audio has no picker — it's
 // captured via the recorder.
-const PICKER_ACCEPT: Record<"image" | "video" | "document", string> = {
-  image: "image/png,image/jpeg,image/webp",
-  video: "video/mp4,video/3gpp",
+const PICKER_ACCEPT: Record<'image' | 'video' | 'document', string> = {
+  image: 'image/png,image/jpeg,image/webp',
+  video: 'video/mp4,video/3gpp',
   document:
-    "application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain",
+    'application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain',
 };
 
 interface MediaDraft {
@@ -131,6 +148,7 @@ interface MediaDraft {
 }
 
 interface MessageComposerProps {
+  accountId?: string | null;
   conversationId: string;
   loading?: boolean;
   writeAllowed?: boolean;
@@ -152,31 +170,47 @@ interface MessageComposerProps {
   onSendMedia: (payload: SendMediaPayload) => void;
   onSendInteractive: (
     payload: InteractiveMessagePayload,
-    replyToId?: string,
+    replyToId?: string
   ) => void;
   onOpenTemplates: () => void;
   replyTo?: ReplyDraft | null;
   onClearReply?: () => void;
 }
 
-const REACH_HINT = "composer-reach-hint";
-const REACH_HINT_STYLE = "text-warning bg-warning/10 mb-1.5 rounded-lg px-3 py-1.5 text-xs";
+const REACH_HINT = 'composer-reach-hint';
+const REACH_HINT_STYLE =
+  'text-warning bg-warning/10 mb-1.5 rounded-lg px-3 py-1.5 text-xs';
 
 /** The person has another chat, where their new messages go. */
 function ContinuesInHint({ contactId }: { contactId: string }) {
-  const t = useTranslations("Inbox.composer");
+  const t = useTranslations('Inbox.composer');
   const [chatId, setChatId] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    void createClient().from("conversations").select("id").eq("contact_id", contactId)
-      .order("created_at").limit(1).abortSignal(controller.signal).maybeSingle()
-      .then(({ data }) => { if (!controller.signal.aborted) setChatId(data?.id ?? null); });
+    void createClient()
+      .from('conversations')
+      .select('id')
+      .eq('contact_id', contactId)
+      .order('created_at')
+      .limit(1)
+      .abortSignal(controller.signal)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setChatId(data?.id ?? null);
+      });
     return () => controller.abort();
   }, [contactId]);
   return (
     <p id={REACH_HINT} className={REACH_HINT_STYLE}>
-      {t("continuesInHint")}{" "}
-      {chatId && <Link href={`/inbox/${chatId}`} className="font-medium underline underline-offset-2">{t("continuesInOpen")}</Link>}
+      {t('continuesInHint')}{' '}
+      {chatId && (
+        <Link
+          href={`/inbox/${chatId}`}
+          className="font-medium underline underline-offset-2"
+        >
+          {t('continuesInOpen')}
+        </Link>
+      )}
     </p>
   );
 }
@@ -184,19 +218,19 @@ function ContinuesInHint({ contactId }: { contactId: string }) {
 function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
+  return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
 /** Worker that encodes mic input to Ogg/Opus entirely in the browser
  *  (vendored from opus-recorder into /public). Recording client-side in a
  *  Meta-accepted format means no server ffmpeg / transcode step. */
-const OPUS_ENCODER_PATH = "/opus/encoderWorker.min.js";
+const OPUS_ENCODER_PATH = '/opus/encoderWorker.min.js';
 
-const COMPACT_COMPOSER_QUERY = "(max-width: 39.99rem)";
-const MOBILE_INBOX_QUERY = "(max-width: 63.99rem)";
-const DESKTOP_EMOJI_QUERY = "(min-width: 64rem) and (pointer: fine)";
+const COMPACT_COMPOSER_QUERY = '(max-width: 39.99rem)';
+const MOBILE_INBOX_QUERY = '(max-width: 63.99rem)';
+const DESKTOP_EMOJI_QUERY = '(min-width: 64rem) and (pointer: fine)';
 
-type VoiceRecorder = import("opus-recorder").default;
+type VoiceRecorder = import('opus-recorder').default;
 
 /**
  * Ends a take and frees what it holds. `stop()` flushes the encoder and
@@ -215,6 +249,7 @@ async function releaseRecorder(recorder: VoiceRecorder | null) {
 }
 
 export function MessageComposer({
+  accountId,
   conversationId,
   loading = false,
   writeAllowed,
@@ -232,36 +267,40 @@ export function MessageComposer({
   replyTo,
   onClearReply,
 }: MessageComposerProps) {
-  const t = useTranslations("Inbox.composer");
-  const mobile = useTranslations("Mobile");
-  const tInteractive = useTranslations("Interactive.errors");
+  const t = useTranslations('Inbox.composer');
+  const mobile = useTranslations('Mobile');
+  const tInteractive = useTranslations('Interactive.errors');
   const routeError = useRouteError();
   const compact = useMediaQuery(COMPACT_COMPOSER_QUERY);
   const isMobile = useMediaQuery(MOBILE_INBOX_QUERY);
   const showEmojiButton = useMediaQuery(DESKTOP_EMOJI_QUERY);
 
-  const [localText, setLocalText] = useState("");
+  const [localText, setLocalText] = useState('');
   const text = draftText ?? localText;
   const setText = useCallback(
     (value: string | ((previous: string) => string)) => {
-      const next = typeof value === "function" ? value(text) : value;
+      const next = typeof value === 'function' ? value(text) : value;
       if (onDraftChange) onDraftChange(next);
       else setLocalText(next);
     },
-    [onDraftChange, text],
+    [onDraftChange, text]
   );
   const [sending, setSending] = useState(false);
   // Internal notes have their own draft and their own save path. Sharing
   // the message draft would leave a private note one tap away from being
   // sent to the customer.
   const [composingNote, setComposingNote] = useState(false);
-  const [noteText, setNoteText] = useState("");
+  const [noteText, setNoteText] = useState('');
   const [savingNote, setSavingNote] = useState(false);
   const noteMode = composingNote && isMobile && Boolean(onSaveNote);
   const [drafting, setDrafting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const emojiSelectionRef = useRef<{ start: number; end: number; text: string } | null>(null);
+  const emojiSelectionRef = useRef<{
+    start: number;
+    end: number;
+    text: string;
+  } | null>(null);
   const emojiCaretRef = useRef<number | null>(null);
   const emojiPickedRef = useRef(false);
 
@@ -309,10 +348,77 @@ export function MessageComposer({
   // Viewers (read-only role) can browse the inbox but never send.
   // For solo users this is always true — single-owner accounts pass
   // every capability — so the disabled branch is a no-op there.
-  const canSend = useCan("send-messages");
+  const canSend = useCan('send-messages');
   const readOnly = !(writeAllowed ?? canSend);
   // Media (like free-form text) is only allowed inside the 24h window.
   const inputsDisabled = loading || readOnly || sessionExpired;
+  const menuId = useId(); // importar useId de react
+  const quickReplies = useQuickReplies();
+  const cacheKey = accountId ?? 'default';
+  const [caret, setCaret] = useState<number | null>(null);
+  const [dismissedStart, setDismissedStart] = useState<number | null>(null);
+  // La opción activa vale solo para lo escrito cuando se eligió: al cambiar el texto vuelve a la primera.
+  const [activeChoice, setActiveChoice] = useState<{
+    query: string;
+    index: number;
+  }>({ query: '', index: 0 });
+
+  const slash =
+    !noteMode && !inputsDisabled && caret !== null
+      ? findSlashToken(text, caret)
+      : null;
+  // Olvidar el cierre con Escape cuando el cursor sale de esa palabra. Se ajusta
+  // durante el render, igual que `emojiOpen` en :317-319 (no en un efecto).
+  if (slash === null && dismissedStart !== null) setDismissedStart(null);
+  const slashActive = slash !== null && slash.start !== dismissedStart;
+  const list = quickReplies.key === cacheKey ? quickReplies : null;
+  const ranked =
+    slashActive && list
+      ? rankQuickReplies(list.items, slash.query)
+      : { items: [], total: 0 };
+  const active =
+    slash && activeChoice.query === slash.query
+      ? Math.min(activeChoice.index, Math.max(ranked.items.length - 1, 0))
+      : 0;
+  const setActiveIndex = (index: number) =>
+    setActiveChoice({ query: slash?.query ?? '', index });
+
+  const slashStart = slash?.start;
+  const menuView = !slashActive
+    ? 'closed'
+    : !list ||
+        list.status === 'idle' ||
+        (list.status === 'loading' && !list.items.length)
+      ? 'loading'
+      : list.status === 'error'
+        ? 'error'
+        : ranked.items.length
+          ? 'options'
+          : !list.items.length && slash.query === ''
+            ? 'empty'
+            : 'closed';
+  // Pedir la lista cuando aparece una barra válida.
+  useEffect(() => {
+    if (slashActive) void loadQuickReplies(cacheKey);
+  }, [slashActive, cacheKey]);
+
+  // Clic o toque fuera: cerrar.
+  useEffect(() => {
+    if (menuView === 'closed' || slashStart === undefined) return;
+    const start = slashStart;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (
+        target &&
+        (textareaRef.current?.contains(target) ||
+          document.getElementById(menuId)?.contains(target))
+      )
+        return;
+      setDismissedStart(start);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [menuView, slashStart, menuId]);
 
   if (emojiOpen && (!showEmojiButton || inputsDisabled || draft || recording)) {
     setEmojiOpen(false);
@@ -375,7 +481,7 @@ export function MessageComposer({
   const adjustHeight = useCallback(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.height = "auto";
+    el.style.height = 'auto';
     // Max 4 lines (~96px). `scrollHeight` leaves the border out: without it the
     // text never fits and an empty box shows a scrollbar.
     const border = el.offsetHeight - el.clientHeight;
@@ -400,7 +506,7 @@ export function MessageComposer({
     try {
       if (await onSaveNote(note)) {
         // Keep anything typed while the request was in flight.
-        setNoteText((current) => (current.trim() === note ? "" : current));
+        setNoteText((current) => (current.trim() === note ? '' : current));
       }
     } finally {
       setSavingNote(false);
@@ -414,29 +520,33 @@ export function MessageComposer({
     setSending(true);
     try {
       onSend(trimmed, replyTo?.id);
-      setText("");
+      setText('');
     } finally {
       setSending(false);
     }
   }, [text, sending, inputsDisabled, onSend, replyTo?.id, setText]);
 
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        if (noteMode) void handleSaveNote();
-        else void handleSend();
-      }
+  const syncCaret = useCallback(
+    (event: { currentTarget: HTMLTextAreaElement }) => {
+      const field = event.currentTarget;
+      setCaret(
+        field.selectionStart === field.selectionEnd
+          ? field.selectionStart
+          : null
+      );
     },
-    [handleSend, handleSaveNote, noteMode],
+    []
   );
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       if (noteMode) setNoteText(e.target.value);
-      else setText(e.target.value);
+      else {
+        setText(e.target.value);
+        syncCaret(e);
+      }
     },
-    [noteMode, setText],
+    [noteMode, setText, syncCaret]
   );
 
   // Ask the AI assistant for a suggested reply and drop it into the
@@ -446,23 +556,23 @@ export function MessageComposer({
     if (drafting || inputsDisabled) return;
     setDrafting(true);
     try {
-      const res = await fetch("/api/ai/draft", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/ai/draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ conversation_id: conversationId }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (data.code === "ai_not_configured") {
-          toast.error(t("aiNotConfigured"));
+        if (data.code === 'ai_not_configured') {
+          toast.error(t('aiNotConfigured'));
         } else {
           toast.error(routeError(res, data));
         }
         return;
       }
-      const draftText = typeof data.draft === "string" ? data.draft.trim() : "";
+      const draftText = typeof data.draft === 'string' ? data.draft.trim() : '';
       if (!draftText) {
-        toast.error(t("draftEmpty"));
+        toast.error(t('draftEmpty'));
         return;
       }
       if (!mountedRef.current) return;
@@ -476,7 +586,7 @@ export function MessageComposer({
         }
       });
     } catch {
-      toast.error(t("draftFailed"));
+      toast.error(t('draftFailed'));
     } finally {
       setDrafting(false);
     }
@@ -489,7 +599,7 @@ export function MessageComposer({
       setInteractivePayload(seed ?? blankButtonsPayload());
       setInteractiveOpen(true);
     },
-    [],
+    []
   );
 
   const sendInteractive = useCallback(() => {
@@ -520,16 +630,16 @@ export function MessageComposer({
       toast.error(tInteractive(code, { limit }));
       return;
     }
-    const title = window.prompt(t("quickReplyNamePrompt"))?.trim();
+    const title = window.prompt(t('quickReplyNamePrompt'))?.trim();
     if (!title) return;
     setSavingQuickReply(true);
     try {
-      const res = await fetch("/api/quick-replies", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/quick-replies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title,
-          kind: "interactive",
+          kind: 'interactive',
           interactive_payload: interactivePayload,
         }),
       });
@@ -538,9 +648,10 @@ export function MessageComposer({
         toast.error(routeError(res, data));
         return;
       }
-      toast.success(t("quickReplySaved"));
+      toast.success(t('quickReplySaved'));
+      invalidateQuickReplies();
     } catch {
-      toast.error(t("quickReplySaveError"));
+      toast.error(t('quickReplySaveError'));
     } finally {
       setSavingQuickReply(false);
     }
@@ -548,18 +659,35 @@ export function MessageComposer({
 
   // A picked quick reply: text fills the composer; interactive opens the
   // builder pre-filled so the agent can tweak before sending.
-  const handlePickQuickReply = useCallback(
-    (qr: QuickReply) => {
-      setQuickReplyOpen(false);
-      if (qr.kind === "interactive" && qr.interactive_payload) {
+  type QuickReplyTarget =
+    { mode: 'append' } | { mode: 'replace'; start: number; end: number };
+
+  const applyQuickReply = useCallback(
+    (qr: QuickReply, target: QuickReplyTarget) => {
+      if (qr.kind === 'interactive' && qr.interactive_payload) {
+        if (target.mode === 'replace') {
+          // Quita lo escrito («/menu») y abre el constructor ya relleno.
+          setText(text.slice(0, target.start) + text.slice(target.end));
+          emojiCaretRef.current = target.start;
+          setCaret(target.start);
+        }
         openInteractiveBuilder(qr.interactive_payload);
         return;
       }
-      const body = qr.content_text ?? "";
-      // Separate the snippet from any existing draft with a newline so the
-      // words don't run together ("Thanks" + "we'll…" → "Thankswe'll…").
+      const body = qr.content_text ?? '';
+      if (target.mode === 'replace') {
+        const position = target.start + body.length;
+        setText(text.slice(0, target.start) + body + text.slice(target.end));
+        // El mismo mecanismo que usa el selector de emojis (useLayoutEffect de :347-352).
+        emojiCaretRef.current = position;
+        setCaret(position);
+        // Si el texto insertado empezara por «/», que no vuelva a abrir el menú.
+        setDismissedStart(target.start);
+        return;
+      }
+      // Desde el diálogo: se añade al final, como hoy.
       setText((prev) =>
-        prev && !/\s$/.test(prev) ? `${prev}\n${body}` : `${prev}${body}`,
+        prev && !/\s$/.test(prev) ? `${prev}\n${body}` : `${prev}${body}`
       );
       requestAnimationFrame(() => {
         const el = textareaRef.current;
@@ -569,8 +697,60 @@ export function MessageComposer({
         }
       });
     },
-    [openInteractiveBuilder, setText],
+    [text, setText, openInteractiveBuilder]
   );
+
+  const handlePickQuickReply = useCallback(
+    (qr: QuickReply) => {
+      setQuickReplyOpen(false);
+      applyQuickReply(qr, { mode: 'append' });
+    },
+    [applyQuickReply]
+  );
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (menuView !== 'closed') {
+      // Componiendo con un IME (coreano, tildes muertas): la tecla es del IME.
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (slash) setDismissedStart(slash.start);
+        return;
+      }
+      if (menuView === 'loading' && e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        return;
+      }
+      if (menuView === 'options') {
+        const count = ranked.items.length;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setActiveIndex((active + 1) % count);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setActiveIndex((active - 1 + count) % count);
+          return;
+        }
+        if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) {
+          e.preventDefault();
+          applyQuickReply(ranked.items[active], {
+            mode: 'replace',
+            start: slash!.start,
+            end: slash!.end,
+          });
+          return;
+        }
+      }
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (noteMode) void handleSaveNote();
+      else void handleSend();
+    }
+  };
 
   // Upload a captured file to chat-media and stage it as a draft.
   const stageUpload = useCallback(
@@ -581,14 +761,22 @@ export function MessageComposer({
       const max = MEDIA_MAX_BYTES_BY_KIND[kind];
       setBusy(true);
       try {
-        const file = kind === "image" && picked.size > max ? await shrinkImage(picked, max) : picked;
+        const file =
+          kind === 'image' && picked.size > max
+            ? await shrinkImage(picked, max)
+            : picked;
         if (file.size > max) {
-          toast.error(t("fileTooLarge", { size: (file.size / 1024 / 1024).toFixed(1), max: Math.round(max / 1024 / 1024) }));
+          toast.error(
+            t('fileTooLarge', {
+              size: (file.size / 1024 / 1024).toFixed(1),
+              max: Math.round(max / 1024 / 1024),
+            })
+          );
           return;
         }
         const { publicUrl, path } = await uploadAccountMedia(
           CHAT_MEDIA_BUCKET,
-          file,
+          file
         );
         if (!mountedRef.current) {
           removeStaged(path);
@@ -601,23 +789,23 @@ export function MessageComposer({
           mediaUrl: publicUrl,
           path,
           filename: file.name,
-          caption: "",
+          caption: '',
         });
       } catch (err) {
-        console.error("[composer] upload failed:", err);
-        toast.error(t("uploadFailed"));
+        console.error('[composer] upload failed:', err);
+        toast.error(t('uploadFailed'));
       } finally {
         setBusy(false);
       }
     },
-    [removeStaged, t],
+    [removeStaged, t]
   );
 
   const handlePicked = useCallback(
-    (kind: "image" | "video" | "document", file: File | undefined) => {
+    (kind: 'image' | 'video' | 'document', file: File | undefined) => {
       if (file) void stageUpload(kind, file);
     },
-    [stageUpload],
+    [stageUpload]
   );
 
   // ---- Voice recording (client-side Ogg/Opus, no server transcode) ---
@@ -632,19 +820,19 @@ export function MessageComposer({
         [bytes as unknown as BlobPart],
         `voice-${Date.now()}.ogg`,
         {
-          type: "audio/ogg",
-        },
+          type: 'audio/ogg',
+        }
       );
       if (file.size === 0) return; // cancelled / empty take
       if (file.size > MEDIA_MAX_BYTES_BY_KIND.audio) {
-        toast.error(t("recordingTooLarge"));
+        toast.error(t('recordingTooLarge'));
         return;
       }
       setBusy(true);
       try {
         const { publicUrl, path } = await uploadAccountMedia(
           CHAT_MEDIA_BUCKET,
-          file,
+          file
         );
         if (!mountedRef.current) {
           removeStaged(path);
@@ -652,36 +840,36 @@ export function MessageComposer({
         }
         removeStaged(draftRef.current?.path);
         setDraft({
-          kind: "audio",
+          kind: 'audio',
           mediaUrl: publicUrl,
           path,
           filename: file.name,
-          caption: "",
+          caption: '',
         });
       } catch (err) {
-        console.error("[composer] upload failed:", err);
-        toast.error(t("uploadFailed"));
+        console.error('[composer] upload failed:', err);
+        toast.error(t('uploadFailed'));
       } finally {
         setBusy(false);
       }
     },
-    [removeStaged, t],
+    [removeStaged, t]
   );
 
   const startRecording = useCallback(async () => {
     if (inputsDisabled || busy || recording || startingRef.current) return;
     if (
       !navigator.mediaDevices?.getUserMedia ||
-      typeof AudioContext === "undefined"
+      typeof AudioContext === 'undefined'
     ) {
-      toast.error(mobile("micUnsupported"));
+      toast.error(mobile('micUnsupported'));
       return;
     }
     startingRef.current = true;
     try {
       // Lazy-load the encoder (≈400 KB worker) only when the user records,
       // keeping it out of the main bundle.
-      const { default: Recorder } = await import("opus-recorder");
+      const { default: Recorder } = await import('opus-recorder');
       if (!mountedRef.current) return;
       const recorder = new Recorder({
         encoderPath: OPUS_ENCODER_PATH,
@@ -705,12 +893,12 @@ export function MessageComposer({
       setRecordSeconds(0);
       timerRef.current = setInterval(
         () => setRecordSeconds((s) => s + 1),
-        1000,
+        1000
       );
     } catch {
       void releaseRecorder(recorderRef.current);
       recorderRef.current = null;
-      toast.error(mobile("micDenied"));
+      toast.error(mobile('micDenied'));
     } finally {
       startingRef.current = false;
     }
@@ -750,8 +938,8 @@ export function MessageComposer({
       // Audio takes no caption (Meta rejects it). Everything else: the
       // trimmed caption, or undefined when blank.
       caption:
-        draft.kind === "audio" ? undefined : draft.caption.trim() || undefined,
-      filename: draft.kind === "document" ? draft.filename : undefined,
+        draft.kind === 'audio' ? undefined : draft.caption.trim() || undefined,
+      filename: draft.kind === 'document' ? draft.filename : undefined,
       replyToId: replyTo?.id,
     });
     // The object is now owned by the sent message — clear without GC.
@@ -772,15 +960,29 @@ export function MessageComposer({
   // ---- Render --------------------------------------------------------
 
   return (
-    <div data-composer className="border-border bg-card min-w-0 shrink-0 border-t p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3 max-lg:bg-background lg:@container/composer short:landscape:max-lg:py-1">
+    <div
+      data-composer
+      className="border-border bg-card max-lg:bg-background short:landscape:max-lg:py-1 min-w-0 shrink-0 border-t p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3 lg:@container/composer"
+    >
       {!draft && !recording && (
-        <div className="text-muted-foreground -mt-1 mb-1 flex min-h-9 items-center justify-between gap-2 px-1 text-[11px] lg:hidden short:landscape:hidden">
-          <span className="flex min-w-0 items-center gap-1.5"><Phone aria-hidden className="text-success size-3.5 shrink-0" /> <span className="truncate">WhatsApp</span>{sessionTimer && <> · {sessionTimer}</>}</span>
+        <div className="text-muted-foreground short:landscape:hidden -mt-1 mb-1 flex min-h-9 items-center justify-between gap-2 px-1 text-[11px] lg:hidden">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <Phone aria-hidden className="text-success size-3.5 shrink-0" />{' '}
+            <span className="truncate">WhatsApp</span>
+            {sessionTimer && <> · {sessionTimer}</>}
+          </span>
           {onSaveNote && !loading && (
             // Named by what it shows as well, for who asks for it aloud.
-            <button type="button" onClick={toggleNote}
-              className="text-primary flex min-h-9 shrink-0 items-center gap-1 pl-4 font-semibold pointer-coarse:min-h-11">
-              {mobile(noteMode ? "internalNote" : "message")}<span className="sr-only">. {mobile(noteMode ? "switchToMessage" : "switchToNote")}</span> <ChevronDown aria-hidden className="size-3.5" />
+            <button
+              type="button"
+              onClick={toggleNote}
+              className="text-primary flex min-h-9 shrink-0 items-center gap-1 pl-4 font-semibold pointer-coarse:min-h-11"
+            >
+              {mobile(noteMode ? 'internalNote' : 'message')}
+              <span className="sr-only">
+                . {mobile(noteMode ? 'switchToMessage' : 'switchToNote')}
+              </span>{' '}
+              <ChevronDown aria-hidden className="size-3.5" />
             </button>
           )}
         </div>
@@ -796,28 +998,47 @@ export function MessageComposer({
       )}
       {continuesIn && !loading && !noteMode ? (
         <ContinuesInHint contactId={continuesIn} />
-      ) : unreachable && !loading && !noteMode && (
-        <p id={REACH_HINT} className={REACH_HINT_STYLE}>{t("unreachableHint")}</p>
+      ) : (
+        unreachable &&
+        !loading &&
+        !noteMode && (
+          <p id={REACH_HINT} className={REACH_HINT_STYLE}>
+            {t('unreachableHint')}
+          </p>
+        )
       )}
       {sessionExpired && !noteMode && (
         <div className="bg-warning/10 mb-2 flex items-center justify-between gap-2 rounded-lg px-3 py-2">
-          <p className="text-warning text-xs">{t("sessionExpiredHint")}</p>
+          <p className="text-warning text-xs">{t('sessionExpiredHint')}</p>
           <Button
             variant="ghost"
             size="sm"
-            className={cn("text-warning h-7 text-xs", !draft && !recording && "lg:hidden")}
+            className={cn(
+              'text-warning h-7 text-xs',
+              !draft && !recording && 'lg:hidden'
+            )}
             disabled={loading}
             onClick={onOpenTemplates}
           >
             <LayoutTemplate className="mr-1 h-3 w-3" />
-            {t("templates")}
+            {t('templates')}
           </Button>
         </div>
       )}
 
       {/* Hidden file inputs driven by the attach menu. */}
-      <input ref={cameraInputRef} type="file" capture="environment" accept={PICKER_ACCEPT.image} disabled={inputsDisabled} className="hidden"
-        onChange={(event) => { handlePicked("image", event.target.files?.[0]); event.target.value = ""; }} />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        capture="environment"
+        accept={PICKER_ACCEPT.image}
+        disabled={inputsDisabled}
+        className="hidden"
+        onChange={(event) => {
+          handlePicked('image', event.target.files?.[0]);
+          event.target.value = '';
+        }}
+      />
       <input
         ref={imageInputRef}
         type="file"
@@ -825,8 +1046,8 @@ export function MessageComposer({
         accept={PICKER_ACCEPT.image}
         className="hidden"
         onChange={(e) => {
-          handlePicked("image", e.target.files?.[0]);
-          e.target.value = "";
+          handlePicked('image', e.target.files?.[0]);
+          e.target.value = '';
         }}
       />
       <input
@@ -836,8 +1057,8 @@ export function MessageComposer({
         accept={PICKER_ACCEPT.video}
         className="hidden"
         onChange={(e) => {
-          handlePicked("video", e.target.files?.[0]);
-          e.target.value = "";
+          handlePicked('video', e.target.files?.[0]);
+          e.target.value = '';
         }}
       />
       <input
@@ -847,8 +1068,8 @@ export function MessageComposer({
         accept={PICKER_ACCEPT.document}
         className="hidden"
         onChange={(e) => {
-          handlePicked("document", e.target.files?.[0]);
-          e.target.value = "";
+          handlePicked('document', e.target.files?.[0]);
+          e.target.value = '';
         }}
       />
 
@@ -865,9 +1086,9 @@ export function MessageComposer({
       ) : recording ? (
         // Recording bar — replaces the composer while the mic is live.
         <div className="border-border bg-muted flex items-center gap-3 rounded-xl border px-4 py-2.5">
-          <span className="flex h-2.5 w-2.5 shrink-0 motion-waiting bg-destructive rounded-full" />
+          <span className="motion-waiting bg-destructive flex h-2.5 w-2.5 shrink-0 rounded-full" />
           <span className="text-foreground flex-1 text-sm">
-            {t("recording", {
+            {t('recording', {
               current: formatDuration(recordSeconds),
               max: formatDuration(MAX_RECORDING_SECONDS),
             })}
@@ -877,14 +1098,14 @@ export function MessageComposer({
             onClick={cancelRecording}
             className="text-muted-foreground hover:bg-card hover:text-foreground rounded-md px-2 py-1 text-xs pointer-coarse:min-h-11"
           >
-            {t("cancel")}
+            {t('cancel')}
           </button>
           <Button
             size="sm"
             onClick={stopRecording}
             className="bg-primary hover:bg-primary/90 h-9 w-9 shrink-0 p-0"
-            title={t("stopAndAttach")}
-            aria-label={t("stopAndAttach")}
+            title={t('stopAndAttach')}
+            aria-label={t('stopAndAttach')}
           >
             <Square className="h-4 w-4" />
           </Button>
@@ -1161,8 +1382,43 @@ export function MessageComposer({
 
           <div className="contents lg:col-span-2 lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:items-end lg:gap-2 lg:@min-[34.375rem]/composer:col-span-1 lg:@min-[34.375rem]/composer:col-start-2">
             <div className="relative flex min-w-0 flex-1">
+              {menuView !== 'closed' && (
+                <QuickReplyMenu
+                  id={menuId}
+                  view={menuView}
+                  items={ranked.items}
+                  total={ranked.total}
+                  activeIndex={active}
+                  onActiveChange={setActiveIndex}
+                  onPick={(qr) =>
+                    slash &&
+                    applyQuickReply(qr, {
+                      mode: 'replace',
+                      start: slash.start,
+                      end: slash.end,
+                    })
+                  }
+                />
+              )}
+              <span role="status" aria-live="polite" className="sr-only">
+                {menuView === 'options'
+                  ? t('slashResults', { count: ranked.total })
+                  : ''}
+              </span>
               <textarea
                 ref={textareaRef}
+                aria-autocomplete={noteMode ? undefined : 'list'}
+                aria-haspopup={noteMode ? undefined : 'listbox'}
+                aria-controls={menuView === 'options' ? menuId : undefined}
+                aria-activedescendant={
+                  menuView === 'options' && ranked.items[active]
+                    ? quickReplyOptionId(menuId, ranked.items[active].id)
+                    : undefined
+                }
+                onSelect={syncCaret}
+                onClick={syncCaret}
+                onKeyUp={syncCaret}
+
                 data-composer-input
                 value={noteMode ? noteText : text}
                 onChange={handleChange}
@@ -1259,30 +1515,64 @@ export function MessageComposer({
       )}
 
       {!draft && !recording && (
-        <div className="text-muted-foreground flex min-h-11 items-center gap-1 sm:hidden short:landscape:hidden [&>button]:grid [&>button]:size-11 [&>button]:place-items-center [&>button]:rounded-lg [&>button:disabled]:opacity-40">
-          {noteMode ? <span className="px-1 text-xs">{mobile("noteHint")}</span> : <>
-            <button type="button" aria-label={t("document")} disabled={inputsDisabled || busy} onClick={() => documentInputRef.current?.click()}><Paperclip className="size-[18px]" /></button>
-            <button type="button" aria-label={t("voiceNote")} disabled={inputsDisabled || busy} onClick={() => void startRecording()}><Mic className="size-[18px]" /></button>
-            <button type="button" aria-label={t("quickReplies")} disabled={inputsDisabled || busy} onClick={() => setQuickReplyOpen(true)}><FileText className="size-[18px]" /></button>
-          </>}
+        <div className="text-muted-foreground short:landscape:hidden flex min-h-11 items-center gap-1 sm:hidden [&>button]:grid [&>button]:size-11 [&>button]:place-items-center [&>button]:rounded-lg [&>button:disabled]:opacity-40">
+          {noteMode ? (
+            <span className="px-1 text-xs">{mobile('noteHint')}</span>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-label={t('document')}
+                disabled={inputsDisabled || busy}
+                onClick={() => documentInputRef.current?.click()}
+              >
+                <Paperclip className="size-[18px]" />
+              </button>
+              <button
+                type="button"
+                aria-label={t('voiceNote')}
+                disabled={inputsDisabled || busy}
+                onClick={() => void startRecording()}
+              >
+                <Mic className="size-[18px]" />
+              </button>
+              <button
+                type="button"
+                aria-label={t('quickReplies')}
+                disabled={inputsDisabled || busy}
+                onClick={() => setQuickReplyOpen(true)}
+              >
+                <FileText className="size-[18px]" />
+              </button>
+            </>
+          )}
           {onSaveNote && !loading && (
-            <button type="button" aria-label={mobile("internalNote")} aria-pressed={noteMode} onClick={toggleNote}
-              className={cn(noteMode && "bg-primary-soft text-primary order-first")}><StickyNote className="size-[18px]" /></button>
+            <button
+              type="button"
+              aria-label={mobile('internalNote')}
+              aria-pressed={noteMode}
+              onClick={toggleNote}
+              className={cn(
+                noteMode && 'bg-primary-soft text-primary order-first'
+              )}
+            >
+              <StickyNote className="size-[18px]" />
+            </button>
           )}
         </div>
       )}
 
       {!draft && !recording && !noteMode && (
-        <p className="text-muted-foreground mt-1 hidden pl-[5.5rem] text-[11px] sm:block lg:hidden short:landscape:max-lg:hidden">
-          {t("draftHint")}
+        <p className="text-muted-foreground short:landscape:max-lg:hidden mt-1 hidden pl-[5.5rem] text-[11px] sm:block lg:hidden">
+          {t('draftHint')}
         </p>
       )}
 
       {/* Interactive-message builder dialog. */}
       <Dialog open={interactiveOpen} onOpenChange={setInteractiveOpen}>
-        <DialogContent className={cn("sm:max-w-2xl", MOBILE_DIALOG_SHEET)}>
+        <DialogContent className={cn('sm:max-w-2xl', MOBILE_DIALOG_SHEET)}>
           <DialogHeader>
-            <DialogTitle>{t("interactiveMessage")}</DialogTitle>
+            <DialogTitle>{t('interactiveMessage')}</DialogTitle>
           </DialogHeader>
           <div className="max-h-[70vh] overflow-y-auto">
             <InteractiveBuilder
@@ -1301,11 +1591,11 @@ export function MessageComposer({
               ) : (
                 <Zap className="mr-1 h-4 w-4" />
               )}
-              {t("saveAsQuickReply")}
+              {t('saveAsQuickReply')}
             </Button>
             <Button onClick={sendInteractive}>
               <Send className="mr-1 h-4 w-4" />
-              {t("send")}
+              {t('send')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1348,7 +1638,7 @@ function MediaDraftPreview({
     <div className="border-border bg-muted/40 rounded-xl border p-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          {draft.kind === "image" && (
+          {draft.kind === 'image' && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={draft.mediaUrl}
@@ -1356,17 +1646,17 @@ function MediaDraftPreview({
               className="max-h-40 rounded-lg object-cover"
             />
           )}
-          {draft.kind === "video" && (
+          {draft.kind === 'video' && (
             <video
               src={draft.mediaUrl}
               controls
               className="max-h-40 rounded-lg"
             />
           )}
-          {draft.kind === "audio" && (
+          {draft.kind === 'audio' && (
             <audio src={draft.mediaUrl} controls className="w-full" />
           )}
-          {draft.kind === "document" && (
+          {draft.kind === 'document' && (
             <div className="text-foreground flex items-center gap-2 text-sm">
               <FileText className="text-muted-foreground h-5 w-5 shrink-0" />
               <span className="truncate">{draft.filename}</span>
@@ -1376,7 +1666,7 @@ function MediaDraftPreview({
         <button
           type="button"
           onClick={onDiscard}
-          aria-label={t("removeAttachment")}
+          aria-label={t('removeAttachment')}
           className="text-muted-foreground hover:bg-muted hover:text-foreground grid size-6 place-items-center rounded pointer-coarse:size-11"
         >
           <X className="h-4 w-4" />
@@ -1384,20 +1674,20 @@ function MediaDraftPreview({
       </div>
 
       <div className="mt-2 flex items-end gap-2">
-        {draft.kind !== "audio" && (
+        {draft.kind !== 'audio' && (
           <input
             value={draft.caption}
             maxLength={MEDIA_CAPTION_MAX}
             onChange={(e) => onCaptionChange(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 onSend();
               }
             }}
-            placeholder={t("addCaption")}
-            aria-label={t("addCaption")}
-            className="border-input bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 min-w-0 flex-1 rounded-xl border px-4 py-2.5 text-base transition-colors outline-none lg:pointer-fine:text-sm"
+            placeholder={t('addCaption')}
+            aria-label={t('addCaption')}
+            className="border-input bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 min-w-0 flex-1 rounded-xl border px-4 py-2.5 text-base transition-colors outline-none focus-visible:ring-3 lg:pointer-fine:text-sm"
           />
         )}
         <GatedButton
@@ -1406,10 +1696,10 @@ function MediaDraftPreview({
           gateReason="send messages"
           disabled={busy}
           onClick={onSend}
-          aria-label={t("send")}
+          aria-label={t('send')}
           className={cn(
-            "bg-primary hover:bg-primary/90 h-11 w-11 shrink-0 p-0 disabled:opacity-40 sm:h-9 sm:w-9",
-            draft.kind === "audio" && "ml-auto",
+            'bg-primary hover:bg-primary/90 h-11 w-11 shrink-0 p-0 disabled:opacity-40 sm:h-9 sm:w-9',
+            draft.kind === 'audio' && 'ml-auto'
           )}
         >
           <Send className="h-4 w-4" />

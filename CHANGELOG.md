@@ -11,6 +11,8 @@ and polish.
 
 ## Sin publicar
 
+- Escribir `/` en el compositor abre un menú de respuestas rápidas para insertar en el chat.
+
 - Ajustes → Respuestas rápidas permite guardar un atajo opcional por respuesta.
 - Migraciones 090 a 094 para atajos, mensajes programados, búsqueda, horario de atención y cierre de negocios.
   Consulta [el orden de aplicación](docs/deploy/README.md#primeras-entregas-090-a-094).
