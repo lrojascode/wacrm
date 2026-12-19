@@ -1589,6 +1589,7 @@ export function MessageThread({
       {/* Composer */}
       {hasSelection && (
         <MessageComposer
+          accountId={accountId}
           key={`composer:${conversation.id}`}
           loading={!messagesLoaded}
           writeAllowed={canWrite}

@@ -742,3 +742,20 @@ export interface QuickReply {
   created_at: string;
   updated_at: string;
 }
+
+export interface ScheduledMessage {
+  id: string;
+  conversation_id: string;
+  /** Quién lo programó; null si su cuenta ya no existe. */
+  created_by: string | null;
+  content_text: string;
+  scheduled_at: string;
+  anchor_customer_at: string;
+  cancel_on_reply: boolean;
+  status: 'pending' | 'sending' | 'sent' | 'cancelled' | 'failed';
+  reason: string | null;
+  attempts: number;
+  finished_at: string | null;
+  dismissed_at: string | null;
+  created_at: string;
+}

@@ -34,6 +34,7 @@ import {
   interactivePayloadPreviewText,
   type InteractiveMessagePayload,
 } from '@/lib/whatsapp/interactive';
+import { invalidateQuickReplies } from '@/lib/quick-replies/store';
 import { useCan } from '@/hooks/use-can';
 import { QUICK_REPLY_LIMITS } from '@/lib/quick-replies/input';
 import {
@@ -168,6 +169,7 @@ export function QuickRepliesManager() {
       }
       toast.success(draft.id ? t('updated') : t('created'));
       setDraft(null);
+      invalidateQuickReplies();
       await load();
     } catch {
       toast.error(tErrors('network'));
@@ -184,6 +186,7 @@ export function QuickRepliesManager() {
         toast.error(tErrors(statusErrorKey(res.status)));
         return;
       }
+      invalidateQuickReplies();
       await load();
     },
     [load, t, tErrors]

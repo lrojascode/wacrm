@@ -105,12 +105,29 @@ it('cleans an upload that finishes after its composer has been abandoned', async
 
 it('keeps an internal note out of the customer draft and of every send path', async () => {
   const media = vi.spyOn(window, 'matchMedia').mockImplementation(
-    (query) => ({ matches: true, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList
+    (query) =>
+      ({
+        matches: true,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }) as unknown as MediaQueryList
   );
   const onSend = vi.fn();
   const onDraftChange = vi.fn();
-  const onSaveNote = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-  render(<MessageComposer {...props} onSend={onSend} onSaveNote={onSaveNote} draftText="hola cliente" onDraftChange={onDraftChange} />);
+  const onSaveNote = vi
+    .fn()
+    .mockResolvedValueOnce(false)
+    .mockResolvedValueOnce(true);
+  render(
+    <MessageComposer
+      {...props}
+      onSend={onSend}
+      onSaveNote={onSaveNote}
+      draftText="hola cliente"
+      onDraftChange={onDraftChange}
+    />
+  );
   fireEvent.click(screen.getByRole('button', { name: 'internalNote' }));
   const input = screen.getByRole('textbox');
   expect(input).toHaveValue('');
@@ -119,7 +136,9 @@ it('keeps an internal note out of the customer draft and of every send path', as
   await act(async () => fireEvent.keyDown(input, { key: 'Enter' }));
   expect(onSaveNote).toHaveBeenCalledWith('paga tarde');
   expect(input).toHaveValue('paga tarde'); // a failed save keeps the text
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'saveNote' })));
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'saveNote' }))
+  );
   expect(input).toHaveValue('');
   fireEvent.click(screen.getByRole('button', { name: 'internalNote' }));
   expect(screen.getByRole('textbox')).toHaveValue('hola cliente');
@@ -131,4 +150,39 @@ it('keeps an internal note out of the customer draft and of every send path', as
 it('offers no internal note to a role that cannot write contact notes', () => {
   render(<MessageComposer {...props} />);
   expect(screen.queryByRole('button', { name: 'internalNote' })).toBeNull();
+});
+
+it('Enter inserta el atajo activo y conserva el resto del borrador sin enviar', async () => {
+  const send = vi.fn();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        quick_replies: [
+          {
+            id: 'saludo',
+            title: 'Saludo inicial',
+            shortcut: 'saludo',
+            kind: 'text',
+            content_text: 'Buenos días',
+          },
+        ],
+      })
+    )
+  );
+  try {
+    render(
+      <MessageComposer {...props} accountId="empresa-atjos" onSend={send} />
+    );
+    const textbox = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(textbox, { target: { value: 'Hola, /sal hasta luego' } });
+    textbox.setSelectionRange(10, 10);
+    fireEvent.select(textbox);
+    expect(await screen.findByRole('option')).toHaveTextContent('/saludo');
+    fireEvent.keyDown(textbox, { key: 'Enter' });
+    expect(textbox).toHaveValue('Hola, Buenos días hasta luego');
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

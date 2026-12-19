@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useId,
   useState,
   useRef,
   useCallback,
@@ -74,6 +75,14 @@ import {
 } from '@/components/interactive/interactive-builder';
 import { validateInteractivePayload } from '@/lib/whatsapp/interactive';
 import type { InteractiveMessagePayload, QuickReply } from '@/types';
+import { QuickReplyMenu, quickReplyOptionId } from './quick-reply-menu';
+import { findSlashToken } from '@/lib/quick-replies/slash-token';
+import { rankQuickReplies } from '@/lib/quick-replies/match';
+import {
+  useQuickReplies,
+  loadQuickReplies,
+  invalidateQuickReplies,
+} from '@/lib/quick-replies/store';
 import { QuickReplyPicker } from './quick-reply-picker';
 import {
   Popover,
@@ -139,6 +148,7 @@ interface MediaDraft {
 }
 
 interface MessageComposerProps {
+  accountId?: string | null;
   conversationId: string;
   loading?: boolean;
   writeAllowed?: boolean;
@@ -239,6 +249,7 @@ async function releaseRecorder(recorder: VoiceRecorder | null) {
 }
 
 export function MessageComposer({
+  accountId,
   conversationId,
   loading = false,
   writeAllowed,
@@ -341,6 +352,73 @@ export function MessageComposer({
   const readOnly = !(writeAllowed ?? canSend);
   // Media (like free-form text) is only allowed inside the 24h window.
   const inputsDisabled = loading || readOnly || sessionExpired;
+  const menuId = useId(); // importar useId de react
+  const quickReplies = useQuickReplies();
+  const cacheKey = accountId ?? 'default';
+  const [caret, setCaret] = useState<number | null>(null);
+  const [dismissedStart, setDismissedStart] = useState<number | null>(null);
+  // La opción activa vale solo para lo escrito cuando se eligió: al cambiar el texto vuelve a la primera.
+  const [activeChoice, setActiveChoice] = useState<{
+    query: string;
+    index: number;
+  }>({ query: '', index: 0 });
+
+  const slash =
+    !noteMode && !inputsDisabled && caret !== null
+      ? findSlashToken(text, caret)
+      : null;
+  // Olvidar el cierre con Escape cuando el cursor sale de esa palabra. Se ajusta
+  // durante el render, igual que `emojiOpen` en :317-319 (no en un efecto).
+  if (slash === null && dismissedStart !== null) setDismissedStart(null);
+  const slashActive = slash !== null && slash.start !== dismissedStart;
+  const list = quickReplies.key === cacheKey ? quickReplies : null;
+  const ranked =
+    slashActive && list
+      ? rankQuickReplies(list.items, slash.query)
+      : { items: [], total: 0 };
+  const active =
+    slash && activeChoice.query === slash.query
+      ? Math.min(activeChoice.index, Math.max(ranked.items.length - 1, 0))
+      : 0;
+  const setActiveIndex = (index: number) =>
+    setActiveChoice({ query: slash?.query ?? '', index });
+
+  const slashStart = slash?.start;
+  const menuView = !slashActive
+    ? 'closed'
+    : !list ||
+        list.status === 'idle' ||
+        (list.status === 'loading' && !list.items.length)
+      ? 'loading'
+      : list.status === 'error'
+        ? 'error'
+        : ranked.items.length
+          ? 'options'
+          : !list.items.length && slash.query === ''
+            ? 'empty'
+            : 'closed';
+  // Pedir la lista cuando aparece una barra válida.
+  useEffect(() => {
+    if (slashActive) void loadQuickReplies(cacheKey);
+  }, [slashActive, cacheKey]);
+
+  // Clic o toque fuera: cerrar.
+  useEffect(() => {
+    if (menuView === 'closed' || slashStart === undefined) return;
+    const start = slashStart;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (
+        target &&
+        (textareaRef.current?.contains(target) ||
+          document.getElementById(menuId)?.contains(target))
+      )
+        return;
+      setDismissedStart(start);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [menuView, slashStart, menuId]);
 
   if (emojiOpen && (!showEmojiButton || inputsDisabled || draft || recording)) {
     setEmojiOpen(false);
@@ -448,23 +526,27 @@ export function MessageComposer({
     }
   }, [text, sending, inputsDisabled, onSend, replyTo?.id, setText]);
 
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        if (noteMode) void handleSaveNote();
-        else void handleSend();
-      }
+  const syncCaret = useCallback(
+    (event: { currentTarget: HTMLTextAreaElement }) => {
+      const field = event.currentTarget;
+      setCaret(
+        field.selectionStart === field.selectionEnd
+          ? field.selectionStart
+          : null
+      );
     },
-    [handleSend, handleSaveNote, noteMode]
+    []
   );
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       if (noteMode) setNoteText(e.target.value);
-      else setText(e.target.value);
+      else {
+        setText(e.target.value);
+        syncCaret(e);
+      }
     },
-    [noteMode, setText]
+    [noteMode, setText, syncCaret]
   );
 
   // Ask the AI assistant for a suggested reply and drop it into the
@@ -567,6 +649,7 @@ export function MessageComposer({
         return;
       }
       toast.success(t('quickReplySaved'));
+      invalidateQuickReplies();
     } catch {
       toast.error(t('quickReplySaveError'));
     } finally {
@@ -576,16 +659,33 @@ export function MessageComposer({
 
   // A picked quick reply: text fills the composer; interactive opens the
   // builder pre-filled so the agent can tweak before sending.
-  const handlePickQuickReply = useCallback(
-    (qr: QuickReply) => {
-      setQuickReplyOpen(false);
+  type QuickReplyTarget =
+    { mode: 'append' } | { mode: 'replace'; start: number; end: number };
+
+  const applyQuickReply = useCallback(
+    (qr: QuickReply, target: QuickReplyTarget) => {
       if (qr.kind === 'interactive' && qr.interactive_payload) {
+        if (target.mode === 'replace') {
+          // Quita lo escrito («/menu») y abre el constructor ya relleno.
+          setText(text.slice(0, target.start) + text.slice(target.end));
+          emojiCaretRef.current = target.start;
+          setCaret(target.start);
+        }
         openInteractiveBuilder(qr.interactive_payload);
         return;
       }
       const body = qr.content_text ?? '';
-      // Separate the snippet from any existing draft with a newline so the
-      // words don't run together ("Thanks" + "we'll…" → "Thankswe'll…").
+      if (target.mode === 'replace') {
+        const position = target.start + body.length;
+        setText(text.slice(0, target.start) + body + text.slice(target.end));
+        // El mismo mecanismo que usa el selector de emojis (useLayoutEffect de :347-352).
+        emojiCaretRef.current = position;
+        setCaret(position);
+        // Si el texto insertado empezara por «/», que no vuelva a abrir el menú.
+        setDismissedStart(target.start);
+        return;
+      }
+      // Desde el diálogo: se añade al final, como hoy.
       setText((prev) =>
         prev && !/\s$/.test(prev) ? `${prev}\n${body}` : `${prev}${body}`
       );
@@ -597,8 +697,60 @@ export function MessageComposer({
         }
       });
     },
-    [openInteractiveBuilder, setText]
+    [text, setText, openInteractiveBuilder]
   );
+
+  const handlePickQuickReply = useCallback(
+    (qr: QuickReply) => {
+      setQuickReplyOpen(false);
+      applyQuickReply(qr, { mode: 'append' });
+    },
+    [applyQuickReply]
+  );
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (menuView !== 'closed') {
+      // Componiendo con un IME (coreano, tildes muertas): la tecla es del IME.
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (slash) setDismissedStart(slash.start);
+        return;
+      }
+      if (menuView === 'loading' && e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        return;
+      }
+      if (menuView === 'options') {
+        const count = ranked.items.length;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setActiveIndex((active + 1) % count);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setActiveIndex((active - 1 + count) % count);
+          return;
+        }
+        if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) {
+          e.preventDefault();
+          applyQuickReply(ranked.items[active], {
+            mode: 'replace',
+            start: slash!.start,
+            end: slash!.end,
+          });
+          return;
+        }
+      }
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (noteMode) void handleSaveNote();
+      else void handleSend();
+    }
+  };
 
   // Upload a captured file to chat-media and stage it as a draft.
   const stageUpload = useCallback(
@@ -1230,8 +1382,43 @@ export function MessageComposer({
 
           <div className="contents lg:col-span-2 lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:items-end lg:gap-2 lg:@min-[34.375rem]/composer:col-span-1 lg:@min-[34.375rem]/composer:col-start-2">
             <div className="relative flex min-w-0 flex-1">
+              {menuView !== 'closed' && (
+                <QuickReplyMenu
+                  id={menuId}
+                  view={menuView}
+                  items={ranked.items}
+                  total={ranked.total}
+                  activeIndex={active}
+                  onActiveChange={setActiveIndex}
+                  onPick={(qr) =>
+                    slash &&
+                    applyQuickReply(qr, {
+                      mode: 'replace',
+                      start: slash.start,
+                      end: slash.end,
+                    })
+                  }
+                />
+              )}
+              <span role="status" aria-live="polite" className="sr-only">
+                {menuView === 'options'
+                  ? t('slashResults', { count: ranked.total })
+                  : ''}
+              </span>
               <textarea
                 ref={textareaRef}
+                aria-autocomplete={noteMode ? undefined : 'list'}
+                aria-haspopup={noteMode ? undefined : 'listbox'}
+                aria-controls={menuView === 'options' ? menuId : undefined}
+                aria-activedescendant={
+                  menuView === 'options' && ranked.items[active]
+                    ? quickReplyOptionId(menuId, ranked.items[active].id)
+                    : undefined
+                }
+                onSelect={syncCaret}
+                onClick={syncCaret}
+                onKeyUp={syncCaret}
+
                 data-composer-input
                 value={noteMode ? noteText : text}
                 onChange={handleChange}

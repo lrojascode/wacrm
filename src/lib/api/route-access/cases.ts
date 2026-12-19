@@ -379,6 +379,7 @@ export const ROUTES: Record<string, RouteCase> = {
   'automations/cron#GET': { access: 'cron' },
   'backup/cron#GET': { access: 'cron' },
   'jobs/cron#GET': { access: 'cron' },
+  'scheduled-messages/cron#GET': { access: 'cron' },
   'maintenance/cron#GET': { access: 'cron' },
   'health#GET': {
     access: { open: 'Comprobación de salud: solo un estado', stranger: 200 },
@@ -590,6 +591,98 @@ export const ROUTES: Record<string, RouteCase> = {
     }),
   },
   'export/full#GET': { access: owner },
+  'inbox/search#POST': {
+    access: { role: 'viewer', permission: 'conversations.read' },
+    // `mark` empieza por «marca-»: el mensaje del chat de prueba lo contiene.
+    call: async (_own, other) => ({
+      body: { q: 'marca', conversation: await other.conversation() },
+    }),
+  },
+  'scheduled-messages#POST': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: async (_own, other) => ({
+      body: {
+        conversation_id: await other.conversation(),
+        content_text: 'Hola',
+        scheduled_at: new Date(Date.now() + 3_600_000).toISOString(),
+        cancel_on_reply: true,
+      },
+    }),
+  },
+  'scheduled-messages/[id]#PATCH': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: async (_own, other) => ({
+      params: { id: await other.scheduledMessage() },
+      body: {
+        content_text: 'Hola de nuevo',
+        scheduled_at: new Date(Date.now() + 7_200_000).toISOString(),
+        cancel_on_reply: false,
+      },
+    }),
+  },
+  'scheduled-messages/[id]#DELETE': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: byId((r) => r.scheduledMessage()),
+  },
+  'scheduled-messages/[id]/send-now#POST': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: byId((r) => r.scheduledMessage()),
+  },
+  // --- Negocios
+  'deals/quoting#POST': {
+    access: { role: 'agent', permission: 'pipeline.write' },
+    call: async (_own, other) => ({
+      body: { contact_id: await other.salesContact(), expected_deal_id: null },
+    }),
+  },
+  'deals/won#POST': {
+    access: { role: 'agent', permission: 'pipeline.write' },
+    call: async (_own, other) => ({
+      body: {
+        request_id: uuid(),
+        contact_id: await other.salesContact(),
+        expected_deal_id: null,
+        value: '10.50',
+        source: 'chat',
+      },
+    }),
+  },
+  'deals/lost#POST': {
+    access: { role: 'agent', permission: 'pipeline.write' },
+    call: async (_own, other) => ({
+      body: {
+        request_id: uuid(),
+        contact_id: await other.salesContact(),
+        expected_deal_id: null,
+        source: 'chat',
+      },
+    }),
+  },
+  'deals/undo#POST': {
+    access: { role: 'agent', permission: 'pipeline.write' },
+    call: async (_own, other) => ({
+      body: { transition_id: await other.saleToUndo() },
+    }),
+  },
+  'deals/[id]/reopen#POST': {
+    access: { role: 'agent', permission: 'pipeline.write' },
+    // Sin `byId`: cada llamada necesita un `request_id` nuevo.
+    call: async (_own, other) => ({
+      params: { id: await other.closedDeal() },
+      body: { request_id: uuid() },
+    }),
+  },
+  'deals/loss-reasons#GET': {
+    access: { role: 'viewer', permission: 'pipeline.read' },
+  },
+  'deals/loss-reasons#POST': {
+    access: admin,
+    call: () => ({ body: { label: `Motivo ${uuid().slice(0, 8)}` } }),
+  },
+  'deals/loss-reasons/[id]#PATCH': {
+    access: admin,
+    call: byId((r) => r.lossReason(), { body: { allows_note: true } }),
+  },
   'quick-replies#GET': { access: viewer },
   'quick-replies#POST': {
     access: agent,

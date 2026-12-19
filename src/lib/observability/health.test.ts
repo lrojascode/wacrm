@@ -96,6 +96,12 @@ describe('state of the installation', () => {
     ]);
   });
 
+  it('avisa cuando quedan mensajes programados vencidos pese a que el cron ejecuta', () => {
+    expect(
+      codes(healthy({ 'scheduled-messages': { oldest_pending_at: ago(9) } }))
+    ).toEqual(['queue_stuck:scheduled-messages']);
+  });
+
   it('says that the bridge of the previous version is still open, without failing', () => {
     const health = evaluate(
       { ...healthy(), compat_bridge_open: true },

@@ -104,6 +104,7 @@ export function evaluate(
 
   const queues: Array<[string, string | null | undefined]> = [
     ['automations', snapshot.waits_due.oldest],
+    ['scheduled-messages', beats.get('scheduled-messages')?.oldest_pending_at],
     ['ai-summary', snapshot.summaries_due.oldest],
     ['jobs', beats.get('jobs')?.oldest_pending_at],
   ];

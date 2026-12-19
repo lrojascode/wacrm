@@ -8,6 +8,7 @@ Todas usan el mismo encabezado, `x-cron-secret`, con el valor de `AUTOMATION_CRO
 |---|---|---|
 | `GET /api/jobs/cron` | `* * * * *` | Termina lo que quedó en la cola tras un reinicio, los reintentos y los trabajos con fecha |
 | `GET /api/automations/cron` | `* * * * *` | Reanuda los pasos «esperar» y reabre los chats pospuestos |
+| `GET /api/scheduled-messages/cron` | `* * * * *` | Envía los mensajes programados vencidos. En producción el cron debe haber ejecutado recientemente para aceptar nuevas programaciones. |
 | `POST /api/calls/cron` | `* * * * *` | Escala llamadas, cierra las perdidas y transcribe |
 | `GET /api/ai/summary/cron` | `* * * * *` | Genera resúmenes y completa la base de conocimiento |
 | `GET /api/flows/cron` | `*/5 * * * *` | Caduca los flujos que el cliente abandonó. **No es opcional**: sin ella, un mensaje de días después se toma como respuesta a un menú antiguo |
@@ -50,3 +51,20 @@ FROM public.cron_heartbeats ORDER BY last_run_at;
 ```
 
 A los 5 minutos sin latido de una tarea de cada minuto, el servidor escribe `operations.alert` en el registro y `/api/health/operations` pasa a 503. Cómo recibir el aviso: [observabilidad](observabilidad.md).
+
+## Mensajes programados
+
+Después de desplegar la API, crea la tarea en **Scheduled Tasks** de Coolify con frecuencia `* * * * *`.
+
+```bash
+node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/scheduled-messages/cron',{headers:{'x-cron-secret':process.env.AUTOMATION_CRON_SECRET}}).then(async r=>{console.log(r.status,await r.text());process.exit(r.ok?0:1)})"
+```
+
+Comprueba que el latido reciente aparezca en el registro.
+
+```sql
+SELECT name, last_run_at, last_ok_at, consecutive_failures
+FROM public.cron_heartbeats WHERE name = 'scheduled-messages';
+```
+
+La tarea comprueba la ventana de WhatsApp y los permisos del autor antes de enviar. El selector de hora en la bandeja se incorpora en una entrega posterior. Para revertir este despliegue, retira la tarea de Coolify y revierte el código.

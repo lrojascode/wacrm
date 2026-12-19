@@ -50,6 +50,82 @@ export function resourcesOf(company: Company) {
       });
       return chat;
     },
+    /** Lo programó el agente de la empresa: es quien llama en el caso propio. */
+    async scheduledMessage() {
+      const at = new Date(Date.now() + 6 * 3_600_000).toISOString();
+      return add('scheduled_messages', {
+        ...own,
+        conversation_id: await r.conversation(),
+        created_by: company.members.agent.userId,
+        content_text: mark,
+        scheduled_at: at,
+        next_attempt_at: at,
+        anchor_customer_at: new Date().toISOString(),
+      });
+    },
+    /** Embudo con etapas Nuevo, Cotizando (quoting), Ganado (won) y Perdido (lost). Uno por empresa. */
+    async pipeline() {
+      const found = await must(
+        admin
+          .from('pipelines')
+          .select('id')
+          .eq('account_id', accountId)
+          .order('created_at')
+          .limit(1)
+      );
+      if (found[0]) return found[0].id as string;
+      const pipeline_id = await add('pipelines', { ...authored, name: mark });
+      await must(
+        admin
+          .from('pipeline_stages')
+          .insert([
+            { pipeline_id, name: 'Nuevo', position: 0 },
+            { pipeline_id, name: 'Cotizando', position: 1, role: 'quoting' },
+            { pipeline_id, name: 'Ganado', position: 2, role: 'won' },
+            { pipeline_id, name: 'Perdido', position: 3, role: 'lost' },
+          ])
+          .select('id')
+      );
+      return pipeline_id;
+    },
+    /** Contacto nuevo de una empresa que ya tiene embudo. */
+    async salesContact() {
+      await r.pipeline();
+      return r.contact();
+    },
+    /** Venta recién registrada: devuelve la fila del libro, que aún se puede deshacer. */
+    async saleToUndo() {
+      const result = await must(
+        admin.rpc('deal_close', {
+          p_account: accountId,
+          p_actor: ownerId,
+          p_request: randomUUID(),
+          p_action: 'won',
+          p_contact: await r.salesContact(),
+          p_value: 10,
+        })
+      );
+      return (result as { transition_id: string }).transition_id;
+    },
+    /** Negocio ganado, para reabrir. */
+    async closedDeal() {
+      const result = await must(
+        admin.rpc('deal_close', {
+          p_account: accountId,
+          p_actor: ownerId,
+          p_request: randomUUID(),
+          p_action: 'won',
+          p_contact: await r.salesContact(),
+          p_value: 10,
+        })
+      );
+      return (result as { deal: { id: string } }).deal.id;
+    },
+    lossReason: () =>
+      add('deal_loss_reasons', {
+        ...own,
+        label: `${mark}-${randomUUID().slice(0, 8)}`,
+      }),
     contact: async () => (await r.chat()).contactId,
     conversation: async () => (await r.chat()).conversationId,
     async message(fields: Row = {}) {
@@ -350,6 +426,9 @@ export async function fillCompany(r: Resources): Promise<void> {
     r.automation,
     r.flow,
     r.quickReply,
+    r.scheduledMessage,
+    r.closedDeal,
+    r.lossReason,
     r.trackedLink,
     r.template,
     r.webhook,
