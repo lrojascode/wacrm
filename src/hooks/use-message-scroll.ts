@@ -26,6 +26,14 @@ function readPosition(element: HTMLDivElement): ReadingPosition {
   };
 }
 
+function savePosition(
+  saved: RefObject<Map<string, ReadingPosition>> | undefined,
+  conversationId: string,
+  position: ReadingPosition
+) {
+  saved?.current.set(conversationId, position);
+}
+
 export function useMessageScroll(
   conversationId: string | undefined,
   messages: Message[],
@@ -46,7 +54,7 @@ export function useMessageScroll(
     if (scrollRef.current) {
       position.current = readPosition(scrollRef.current);
       if (conversationId && loaded)
-        savedPositions?.current.set(conversationId, position.current);
+        savePosition(savedPositions, conversationId, position.current);
     }
   };
 
@@ -96,7 +104,7 @@ export function useMessageScroll(
     };
     position.current = readPosition(element);
     if (loaded && conversationId)
-      savedPositions?.current.set(conversationId, position.current);
+      savePosition(savedPositions, conversationId, position.current);
   }, [conversationId, messages, loaded, savedPositions]);
 
   // Banners, the composer, keyboard/viewport changes and media can resize
@@ -121,7 +129,7 @@ export function useMessageScroll(
       }
       position.current = readPosition(element);
       if (loaded && conversationId)
-        savedPositions?.current.set(conversationId, position.current);
+        savePosition(savedPositions, conversationId, position.current);
     });
     observer.observe(element);
     // The list is not always the first child (a hidden "reply" link can go
@@ -146,7 +154,7 @@ export function useMessageScroll(
       // From here on this is the place to keep.
       position.current = readPosition(element);
       if (conversationId && loaded)
-        savedPositions?.current.set(conversationId, position.current);
+        savePosition(savedPositions, conversationId, position.current);
       return true;
     },
     [conversationId, loaded, savedPositions]

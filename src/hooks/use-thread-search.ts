@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   fetchMessageSearch,
   MessageSearchError,
@@ -95,7 +95,7 @@ export function useThreadSearch(
     };
   }, [key, conversationId, text]);
 
-  const retry = useCallback(() => setAttempt((count) => count + 1), []);
+  const retry = () => setAttempt((count) => count + 1);
   const current = answer && answer.key === key ? answer : null;
   const status: ThreadSearchStatus =
     !enabled || !conversationId || text === ''
