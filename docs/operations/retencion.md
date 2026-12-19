@@ -10,6 +10,8 @@
 | Datos que el cliente escribió en un flujo | 90 días tras terminar | Se vacían; la ejecución queda para las cifras |
 | Avisos de la campana | 90 días | Se borran, leídos o no |
 | Decisiones y pausas de la IA | 90 días | Se borran |
+| Avisos fuera de horario enviados | 90 días | Se borran al registrar el siguiente aviso del mismo chat. Sin texto del cliente |
+| Mensajes programados terminados | 30 días | Se borran. El texto de los enviados se vacía al enviarse y los pendientes se conservan |
 | Datos técnicos de conexión de una llamada | 90 días | Se vacían; la llamada queda en el historial |
 | Estados de mensajes que aún no existen | 1 día | Se borran |
 | Cola de trabajos | 7 días los hechos, 30 los fallidos | Se borran |

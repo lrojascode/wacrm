@@ -44,13 +44,25 @@ para construir y probar esta entrega, igual que en CI.
 
 ### `full-install.sql` — instalación nueva
 
-Contiene las 88 migraciones (001 a 088) en orden, en un solo archivo. Es lo
+Contiene las migraciones 001 a 094 en orden, en un solo archivo. Es lo
 que hay que correr cuando se levanta el CRM en una cuenta de Supabase nueva:
 otro cliente, otro entorno, una migración de proveedor.
 
 Se corre **una vez**, antes de desplegar el código de la aplicación.
 
 Después, `check-applied.sql` debe reportar todas las filas como `APPLIED`.
+
+## Primeras entregas (090 a 094)
+
+Para actualizar una instalación existente, aplica los bundles antes de desplegar el código, en este orden:
+
+1. `quick-reply-shortcuts.sql` (090).
+2. `scheduled-messages.sql` (091).
+3. Sigue [el procedimiento de búsqueda en mensajes](message-search.md) para crear el índice concurrentemente y aplicar `message-search.sql` (092).
+4. `business-hours.sql` (093).
+5. `deal-closing.sql` (094).
+
+Ejecuta `check-applied.sql` y confirma que las cinco migraciones figuran como aplicadas y registradas antes de fusionar el PR.
 
 ### El registro de aplicación
 

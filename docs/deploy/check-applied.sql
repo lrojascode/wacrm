@@ -519,6 +519,42 @@ WITH checks AS (
     'supabase/migrations/088_ai_notes_on_request.sql'
   UNION ALL
   SELECT
+    '090 quick reply shortcuts',
+    EXISTS (SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'quick_replies' AND column_name = 'shortcut')
+      AND to_regclass('public.quick_replies_account_shortcut_key') IS NOT NULL
+      AND to_regprocedure('public.create_quick_reply(uuid, uuid, text, text, text, jsonb, text)') IS NOT NULL,
+    'supabase/migrations/090_quick_reply_shortcuts.sql'
+  UNION ALL
+  SELECT
+    '091 scheduled messages',
+    to_regclass('public.scheduled_messages') IS NOT NULL
+      AND to_regprocedure('public.finish_scheduled_message(uuid, uuid, text, text, text, uuid, double precision, boolean)') IS NOT NULL,
+    'supabase/migrations/091_scheduled_messages.sql'
+  UNION ALL
+  SELECT
+    '092 message search',
+    to_regprocedure('public.search_messages(uuid, uuid, text, uuid, timestamptz, uuid, integer)') IS NOT NULL
+      AND EXISTS (SELECT 1 FROM pg_index i
+            WHERE i.indexrelid = to_regclass('public.idx_messages_search_trgm') AND i.indisvalid),
+    'supabase/migrations/092_message_search.sql'
+  UNION ALL
+  SELECT
+    '093 business hours',
+    to_regclass('public.business_hours') IS NOT NULL
+      AND to_regclass('public.away_notices') IS NOT NULL
+      AND to_regprocedure('public.claim_away_notice(uuid, uuid, uuid, text, timestamptz, timestamptz, timestamptz)') IS NOT NULL
+      AND EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'messages' AND column_name = 'away_notice'),
+    'supabase/migrations/093_business_hours.sql'
+  UNION ALL
+  SELECT
+    '094 deal closing',
+    to_regclass('public.deal_transitions') IS NOT NULL
+      AND to_regprocedure('public.deal_close(uuid, uuid, uuid, text, uuid, uuid, uuid, uuid, numeric, text, uuid, text, text, boolean)') IS NOT NULL,
+    'supabase/migrations/094_deal_closing.sql'
+  UNION ALL
+  SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la
     -- aplicacion anterior siga usando esta base. MISSING aqui es normal
     -- durante la transicion y no debe serlo despues. Comprueba ausencias:

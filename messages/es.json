@@ -3341,6 +3341,18 @@
       "saveFailed": "No se pudo guardar."
     },
     "quickReplies": {
+      "shortcut": "Atajo",
+      "shortcutPlaceholder": "saludo",
+      "shortcutHint": "Usa letras minúsculas, números, guiones o guiones bajos.",
+      "shortcutTaken": "Ese atajo ya lo usa otra respuesta rápida.",
+      "shortcutInvalid": "El atajo solo admite minúsculas, números, guion y guion bajo.",
+      "shortcutOrNameRequired": "Escribe un atajo o un nombre.",
+      "noShortcut": "Sin atajo",
+      "nameOptionalPlaceholder": "Opcional: si lo dejas vacío se usa el atajo",
+      "nameTooLong": "El nombre no puede pasar de {max} caracteres.",
+      "textRequired": "Escribe el texto de la respuesta.",
+      "textTooLong": "El texto no puede pasar de {max} caracteres.",
+      "limitReached": "Ya hay {max} respuestas rápidas, que es el máximo. Elimina alguna para crear otra.",
       "title": "Respuestas rápidas",
       "description": "Fragmentos reutilizables —texto simple o un mensaje interactivo guardado— que el equipo puede insertar desde el redactor de la bandeja.",
       "new": "Nueva respuesta rápida",

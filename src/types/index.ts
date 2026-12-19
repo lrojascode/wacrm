@@ -1,6 +1,6 @@
-import type { AccountRole } from "@/lib/auth/roles";
-import type { ContactSource } from "@/lib/attribution/sources";
-import type { InteractiveMessagePayload } from "@/lib/whatsapp/interactive";
+import type { AccountRole } from '@/lib/auth/roles';
+import type { ContactSource } from '@/lib/attribution/sources';
+import type { InteractiveMessagePayload } from '@/lib/whatsapp/interactive';
 
 export type {
   InteractiveMessagePayload,
@@ -9,7 +9,7 @@ export type {
   InteractiveButton,
   InteractiveListRow,
   InteractiveListSection,
-} from "@/lib/whatsapp/interactive";
+} from '@/lib/whatsapp/interactive';
 
 export interface Profile {
   id: string;
@@ -88,7 +88,7 @@ export interface AccountInvitation {
   id: string;
   account_id: string;
   /** Roles offered via invite — owner is never offered. */
-  role: Exclude<AccountRole, "owner">;
+  role: Exclude<AccountRole, 'owner'>;
   created_by_user_id: string | null;
   label: string | null;
   created_at: string;
@@ -190,7 +190,7 @@ export interface Conversation {
   last_message_text?: string;
   last_message_at?: string;
   snoozed_until?: string | null;
-  last_inbox_sender?: "customer" | "agent" | "bot" | null;
+  last_inbox_sender?: 'customer' | 'agent' | 'bot' | null;
   unread_count: number;
   unread_revision?: number;
   created_at: string;
@@ -214,7 +214,12 @@ export interface Conversation {
 // Notifications (migration 027, deal_assigned added in 041)
 // ============================================================
 
-export type NotificationType = 'conversation_assigned' | 'deal_assigned' | 'task_due' | 'ai_handoff' | 'missed_call'
+export type NotificationType =
+  | 'conversation_assigned'
+  | 'deal_assigned'
+  | 'task_due'
+  | 'ai_handoff'
+  | 'missed_call'
   | 'webhook_failing';
 
 export interface Notification {
@@ -266,7 +271,8 @@ export type ContentType =
   | 'interactive'
   /** WhatsApp incoming call event (missed, accepted, rejected, failed). */
   | 'call';
-export type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+export type MessageStatus =
+  'sending' | 'sent' | 'delivered' | 'read' | 'failed';
 
 export interface Message {
   /** Shared inbox receipt, independent of WhatsApp delivery/read status. */
@@ -444,15 +450,18 @@ export interface Deal {
   assignee?: Profile;
 }
 
-export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed';
-export type RecipientStatus = 'pending' | 'sent' | 'delivered' | 'read' | 'replied' | 'failed';
+export type BroadcastStatus =
+  'draft' | 'scheduled' | 'sending' | 'sent' | 'failed';
+export type RecipientStatus =
+  'pending' | 'sent' | 'delivered' | 'read' | 'replied' | 'failed';
 /**
  * What a campaign or a recipient can be once the server sends them
  * (migration 079). `broadcast-status.ts` still styles the original statuses
  * only; `campaign-status.ts` covers the rest.
  */
 export type CampaignStatus = BroadcastStatus | 'paused' | 'cancelled';
-export type CampaignRecipientStatus = RecipientStatus | 'sending' | 'unconfirmed' | 'skipped';
+export type CampaignRecipientStatus =
+  RecipientStatus | 'sending' | 'unconfirmed' | 'skipped';
 
 export interface Broadcast {
   id: string;
@@ -624,10 +633,7 @@ export interface WaitStepConfig {
 }
 
 export type ConditionSubject =
-  | 'contact_field'
-  | 'tag_presence'
-  | 'message_content'
-  | 'time_of_day';
+  'contact_field' | 'tag_presence' | 'message_content' | 'time_of_day';
 
 export interface ConditionStepConfig {
   subject: ConditionSubject;
@@ -726,6 +732,8 @@ export interface QuickReply {
   /** Who created it; null once that account is gone (migration 085). The company is `account_id`. */
   user_id: string | null;
   title: string;
+  /** Atajo sin la barra. Las respuestas antiguas pueden no tenerlo. */
+  shortcut?: string | null;
   kind: QuickReplyKind;
   /** Set when `kind === 'text'`. */
   content_text?: string | null;

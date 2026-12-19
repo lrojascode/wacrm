@@ -30,6 +30,10 @@ export const NOT_EXPORTED: Record<string, string> = {
   conversation_ads: 'lo que enseña el chat de `attribution_events`, que sí va',
   automation_pending_executions: 'cola de trabajo',
   notifications: 'avisos al equipo; repiten datos que ya van',
+  away_notices:
+    'registro técnico del aviso fuera de horario; el mensaje enviado ya va en el chat',
+  scheduled_messages: 'cola interna; los mensajes enviados ya van en el chat',
+  deal_transitions: 'historial operativo; el estado del negocio va en deals',
 };
 
 type Row = Record<string, unknown> & { contact_id: string };

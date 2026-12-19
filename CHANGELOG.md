@@ -9,6 +9,12 @@ Versions follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pre-1.0, `MINOR` bumps cover new modules; `PATCH` bumps cover bug fixes
 and polish.
 
+## Sin publicar
+
+- Ajustes → Respuestas rápidas permite guardar un atajo opcional por respuesta.
+- Migraciones 090 a 094 para atajos, mensajes programados, búsqueda, horario de atención y cierre de negocios.
+  Consulta [el orden de aplicación](docs/deploy/README.md#primeras-entregas-090-a-094).
+
 ## 2026-12-17
 
 Entrega por partes: PR [#15](https://github.com/lrojascode/wacrm/pull/15) a

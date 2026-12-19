@@ -1587,6 +1587,63 @@ export type Database = {
           }
         ]
       }
+      away_notices: {
+        Row: {
+          id: string
+          account_id: string
+          conversation_id: string
+          trigger_wamid: string
+          closed_since: string
+          closed_until: string
+          status: string
+          whatsapp_message_id: string | null
+          error_code: string | null
+          created_at: string
+          finished_at: string | null
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          conversation_id: string
+          trigger_wamid: string
+          closed_since: string
+          closed_until: string
+          status?: string
+          whatsapp_message_id?: string | null
+          error_code?: string | null
+          created_at?: string
+          finished_at?: string | null
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          conversation_id?: string
+          trigger_wamid?: string
+          closed_since?: string
+          closed_until?: string
+          status?: string
+          whatsapp_message_id?: string | null
+          error_code?: string | null
+          created_at?: string
+          finished_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "away_notices_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "away_notices_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       background_jobs: {
         Row: {
           id: number
@@ -1889,6 +1946,47 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      business_hours: {
+        Row: {
+          account_id: string
+          schedule: Json
+          away_enabled: boolean
+          away_message: string
+          closed_from: string | null
+          closed_until: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          schedule?: Json
+          away_enabled?: boolean
+          away_message?: string
+          closed_from?: string | null
+          closed_until?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          schedule?: Json
+          away_enabled?: boolean
+          away_message?: string
+          closed_from?: string | null
+          closed_until?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_hours_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "accounts"
             referencedColumns: ["id"]
           }
         ]
@@ -2887,6 +2985,122 @@ export type Database = {
           }
         ]
       }
+      deal_loss_reasons: {
+        Row: {
+          id: string
+          account_id: string
+          label: string
+          allows_note: boolean
+          position: number
+          archived_at: string | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          label: string
+          allows_note?: boolean
+          position?: number
+          archived_at?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          label?: string
+          allows_note?: boolean
+          position?: number
+          archived_at?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_loss_reasons_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      deal_transitions: {
+        Row: {
+          id: string
+          account_id: string
+          deal_id: string | null
+          request_id: string
+          action: string
+          source: string
+          actor_user_id: string | null
+          created_deal: boolean
+          previous: Json
+          value: number | null
+          currency: string | null
+          is_new_customer: boolean | null
+          undo_until: string | null
+          undone_at: string | null
+          undone_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          deal_id?: string | null
+          request_id: string
+          action: string
+          source?: string
+          actor_user_id?: string | null
+          created_deal?: boolean
+          previous?: Json
+          value?: number | null
+          currency?: string | null
+          is_new_customer?: boolean | null
+          undo_until?: string | null
+          undone_at?: string | null
+          undone_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          deal_id?: string | null
+          request_id?: string
+          action?: string
+          source?: string
+          actor_user_id?: string | null
+          created_deal?: boolean
+          previous?: Json
+          value?: number | null
+          currency?: string | null
+          is_new_customer?: boolean | null
+          undo_until?: string | null
+          undone_at?: string | null
+          undone_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_transitions_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_transitions_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       deals: {
         Row: {
           id: string
@@ -2906,6 +3120,11 @@ export type Database = {
           assigned_to: string | null
           account_id: string
           closed_at: string | null
+          lost_reason_id: string | null
+          lost_reason_note: string | null
+          products_note: string | null
+          closed_by: string | null
+          is_new_customer: boolean | null
         }
         Insert: {
           id?: string
@@ -2925,6 +3144,11 @@ export type Database = {
           assigned_to?: string | null
           account_id: string
           closed_at?: string | null
+          lost_reason_id?: string | null
+          lost_reason_note?: string | null
+          products_note?: string | null
+          closed_by?: string | null
+          is_new_customer?: boolean | null
         }
         Update: {
           id?: string
@@ -2944,6 +3168,11 @@ export type Database = {
           assigned_to?: string | null
           account_id?: string
           closed_at?: string | null
+          lost_reason_id?: string | null
+          lost_reason_note?: string | null
+          products_note?: string | null
+          closed_by?: string | null
+          is_new_customer?: boolean | null
         }
         Relationships: [
           {
@@ -3436,6 +3665,7 @@ export type Database = {
           error_code: number | null
           error_title: string | null
           error_details: string | null
+          away_notice: boolean
         }
         Insert: {
           id?: string
@@ -3459,6 +3689,7 @@ export type Database = {
           error_code?: number | null
           error_title?: string | null
           error_details?: string | null
+          away_notice?: boolean
         }
         Update: {
           id?: string
@@ -3482,6 +3713,7 @@ export type Database = {
           error_code?: number | null
           error_title?: string | null
           error_details?: string | null
+          away_notice?: boolean
         }
         Relationships: [
           {
@@ -3630,6 +3862,7 @@ export type Database = {
           position: number
           color: string
           created_at: string | null
+          role: string | null
         }
         Insert: {
           id?: string
@@ -3638,6 +3871,7 @@ export type Database = {
           position?: number
           color?: string
           created_at?: string | null
+          role?: string | null
         }
         Update: {
           id?: string
@@ -3646,6 +3880,7 @@ export type Database = {
           position?: number
           color?: string
           created_at?: string | null
+          role?: string | null
         }
         Relationships: [
           {
@@ -3764,6 +3999,7 @@ export type Database = {
           interactive_payload: Json | null
           created_at: string
           updated_at: string
+          shortcut: string | null
         }
         Insert: {
           id?: string
@@ -3775,6 +4011,7 @@ export type Database = {
           interactive_payload?: Json | null
           created_at?: string
           updated_at?: string
+          shortcut?: string | null
         }
         Update: {
           id?: string
@@ -3786,6 +4023,7 @@ export type Database = {
           interactive_payload?: Json | null
           created_at?: string
           updated_at?: string
+          shortcut?: string | null
         }
         Relationships: [
           {
@@ -3798,6 +4036,94 @@ export type Database = {
           {
             foreignKeyName: "quick_replies_user_id_fkey"
             columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      scheduled_messages: {
+        Row: {
+          id: string
+          account_id: string
+          conversation_id: string
+          created_by: string | null
+          content_text: string
+          scheduled_at: string
+          anchor_customer_at: string
+          cancel_on_reply: boolean
+          status: string
+          reason: string | null
+          failure_detail: string | null
+          attempts: number
+          next_attempt_at: string
+          lease_token: string | null
+          lease_until: string | null
+          sent_message_id: string | null
+          dismissed_at: string | null
+          created_at: string
+          finished_at: string | null
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          conversation_id: string
+          created_by?: string | null
+          content_text: string
+          scheduled_at: string
+          anchor_customer_at: string
+          cancel_on_reply?: boolean
+          status?: string
+          reason?: string | null
+          failure_detail?: string | null
+          attempts?: number
+          next_attempt_at: string
+          lease_token?: string | null
+          lease_until?: string | null
+          sent_message_id?: string | null
+          dismissed_at?: string | null
+          created_at?: string
+          finished_at?: string | null
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          conversation_id?: string
+          created_by?: string | null
+          content_text?: string
+          scheduled_at?: string
+          anchor_customer_at?: string
+          cancel_on_reply?: boolean
+          status?: string
+          reason?: string | null
+          failure_detail?: string | null
+          attempts?: number
+          next_attempt_at?: string
+          lease_token?: string | null
+          lease_until?: string | null
+          sent_message_id?: string | null
+          dismissed_at?: string | null
+          created_at?: string
+          finished_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scheduled_messages_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scheduled_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scheduled_messages_created_by_fkey"
+            columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -4277,6 +4603,10 @@ export type Database = {
         Args: { s: string }
         Returns: string[]
       }
+      account_chat_pipeline: {
+        Args: { p_account: string }
+        Returns: string
+      }
       account_role_rank: {
         Args: { value: Database["public"]["Enums"]["account_role_enum"] }
         Returns: number
@@ -4369,6 +4699,10 @@ export type Database = {
         Args: { p_token: string; p_stale_seconds?: number }
         Returns: Database["public"]["Tables"]["automation_pending_executions"]["Row"][]
       }
+      claim_away_notice: {
+        Args: { p_account: string; p_conversation: string; p_contact: string; p_wamid: string; p_now: string; p_closed_since: string; p_closed_until: string }
+        Returns: { notice_id: string; skipped: string }[]
+      }
       claim_background_job: {
         Args: { p_lanes: Json; p_lease_seconds?: number }
         Returns: { id: number; account_id: string; kind: string; payload: Json; attempts: number; lease_token: string; created_at: string; started_at: string }[]
@@ -4376,6 +4710,10 @@ export type Database = {
       claim_broadcast_recipient: {
         Args: { p_account: string; p_broadcast: string }
         Returns: { state: string; recipient_id: string; phone: string; send_params: Json }[]
+      }
+      claim_due_scheduled_message: {
+        Args: { p_lease_seconds?: number }
+        Returns: Database["public"]["Tables"]["scheduled_messages"]["Row"][]
       }
       claim_flow_run: {
         Args: { p_run: string; p_token: string; p_lease_seconds?: number }
@@ -4385,9 +4723,21 @@ export type Database = {
         Args: { p_served: string[] }
         Returns: { conversation_id: string; account_id: string; request_version: number; lease_token: string; attempts: number }[]
       }
+      claim_scheduled_message_now: {
+        Args: { p_account: string; p_id: string; p_lease_seconds?: number }
+        Returns: Database["public"]["Tables"]["scheduled_messages"]["Row"][]
+      }
+      contact_deal_states: {
+        Args: { p_contact_ids: string[] }
+        Returns: Json
+      }
       contact_stages: {
         Args: { p_contact_ids: string[] }
         Returns: Json
+      }
+      create_quick_reply: {
+        Args: { p_account: string; p_user: string; p_title: string; p_kind: string; p_content?: string; p_payload?: Json; p_shortcut?: string }
+        Returns: Database["public"]["Tables"]["quick_replies"]["Row"]
       }
       currency_code: {
         Args: { p_currency: string }
@@ -4407,6 +4757,34 @@ export type Database = {
       }
       dashboard_response_time: {
         Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      deal_auto_title: {
+        Args: { p_account: string; p_contact: string }
+        Returns: string
+      }
+      deal_close: {
+        Args: { p_account: string; p_actor: string; p_request: string; p_action: string; p_contact?: string; p_deal?: string; p_expected_deal?: string; p_conversation?: string; p_value?: number; p_products?: string; p_reason?: string; p_note?: string; p_source?: string; p_allow_recent?: boolean }
+        Returns: Json
+      }
+      deal_reopen: {
+        Args: { p_account: string; p_actor: string; p_request: string; p_deal: string; p_stage?: string; p_source?: string }
+        Returns: Json
+      }
+      deal_result: {
+        Args: { p_transition: string; p_replayed: boolean }
+        Returns: Json
+      }
+      deal_set_quoting: {
+        Args: { p_account: string; p_actor: string; p_contact: string; p_expected_deal?: string; p_conversation?: string }
+        Returns: Json
+      }
+      deal_snapshot: {
+        Args: { p_deal: string }
+        Returns: Json
+      }
+      deal_undo: {
+        Args: { p_account: string; p_actor: string; p_transition: string }
         Returns: Json
       }
       enqueue_ai_summary_job: {
@@ -4463,6 +4841,10 @@ export type Database = {
       }
       finish_background_job: {
         Args: { p_id: number; p_token: string; p_outcome: string; p_retry_seconds?: number; p_error?: string }
+        Returns: boolean
+      }
+      finish_scheduled_message: {
+        Args: { p_id: string; p_token: string; p_outcome: string; p_reason?: string; p_detail?: string; p_message?: string; p_retry_seconds?: number; p_notify?: boolean }
         Returns: boolean
       }
       finish_whatsapp_call: {
@@ -4565,6 +4947,10 @@ export type Database = {
         Args: { p_code: number; p_title: string; p_details: string }
         Returns: string
       }
+      message_search_text: {
+        Args: { p_text: string }
+        Returns: string
+      }
       message_status_advances: {
         Args: { p_from: string; p_to: string }
         Returns: boolean
@@ -4592,6 +4978,18 @@ export type Database = {
       pipeline_board: {
         Args: { p_pipeline_id: string; p_assigned_to?: string; p_per_stage?: number }
         Returns: Database["public"]["Tables"]["deals"]["Row"][]
+      }
+      pipeline_first_open_stage: {
+        Args: { p_pipeline: string }
+        Returns: string
+      }
+      pipeline_loss_reasons: {
+        Args: { p_pipeline_id: string }
+        Returns: Json
+      }
+      pipeline_role_stage: {
+        Args: { p_pipeline: string; p_role: string }
+        Returns: string
       }
       pipeline_summary: {
         Args: { p_pipeline_id: string }
@@ -4728,6 +5126,14 @@ export type Database = {
       schedule_automation_wait: {
         Args: { p_automation: string; p_step: string; p_contact: string; p_log: string; p_context: Json; p_delay_seconds: number; p_stop_at?: string }
         Returns: string
+      }
+      search_messages: {
+        Args: { p_account_id: string; p_user_id: string; p_query: string; p_conversation_id?: string; p_cursor_at?: string; p_cursor_id?: string; p_limit?: number }
+        Returns: { message_id: string; conversation_id: string; created_at: string; sender_type: string; content_type: string; snippet: string }[]
+      }
+      seed_deal_loss_reasons: {
+        Args: { p_account: string; p_labels: string[]; p_with_note: string }
+        Returns: undefined
       }
       set_broadcast_opt_out: {
         Args: { p_account: string; p_contact: string; p_opted_out: boolean; p_source: string; p_user?: string }

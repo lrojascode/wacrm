@@ -54,7 +54,7 @@ has() { printf '%s\n' "${MIGRATIONS[@]}" | grep -qx "$1"; }
 # install also needs the default API grants that 001-058 take for granted.
 NEXT_RELEASE=false
 for m in "${MIGRATIONS[@]}"; do
-  if [ "$((10#$m))" -ge 61 ] && [ "$m" != 089 ]; then NEXT_RELEASE=true; fi
+  if [ "$((10#$m))" -ge 61 ] && [ "$((10#$m))" -le 88 ]; then NEXT_RELEASE=true; fi
 done
 PARTS="$(dirname "$0")/parts"
 
