@@ -59,7 +59,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
+import type { MessageJump } from '@/lib/inbox/message-search';
+import { MessageSearchResults } from './message-search-results';
+
 interface ConversationListProps {
+  onOpenMessage?: (jump: MessageJump) => void;
   scheduledAt?: ReadonlyMap<string, string>;
   store: InboxStore;
   /** Newest first. */
@@ -110,6 +114,7 @@ export const ConversationList = memo(function ConversationList({
   conversations,
   activeConversationId,
   scheduledAt,
+  onOpenMessage,
   onSelect,
   onRequestDelete,
 }: ConversationListProps) {
@@ -158,6 +163,10 @@ export const ConversationList = memo(function ConversationList({
   const [queueOpen, setQueueOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   useBackToClose(queueOpen, () => setQueueOpen(false));
+  const searchLabels = useTranslations('Inbox.search');
+  const [scope, setScope] = useState<'chats' | 'messages'>('chats');
+  const hasSearch = !!onOpenMessage && !!search.trim();
+  if (!hasSearch && scope !== 'chats') setScope('chats');
   const searchRef = useRef<HTMLInputElement>(null);
   const readPipeline = can('pipeline.read');
   // The relative times on screen age even when nothing else changes.
@@ -515,99 +524,129 @@ export const ConversationList = memo(function ConversationList({
         )}
       </div>
 
+      {hasSearch && (
+        <div
+          role="group"
+          aria-label={searchLabels('tabsLabel')}
+          className="flex gap-1 px-2 py-1"
+        >
+          <Button
+            variant={scope === 'chats' ? 'secondary' : 'ghost'}
+            aria-pressed={scope === 'chats'}
+            onClick={() => setScope('chats')}
+          >
+            {searchLabels('tabChats')}
+          </Button>
+          <Button
+            variant={scope === 'messages' ? 'secondary' : 'ghost'}
+            aria-pressed={scope === 'messages'}
+            onClick={() => setScope('messages')}
+          >
+            {searchLabels('tabMessages')}
+          </Button>
+        </div>
+      )}
       {/* Conversation Items.
           `min-h-0` is load-bearing: a flex child defaults to
           min-height:auto, so without it this ScrollArea grows to fit
           every conversation instead of shrinking to the remaining
           space — the list then overflows and gets clipped by the
           parent's overflow-hidden with no scrollbar (issue #229). */}
-      <ScrollArea
-        className="min-h-0 flex-1"
-        viewportRef={viewportRef}
-        onViewportScroll={onScroll}
-      >
-        {!loaded && failed ? (
-          <div
-            role="alert"
-            className="flex flex-col items-center gap-3 px-4 py-12 text-center"
-          >
-            <p className="text-muted-foreground text-sm">{t('loadFailed')}</p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void store.refresh('full')}
+      {scope === 'messages' && onOpenMessage ? (
+        <MessageSearchResults
+          query={search}
+          activeConversationId={activeConversationId}
+          onOpen={onOpenMessage}
+        />
+      ) : (
+        <ScrollArea
+          className="min-h-0 flex-1"
+          viewportRef={viewportRef}
+          onViewportScroll={onScroll}
+        >
+          {!loaded && failed ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center gap-3 px-4 py-12 text-center"
             >
-              {t('retry')}
-            </Button>
-          </div>
-        ) : loaded && moreFailed && visibleConversations.length === 0 ? (
-          <MoreFailed
-            message={t('loadFailed')}
-            retry={t('retry')}
-            onRetry={store.loadMore}
-          />
-        ) : !loaded || (!complete && visibleConversations.length === 0) ? (
-          <div
-            data-testid="conversation-list-loading"
-            className="motion-late flex items-center justify-center py-12"
-          >
-            <div className="border-primary h-5 w-5 animate-spin rounded-full border-2 border-t-transparent" />
-          </div>
-        ) : visibleConversations.length === 0 ? (
-          <div className="px-4 py-12 text-center">
-            <p className="text-muted-foreground text-sm">
-              {t('noConversations')}
-            </p>
-          </div>
-        ) : (
-          // See the note on `message-thread`: the list preview and the
-          // thread bubble carry the same text, so tests need to scope.
-          <div
-            className="flex flex-col max-lg:px-1.5 max-lg:pb-1.5"
-            data-testid="conversation-list"
-          >
-            {shown.map((conv) => (
-              <ConversationItem
-                key={conv.id}
-                conversation={conv}
-                scheduledAt={scheduledAt?.get(conv.id)}
-                isActive={conv.id === activeConversationId}
-                onSelect={onSelect}
-                onRequestDelete={onRequestDelete}
-                agentName={
-                  conv.assigned_agent_id
-                    ? agents.get(conv.assigned_agent_id) || t('unknown')
-                    : undefined
-                }
-                stageLabel={
-                  readPipeline ? stages.get(conv.contact_id) : undefined
-                }
-                showAi={
-                  hasAi &&
-                  !conv.assigned_agent_id &&
-                  !conv.ai_autoreply_disabled
-                }
-                minute={minute}
-              />
-            ))}
-            {moreFailed && (
-              <MoreFailed
-                message={t('loadFailed')}
-                retry={t('retry')}
-                onRetry={store.loadMore}
-              />
-            )}
-            {loadingMore && (
-              <div
-                data-testid="conversation-list-more"
-                className="motion-late flex justify-center py-4"
+              <p className="text-muted-foreground text-sm">{t('loadFailed')}</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void store.refresh('full')}
               >
-                <div className="border-primary h-5 w-5 animate-spin rounded-full border-2 border-t-transparent" />
-              </div>
-            )}
-          </div>
-        )}
-      </ScrollArea>
+                {t('retry')}
+              </Button>
+            </div>
+          ) : loaded && moreFailed && visibleConversations.length === 0 ? (
+            <MoreFailed
+              message={t('loadFailed')}
+              retry={t('retry')}
+              onRetry={store.loadMore}
+            />
+          ) : !loaded || (!complete && visibleConversations.length === 0) ? (
+            <div
+              data-testid="conversation-list-loading"
+              className="motion-late flex items-center justify-center py-12"
+            >
+              <div className="border-primary h-5 w-5 animate-spin rounded-full border-2 border-t-transparent" />
+            </div>
+          ) : visibleConversations.length === 0 ? (
+            <div className="px-4 py-12 text-center">
+              <p className="text-muted-foreground text-sm">
+                {t('noConversations')}
+              </p>
+            </div>
+          ) : (
+            // See the note on `message-thread`: the list preview and the
+            // thread bubble carry the same text, so tests need to scope.
+            <div
+              className="flex flex-col max-lg:px-1.5 max-lg:pb-1.5"
+              data-testid="conversation-list"
+            >
+              {shown.map((conv) => (
+                <ConversationItem
+                  key={conv.id}
+                  conversation={conv}
+                  scheduledAt={scheduledAt?.get(conv.id)}
+                  isActive={conv.id === activeConversationId}
+                  onSelect={onSelect}
+                  onRequestDelete={onRequestDelete}
+                  agentName={
+                    conv.assigned_agent_id
+                      ? agents.get(conv.assigned_agent_id) || t('unknown')
+                      : undefined
+                  }
+                  stageLabel={
+                    readPipeline ? stages.get(conv.contact_id) : undefined
+                  }
+                  showAi={
+                    hasAi &&
+                    !conv.assigned_agent_id &&
+                    !conv.ai_autoreply_disabled
+                  }
+                  minute={minute}
+                />
+              ))}
+              {moreFailed && (
+                <MoreFailed
+                  message={t('loadFailed')}
+                  retry={t('retry')}
+                  onRetry={store.loadMore}
+                />
+              )}
+              {loadingMore && (
+                <div
+                  data-testid="conversation-list-more"
+                  className="motion-late flex justify-center py-4"
+                >
+                  <div className="border-primary h-5 w-5 animate-spin rounded-full border-2 border-t-transparent" />
+                </div>
+              )}
+            </div>
+          )}
+        </ScrollArea>
+      )}
 
       <div className="text-muted-foreground short:landscape:max-lg:hidden flex min-h-10 shrink-0 items-center justify-between gap-2 border-t px-3 text-xs">
         <span className="min-w-0 truncate lg:hidden">

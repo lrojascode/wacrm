@@ -1,4 +1,5 @@
 import {
+  Clock,
   Coins,
   Download,
   FileText,
@@ -35,6 +36,7 @@ export const SETTINGS_SECTIONS = [
   'whatsapp',
   'templates',
   'quick-replies',
+  'hours',
   'fields',
   'deals',
   'ads',
@@ -76,25 +78,123 @@ export interface SectionMeta {
 }
 
 export const SECTION_META: Record<SettingsSection, SectionMeta> = {
-  overview: { id: 'overview', label: 'Overview', icon: LayoutGrid, group: 'top' },
-  profile: { id: 'profile', label: 'Your profile', icon: User, group: 'account' },
-  security: { id: 'security', label: 'Login & security', icon: Shield, group: 'account' },
-  appearance: { id: 'appearance', label: 'Appearance', icon: Palette, group: 'account' },
-  brand: { id: 'brand', label: 'Brand', icon: Sparkles, group: 'workspace', ownerOnly: true },
-  whatsapp: { id: 'whatsapp', label: 'WhatsApp', icon: PlugZap, group: 'workspace', ownerOnly: true },
-  templates: { id: 'templates', label: 'Templates', icon: FileText, group: 'workspace' },
-  'quick-replies': { id: 'quick-replies', label: 'Quick replies', icon: Zap, group: 'workspace' },
-  fields: { id: 'fields', label: 'Fields & tags', icon: Tags, group: 'workspace' },
-  deals: { id: 'deals', label: 'Deals & currency', icon: Coins, group: 'workspace' },
-  ads: { id: 'ads', label: 'Ad accounts', icon: Megaphone, group: 'workspace', ownerOnly: true },
-  members: { id: 'members', label: 'Team members', icon: UsersRound, group: 'workspace', permissions: ['members.read'], supervisorOnly: true },
-  calls: { id: 'calls', label: 'Calls', icon: PhoneCall, group: 'workspace', permissions: ['calls.control', 'transcripts.configure'] },
-  permissions: { id: 'permissions', label: 'Role permissions', icon: Shield, group: 'workspace', adminOnly: true },
-  api: { id: 'api', label: 'API keys', icon: KeyRound, group: 'workspace', ownerOnly: true },
-  export: { id: 'export', label: 'Export data', icon: Download, group: 'workspace', ownerOnly: true },
+  overview: {
+    id: 'overview',
+    label: 'Overview',
+    icon: LayoutGrid,
+    group: 'top',
+  },
+  profile: {
+    id: 'profile',
+    label: 'Your profile',
+    icon: User,
+    group: 'account',
+  },
+  security: {
+    id: 'security',
+    label: 'Login & security',
+    icon: Shield,
+    group: 'account',
+  },
+  appearance: {
+    id: 'appearance',
+    label: 'Appearance',
+    icon: Palette,
+    group: 'account',
+  },
+  brand: {
+    id: 'brand',
+    label: 'Brand',
+    icon: Sparkles,
+    group: 'workspace',
+    ownerOnly: true,
+  },
+  whatsapp: {
+    id: 'whatsapp',
+    label: 'WhatsApp',
+    icon: PlugZap,
+    group: 'workspace',
+    ownerOnly: true,
+  },
+  templates: {
+    id: 'templates',
+    label: 'Templates',
+    icon: FileText,
+    group: 'workspace',
+  },
+  'quick-replies': {
+    id: 'quick-replies',
+    label: 'Quick replies',
+    icon: Zap,
+    group: 'workspace',
+  },
+  hours: {
+    id: 'hours',
+    label: 'Business hours',
+    icon: Clock,
+    group: 'workspace',
+  },
+  fields: {
+    id: 'fields',
+    label: 'Fields & tags',
+    icon: Tags,
+    group: 'workspace',
+  },
+  deals: {
+    id: 'deals',
+    label: 'Deals & currency',
+    icon: Coins,
+    group: 'workspace',
+  },
+  ads: {
+    id: 'ads',
+    label: 'Ad accounts',
+    icon: Megaphone,
+    group: 'workspace',
+    ownerOnly: true,
+  },
+  members: {
+    id: 'members',
+    label: 'Team members',
+    icon: UsersRound,
+    group: 'workspace',
+    permissions: ['members.read'],
+    supervisorOnly: true,
+  },
+  calls: {
+    id: 'calls',
+    label: 'Calls',
+    icon: PhoneCall,
+    group: 'workspace',
+    permissions: ['calls.control', 'transcripts.configure'],
+  },
+  permissions: {
+    id: 'permissions',
+    label: 'Role permissions',
+    icon: Shield,
+    group: 'workspace',
+    adminOnly: true,
+  },
+  api: {
+    id: 'api',
+    label: 'API keys',
+    icon: KeyRound,
+    group: 'workspace',
+    ownerOnly: true,
+  },
+  export: {
+    id: 'export',
+    label: 'Export data',
+    icon: Download,
+    group: 'workspace',
+    ownerOnly: true,
+  },
 };
 
-export const RAIL_GROUPS: { label: string | null; group: SectionMeta['group'] }[] = [
+export const RAIL_GROUPS: {
+  label: string | null;
+  group: SectionMeta['group'];
+}[] = [
   { label: null, group: 'top' },
   { label: 'Account', group: 'account' },
   { label: 'Workspace', group: 'workspace' },

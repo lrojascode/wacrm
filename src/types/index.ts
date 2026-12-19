@@ -316,6 +316,7 @@ export interface Message {
    * badge in the inbox. Migration 033.
    */
   ai_generated?: boolean;
+  away_notice?: boolean;
   call_outcome?: 'accepted' | 'missed' | 'rejected' | 'failed' | null;
   call_duration_seconds?: number | null;
   /** Why Meta did not deliver it, when `status` is 'failed'. Migration 075. */
@@ -739,6 +740,11 @@ export interface AutomationLog {
 export type QuickReplyKind = 'text' | 'interactive';
 
 export interface QuickReply {
+  attachment_path?: string | null;
+  attachment_kind?: 'image' | 'video' | 'document' | null;
+  attachment_filename?: string | null;
+  attachment_mime?: string | null;
+  attachment_size?: number | null;
   id: string;
   /** Account tenancy key — shared across all members of the account. */
   account_id: string;

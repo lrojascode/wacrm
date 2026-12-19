@@ -5,6 +5,8 @@ vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/hooks/use-can', () => ({ useCan: () => true }));
 vi.mock('@/lib/storage/upload-media', () => ({
   uploadAccountMedia: mocks.upload,
+  libraryMediaUrl: (_bucket: string, path: string) =>
+    `https://example.test/${path}`,
   deleteAccountMedia: mocks.remove,
   MEDIA_MAX_BYTES_BY_KIND: { image: 1_000_000 },
 }));
@@ -211,4 +213,50 @@ it('abre la programación con el borrador y solo lo limpia si sigue siendo el mi
   );
   act(() => clear());
   expect(onDraftChange).not.toHaveBeenCalled();
+});
+
+it('inserta un archivo de biblioteca como borrador y lo conserva al descartarlo', async () => {
+  const onSendMedia = vi.fn();
+  mocks.remove.mockClear();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        quick_replies: [
+          {
+            id: 'ficha',
+            title: 'Ficha',
+            shortcut: 'ficha',
+            kind: 'text',
+            content_text: 'Te dejo la ficha',
+            attachment_path: 'account-catalogo/ficha.pdf',
+            attachment_kind: 'document',
+            attachment_filename: 'ficha.pdf',
+          },
+        ],
+      })
+    )
+  );
+  try {
+    render(
+      <MessageComposer
+        {...props}
+        accountId="catalogo"
+        onSendMedia={onSendMedia}
+      />
+    );
+    const textbox = screen.getByRole<HTMLTextAreaElement>('textbox');
+    fireEvent.change(textbox, { target: { value: 'Hola /fic' } });
+    textbox.setSelectionRange(9, 9);
+    fireEvent.select(textbox);
+    await screen.findByRole('option');
+    fireEvent.keyDown(textbox, { key: 'Enter' });
+    expect(screen.getByLabelText('addCaption')).toHaveValue('Te dejo la ficha');
+    expect(onSendMedia).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'removeAttachment' }));
+    expect(screen.getByRole('textbox')).toHaveValue('Hola ');
+    expect(mocks.remove).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -591,6 +591,8 @@ export const ROUTES: Record<string, RouteCase> = {
     }),
   },
   'export/full#GET': { access: owner },
+  'business-hours#GET': { access: { role: 'viewer' } },
+  'business-hours#PUT': { access: { role: 'admin' } },
   'inbox/search#POST': {
     access: { role: 'viewer', permission: 'conversations.read' },
     // `mark` empieza por «marca-»: el mensaje del chat de prueba lo contiene.

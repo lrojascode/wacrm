@@ -9,9 +9,12 @@ import { PipelineBoard } from '@/components/pipelines/pipeline-board';
 import { PipelineSettings } from '@/components/pipelines/pipeline-settings';
 import { DealForm } from '@/components/pipelines/deal-form';
 import { PipelineAnalytics } from '@/components/pipelines/pipeline-analytics';
-import { isFinalStage, isOpenDeal } from '@/components/pipelines/stages';
+import { isOpenDeal } from '@/components/pipelines/stages';
 import { moveInSummary, type DealGroup } from '@/components/pipelines/summary';
-import { WonPrompt } from '@/components/pipelines/won-prompt';
+import {
+  DealTransitionDialog,
+  type DealTransition,
+} from '@/components/deals/deal-transition-dialog';
 import { LoadError } from '@/components/dashboard/load-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -450,12 +453,26 @@ function PipelinesContent() {
     },
     [supabase, stages, deals, assignee, setDeals, t]
   );
-  /** A deal just moved to the last stage, still open. */
-  const [undecided, setUndecided] = useState<Deal | null>(null);
+  const [transition, setTransition] = useState<DealTransition | null>(null);
 
   const handleDealMoved = useCallback(
     async (dealId: string, newStageId: string) => {
       const deal = deals.find((d) => d.id === dealId);
+      const role = stages.find((stage) => stage.id === newStageId)?.role;
+      if (!deal || deal.stage_id === newStageId) return;
+      if (!isOpenDeal(deal) && (role === 'won' || role === 'lost')) {
+        toast.error(t('closedCannotMove'));
+        return;
+      }
+      if (!isOpenDeal(deal) || role === 'won' || role === 'lost') {
+        setTransition({
+          source: 'board',
+          deal,
+          action: !isOpenDeal(deal) ? 'reopen' : (role as 'won' | 'lost'),
+          stageId: newStageId,
+        });
+        return;
+      }
       moved.current.add(dealId);
       // Optimistic update — board already animated; just persist.
       if (deal) setSummary((prev) => moveInSummary(prev, deal, newStageId));
@@ -476,8 +493,6 @@ function PipelinesContent() {
         return;
       }
       void refreshSummary();
-      if (deal && isOpenDeal(deal) && isFinalStage(newStageId, stages))
-        setUndecided(deal);
     },
     [
       supabase,
@@ -561,6 +576,14 @@ function PipelinesContent() {
   const boardKnown = stages.some(
     (stage) => stage.pipeline_id === selectedPipelineId
   );
+  const wonStage = stages.find((stage) => stage.role === 'won');
+  const openInWon = wonStage
+    ? summary
+        .filter(
+          (group) => group.stage_id === wonStage.id && group.status === 'open'
+        )
+        .reduce((count, group) => count + group.deals, 0)
+    : 0;
   const boardFailed = boardAnswer?.ok === false;
 
   if (loading) {
@@ -676,6 +699,14 @@ function PipelinesContent() {
         </div>
       )}
 
+      {wonStage && openInWon > 0 && (
+        <div
+          role="status"
+          className="border-warning/40 bg-warning/10 rounded-lg border px-3 py-2 text-sm"
+        >
+          {t('openInWon', { count: openInWon, stage: wonStage.name })}
+        </div>
+      )}
       {(failed || boardFailed) && (
         <LoadError
           message={t(failed ? 'loadFailed' : 'boardFailed')}
@@ -813,11 +844,14 @@ function PipelinesContent() {
         defaultStageId={defaultStageId}
         onSaved={refreshDeals}
       />
-      <WonPrompt
-        deal={undecided}
-        onClose={() => setUndecided(null)}
-        onWon={refreshDeals}
-      />
+      {transition && (
+        <DealTransitionDialog
+          transition={transition}
+          stages={stages}
+          onClose={() => setTransition(null)}
+          onChanged={refreshDeals}
+        />
+      )}
     </div>
   );
 }

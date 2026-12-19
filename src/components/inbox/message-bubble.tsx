@@ -15,6 +15,7 @@ import {
   ImageOff,
   CornerDownLeft,
   Sparkles,
+  Moon,
   Phone,
   PhoneMissed,
   PhoneOff,
@@ -519,6 +520,15 @@ export function MessageBubble({
               (always outbound, so it sits on the primary fill). Lets
               agents tell an AI reply from their own / a Flow's at a
               glance. */}
+          {message.away_notice && (
+            <span
+              title={t('awayBadgeTitle')}
+              className="text-primary-foreground max-lg:text-primary inline-flex items-center gap-0.5 text-[9px] font-semibold"
+            >
+              <Moon aria-hidden className="size-2.5" />
+              {t('awayBadge')}
+            </span>
+          )}
           {message.ai_generated && (
             <span
               className="text-primary-foreground max-lg:text-primary inline-flex items-center gap-0.5 rounded-full border border-current px-1.5 py-px text-[9px] leading-none font-semibold tracking-wide uppercase max-lg:border-0 max-lg:px-0 max-lg:text-[10px]"

@@ -369,6 +369,7 @@
       "title": "24시간 응대 창"
     },
     "composer": {
+      "captionTooLong": "캡션은 {max}자를 넘을 수 없습니다. 줄인 후 보내세요.",
       "draftHint": "✨를 눌러 AI로 답장 초안을 작성하세요 — 보내기 전에 수정할 수 있습니다",
       "sessionExpiredHint": "24시간 세션이 만료되었습니다. 다시 연결하려면 템플릿을 사용하세요.",
       "templates": "템플릿",
@@ -428,6 +429,8 @@
       "quickReplyMissingData": "연락처 정보가 없습니다: {fields}. 보내기 전에 메시지를 확인하세요."
     },
     "bubble": {
+      "awayBadgeTitle": "영업시간 외에 자동으로 보낸 안내",
+      "awayBadge": "영업시간 외",
       "ad": {
         "kicker": "이 광고를 보고 문의",
         "post": "이 게시물을 보고 문의",
@@ -645,6 +648,19 @@
       }
     },
     "search": {
+      "tabsLabel": "검색 범위",
+      "tabChats": "채팅",
+      "tabMessages": "메시지",
+      "searchInMessages": "메시지에서 “{query}” 검색",
+      "tooShortAll": "연속된 글자나 숫자를 3자 이상 입력하세요",
+      "noMessageResults": "“{query}”이(가) 포함된 메시지가 없습니다",
+      "errorPlain": "검색하지 못했습니다.",
+      "loadMore": "결과 더 보기",
+      "moreInChat": "이 채팅에서 더 보기",
+      "resultsLabel": "찾은 메시지",
+      "resultCount": "메시지 {count}개를 찾았습니다",
+      "fromCustomer": "고객이 보낸 메시지",
+      "fromTeam": "팀이 보낸 메시지",
       "openInChat": "채팅에서 검색",
       "placeholderInChat": "이 채팅에서 검색…",
       "close": "검색 닫기",
@@ -950,7 +966,9 @@
       },
       "filterByVendor": "영업 담당자",
       "allVendors": "모두",
-      "onlyMine": "내 것만"
+      "onlyMine": "내 것만",
+      "closedCannotMove": "마감된 딜은 열을 옮길 수 없습니다. 딜을 열어 \"딜 다시 열기\"를 사용하세요.",
+      "openInWon": "\"{stage}\"에 있지만 아직 진행 중인 딜이 {count}건 있습니다. 판매로 집계되지 않습니다. 각 딜을 열어 \"성사로 표시\"를 사용하거나 다른 단계로 옮기세요."
     },
     "board": {
       "dropDealHere": "여기에 딜을 놓으세요",
@@ -1024,7 +1042,12 @@
       "searchContact": "연락처 검색",
       "searchContactPlaceholder": "이름, 전화번호 또는 이메일",
       "moreContacts": "연락처 {count}개를 표시 중입니다. 검색하여 다른 연락처를 찾으세요.",
-      "noContactFound": "검색과 일치하는 연락처가 없습니다."
+      "noContactFound": "검색과 일치하는 연락처가 없습니다.",
+      "closedHint": "마감된 딜입니다. 금액과 단계는 변경할 수 없습니다. 수정하려면 다시 여세요.",
+      "stageCloses": "{name} (성사 또는 실패로 이동)",
+      "closedAt": "마감일",
+      "productsNote": "상품",
+      "lostReason": "실패 사유"
     },
     "settings": {
       "managePipeline": "파이프라인 관리",
@@ -2051,6 +2074,60 @@
     }
   },
   "Settings": {
+    "hours": {
+      "title": "영업시간",
+      "description": "영업시간과, 그 외 시간에 문의한 고객에게 보낼 메시지를 설정합니다.",
+      "loadFailed": "영업시간을 불러오지 못했습니다.",
+      "statusOpen": "지금 영업 중",
+      "statusOpenUntil": "지금 영업 중 · {when} 종료",
+      "statusClosed": "지금 영업 종료",
+      "statusClosedUntil": "지금 영업 종료 · {when} 시작",
+      "timeZone": "시간대: {zone}.",
+      "changeTimeZone": "변경",
+      "noteCalls": "통화 일정에서 가져온 값입니다. 필요한 부분을 수정한 뒤 저장하세요.",
+      "scheduleTitle": "주간 영업시간",
+      "scheduleDescription": "팀이 응대하는 요일과 시간을 선택하세요. 하루에 오전·오후처럼 여러 시간대를 넣을 수 있습니다.",
+      "dayMode": "{day} 상태",
+      "dayClosed": "휴무",
+      "dayOpen": "영업",
+      "dayAllDay": "24시간",
+      "from": "시작",
+      "to": "종료",
+      "addSlot": "시간대 추가",
+      "removeSlot": "시간대 삭제",
+      "copyDay": "다른 영업일에 복사",
+      "nextDay": "다음 날 종료됩니다.",
+      "errorIncomplete": "두 시간을 모두 입력하세요.",
+      "errorSame": "시작 시간과 종료 시간은 같을 수 없습니다.",
+      "errorOverlap": "이 시간대가 다른 시간대와 겹칩니다. 시간을 확인하세요.",
+      "messageTitle": "영업시간 외 메시지",
+      "messageDescription": "영업 종료 중에 문의한 고객에게 한 번만 발송됩니다.",
+      "enable": "영업시간 외 자동 메시지 보내기",
+      "messageLabel": "메시지",
+      "counter": "{count}/{max}",
+      "insert": "삽입:",
+      "variableName": "고객 이름",
+      "variableNextOpening": "다음 영업 시작",
+      "defaultMessage": "안녕하세요! 문의해 주셔서 감사합니다. 지금은 영업시간이 아닙니다. {nextOpening} 답변드리겠습니다.",
+      "errorMessageRequired": "고객이 받을 메시지를 입력하세요.",
+      "errorUnknownVariable": "존재하지 않는 변수입니다: {name}. 삽입 버튼을 사용하세요.",
+      "noteAi": "AI 자동 응답이 켜져 있습니다. 담당자가 지정된 채팅처럼 AI가 답하지 않을 때만 이 안내가 발송됩니다.",
+      "noteAutomation": "자동화 ‘{name}’도 메시지에 응답합니다. 영업시간 외에는 고객이 두 응답을 모두 받을 수 있습니다.",
+      "previewTitle": "미리보기",
+      "previewHint": "{name}이라는 고객의 예시입니다.",
+      "sampleName": "지민",
+      "simulateLabel": "다른 날짜와 시간으로 테스트",
+      "simulateOpen": "그 시간은 영업 중이라 메시지를 보내지 않습니다.",
+      "simulateClosed": "그 시간은 영업 종료라 고객이 이 메시지를 받습니다.",
+      "alwaysOpen": "이 영업시간으로는 항상 영업 중이라 메시지가 발송되지 않습니다.",
+      "rulesTitle": "발송 조건",
+      "ruleOnce": "고객이 메시지를 여러 번 보내도 영업 종료 기간마다 한 번만 보냅니다.",
+      "ruleAgent": "해당 종료 기간에 팀원이 이미 답장했다면 보내지 않습니다.",
+      "ruleBots": "AI나 플로우가 이미 그 메시지에 답했다면 보내지 않습니다.",
+      "save": "저장",
+      "saved": "영업시간을 저장했습니다.",
+      "adminOnly": "소유자 또는 관리자만 변경할 수 있습니다."
+    },
     "pageTitle": "설정",
     "pageDesc": "계정과 워크스페이스에 관한 모든 것을 한곳에서 관리하세요. 관리할 섹션을 선택하세요.",
     "overview": {
@@ -2466,6 +2543,7 @@
       }
     },
     "sections": {
+      "hours": "영업시간",
       "overview": "개요",
       "profile": "내 프로필",
       "security": "로그인 & 보안",
@@ -3567,6 +3645,67 @@
       "deleteLink": "링크 삭제",
       "deleteFailed": "링크를 삭제하지 못했습니다",
       "deleted": "링크를 삭제했습니다"
+    }
+  },
+  "Deals": {
+    "actions": {
+      "noQuotingStage": "견적 중 단계가 지정되지 않았습니다. 관리자가 파이프라인 → 파이프라인 관리에서 지정할 수 있습니다.",
+      "noPipeline": "먼저 파이프라인에서 단계가 있는 파이프라인을 만드세요."
+    },
+    "toasts": {
+      "quotingCreated": "견적 중 단계에 딜을 만들었습니다",
+      "quotingDone": "딜을 견적 중으로 옮겼습니다",
+      "alreadyQuoting": "이미 견적 중인 딜입니다",
+      "wonDone": "판매가 기록되었습니다",
+      "lostDone": "실패로 표시했습니다",
+      "undo": "실행 취소",
+      "undone": "변경을 취소했습니다",
+      "undoExpired": "실행 취소 시간이 지났습니다. 파이프라인에서 딜을 다시 여세요.",
+      "changed": "그사이 딜이 변경되었습니다. 상태를 확인하고 다시 시도하세요.",
+      "failed": "저장하지 못했습니다. 다시 시도하세요.",
+      "reopened": "딜을 다시 열었습니다"
+    },
+    "won": {
+      "title": "판매 기록",
+      "descriptionExisting": "\"{title}\"을(를) 성사로 마감합니다.",
+      "descriptionNew": "{contact}의 새 판매를 기록합니다.",
+      "amount": "총 금액",
+      "amountPlaceholder": "0.00",
+      "amountRequired": "0보다 큰 금액을 입력하세요",
+      "amountInvalid": "숫자만 입력하세요. 소수점은 두 자리까지 가능합니다",
+      "amountTooLarge": "금액이 너무 큽니다",
+      "preview": "{amount}(으)로 저장됩니다",
+      "products": "상품 (선택)",
+      "productsPlaceholder": "판매한 상품",
+      "date": "판매 일시:",
+      "seller": "영업 담당자:",
+      "cancel": "취소",
+      "confirm": "판매 확인",
+      "saving": "저장 중…",
+      "recentTitle": "판매를 하나 더 기록할까요?",
+      "recentBody": "방금 이 연락처에 {amount} 판매가 기록되었습니다.",
+      "recentConfirm": "예, 하나 더 기록"
+    },
+    "lost": {
+      "title": "실패한 이유는 무엇인가요?",
+      "description": "사유를 선택하거나 사유 없이 진행하세요. 보고서에만 사용됩니다.",
+      "descriptionNew": "이 연락처에는 진행 중인 딜이 없습니다. 딜을 만들어 실패로 표시합니다.",
+      "noReason": "사유 없음",
+      "noteLabel": "상세 내용 (선택)",
+      "confirmWithNote": "실패로 표시",
+      "loadFailed": "사유를 불러오지 못했습니다.",
+      "retry": "다시 시도",
+      "reasonGone": "해당 사유는 더 이상 사용할 수 없습니다. 다른 사유를 선택하세요."
+    },
+    "reopen": {
+      "title": "이 딜을 다시 열까요?",
+      "body": "\"{title}\"이(가) 다시 진행 중이 됩니다. 판매였다면 더 이상 성사로 집계되지 않습니다.",
+      "toStage": "\"{stage}\" 단계로 이동합니다.",
+      "stage": "단계",
+      "previousStage": "마감 전 단계",
+      "noStage": "진행 중으로 둘 단계가 없습니다. 파이프라인 단계를 확인하세요.",
+      "cancel": "취소",
+      "confirm": "다시 열기"
     }
   }
 }

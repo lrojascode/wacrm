@@ -32,6 +32,7 @@ import { useBackToClose } from '@/lib/inbox/back-layers';
 import {
   normalizeSearchQuery,
   type MessageSearchHit,
+  type MessageJump,
 } from '@/lib/inbox/message-search';
 import { useThreadSearch } from '@/hooks/use-thread-search';
 import {
@@ -144,6 +145,8 @@ function renderTemplateBody(body: string, params: string[]): string {
 const NO_SCHEDULED: ScheduledMessage[] = [];
 
 interface MessageThreadProps {
+  jumpRequest?: MessageJump | null;
+  onJumpHandled?: (jump: MessageJump) => void;
   scheduled?: ScheduledMessage[];
   onScheduledChanged?: () => void;
   initialLookupError?: boolean;
@@ -299,6 +302,8 @@ const DOODLE_BG_CLASSES =
   "bg-background bg-[url('/inbox-doodle.svg')] bg-repeat";
 
 export function MessageThread({
+  jumpRequest,
+  onJumpHandled,
   conversation: resolvedConversation,
   requestedConversationId,
   initialLookupError = false,
@@ -454,6 +459,11 @@ export function MessageThread({
     initial: ScheduleInitial;
     clear?: () => void;
   } | null>(null);
+  const [outsideSearchPage, setOutsideSearchPage] = useState<string | null>(
+    null
+  );
+  const [handledJump, setHandledJump] = useState<MessageJump | null>(null);
+  const [wanted, setWanted] = useState<MessageJump | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentMatch, setCurrentMatch] = useState(0);
@@ -468,12 +478,30 @@ export function MessageThread({
     setTemplateModalOpen(false);
     setFocusedId(null);
     setScheduling(null);
+    setWanted(null);
+    setOutsideSearchPage(null);
     setSearchOpen(false);
     setSearchQuery('');
     setCurrentMatch(0);
     setJumping(false);
     setScrollTarget(null);
   }
+
+  if (
+    jumpRequest &&
+    jumpRequest !== handledJump &&
+    messagesLoaded &&
+    jumpRequest.conversationId === conversationId
+  ) {
+    setHandledJump(jumpRequest);
+    setWanted(jumpRequest);
+    setSearchOpen(true);
+    setSearchQuery(jumpRequest.query);
+    setCurrentMatch(0);
+  }
+  useEffect(() => {
+    if (handledJump) onJumpHandled?.(handledJump);
+  }, [handledJump, onJumpHandled]);
 
   useEffect(
     () => () => {
@@ -492,6 +520,8 @@ export function MessageThread({
 
   const updateSearch = (value: string) => {
     setSearchQuery(value);
+    setWanted(null);
+    setOutsideSearchPage(null);
     if (normalizeSearchQuery(value) === normalizeSearchQuery(searchQuery))
       return;
     searchOperation.current += 1;
@@ -509,8 +539,13 @@ export function MessageThread({
   };
   useBackToClose(searchOpen, closeSearch);
 
-  const goToMatch = async (hit: MessageSearchHit, index: number) => {
+  const goToMatch = async (
+    hit: Pick<MessageSearchHit, 'id' | 'created_at'>,
+    index: number
+  ) => {
     const operation = ++searchOperation.current;
+    if (outsideSearchPage && outsideSearchPage !== hit.id)
+      setOutsideSearchPage(null);
     setCurrentMatch(index);
     setScrollTarget(null);
     if (scrollToMessage(hit.id)) {
@@ -539,14 +574,36 @@ export function MessageThread({
     searchQuery,
     searchOpen,
     (hits) => {
-      if (hits[0]) void goToMatch(hits[0], 0);
+      if (!wanted && hits[0]) void goToMatch(hits[0], 0);
     }
   );
+  useEffect(() => {
+    if (
+      !wanted ||
+      threadSearch.status !== 'ready' ||
+      wanted.conversationId !== conversationId
+    )
+      return;
+    const timer = setTimeout(() => {
+      const index = threadSearch.hits.findIndex(
+        (hit) => hit.id === wanted.messageId
+      );
+      setWanted(null);
+      void goToMatch(
+        { id: wanted.messageId, created_at: wanted.createdAt },
+        Math.max(0, index)
+      );
+      setOutsideSearchPage(index < 0 ? wanted.messageId : null);
+    }, 0);
+    return () => clearTimeout(timer);
+  });
   const hitIds = useMemo(
     () => new Set(threadSearch.hits.map((hit) => hit.id)),
     [threadSearch.hits]
   );
-  const activeHit = threadSearch.hits[currentMatch]?.id;
+  const activeHit = searchOpen
+    ? (outsideSearchPage ?? threadSearch.hits[currentMatch]?.id)
+    : undefined;
   const highlightQuery = normalizeSearchQuery(searchQuery);
   useLayoutEffect(() => {
     if (scrollTarget && scrollToMessage(scrollTarget)) {
@@ -1187,7 +1244,9 @@ export function MessageThread({
                 key={message.id}
                 message={message}
                 searchQuery={
-                  hitIds.has(message.id) ? highlightQuery : undefined
+                  hitIds.has(message.id) || message.id === activeHit
+                    ? highlightQuery
+                    : undefined
                 }
                 searchCurrent={message.id === activeHit}
                 author={author}

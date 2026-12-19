@@ -649,6 +649,7 @@
       "title": "24-hour window"
     },
     "composer": {
+      "captionTooLong": "The caption cannot be longer than {max} characters. Shorten it to send.",
       "draftHint": "Tap the ✨ to draft a reply with AI — you can edit it before sending",
       "sessionExpiredHint": "24-hour session expired. Use a template to re-engage.",
       "templates": "Templates",
@@ -708,6 +709,8 @@
       "quickReplyMissingData": "Some contact details are missing: {fields}. Check the message before sending it."
     },
     "bubble": {
+      "awayBadgeTitle": "Automatic notice sent outside business hours",
+      "awayBadge": "Out of hours",
       "ad": {
         "kicker": "Came from this ad",
         "post": "Came from this post",
@@ -925,6 +928,19 @@
       }
     },
     "search": {
+      "tabsLabel": "Where to search",
+      "tabChats": "Chats",
+      "tabMessages": "Messages",
+      "searchInMessages": "Search “{query}” in messages",
+      "tooShortAll": "Type at least 3 letters or numbers in a row",
+      "noMessageResults": "No message contains “{query}”",
+      "errorPlain": "Search failed.",
+      "loadMore": "Show more results",
+      "moreInChat": "See more in this chat",
+      "resultsLabel": "Messages found",
+      "resultCount": "{count, plural, =0 {No messages} one {# message found} other {# messages found}}",
+      "fromCustomer": "From the customer",
+      "fromTeam": "From your team",
       "openInChat": "Search in chat",
       "placeholderInChat": "Search this chat…",
       "close": "Close search",
@@ -1295,7 +1311,9 @@
         "negotiation": "Negotiation",
         "won": "Won",
         "lost": "Lost"
-      }
+      },
+      "closedCannotMove": "A closed deal doesn't change columns. Open it and use \"Reopen deal\".",
+      "openInWon": "{count, plural, one {# deal is in \"{stage}\" but still open} other {# deals are in \"{stage}\" but still open}}: they don't count as sales. Open each one and use \"Mark as won\", or move it to another stage."
     },
     "board": {
       "dropDealHere": "Drop a deal here",
@@ -1369,7 +1387,12 @@
       "searchContact": "Find a contact",
       "searchContactPlaceholder": "Name, phone or email",
       "moreContacts": "Showing {count} contacts. Search to find another.",
-      "noContactFound": "No contact matches the search."
+      "noContactFound": "No contact matches the search.",
+      "closedHint": "Closed deal: the amount and stage can't be changed. Reopen it to correct them.",
+      "stageCloses": "{name} (entered with Won or Lost)",
+      "closedAt": "Closed on",
+      "productsNote": "Products",
+      "lostReason": "Loss reason"
     },
     "settings": {
       "managePipeline": "Manage Pipeline",
@@ -2500,6 +2523,60 @@
     }
   },
   "Settings": {
+    "hours": {
+      "title": "Business hours",
+      "description": "Set when your business is available and the message customers get when they write outside those hours.",
+      "loadFailed": "Could not load the business hours.",
+      "statusOpen": "Open now",
+      "statusOpenUntil": "Open now · closes {when}",
+      "statusClosed": "Closed now",
+      "statusClosedUntil": "Closed now · opens {when}",
+      "timeZone": "Time zone: {zone}.",
+      "changeTimeZone": "Change",
+      "noteCalls": "We started from your call schedule. Change what you need and save.",
+      "scheduleTitle": "Weekly schedule",
+      "scheduleDescription": "Choose the days and hours your team replies. A day can have several time slots, for example morning and afternoon.",
+      "dayMode": "Status for {day}",
+      "dayClosed": "Closed",
+      "dayOpen": "Open",
+      "dayAllDay": "24 hours",
+      "from": "From",
+      "to": "To",
+      "addSlot": "Add time slot",
+      "removeSlot": "Remove time slot",
+      "copyDay": "Copy to the other open days",
+      "nextDay": "Ends the next day.",
+      "errorIncomplete": "Fill in both times.",
+      "errorSame": "Start and end time cannot be the same.",
+      "errorOverlap": "This time slot overlaps another one. Check the hours.",
+      "messageTitle": "Out-of-hours message",
+      "messageDescription": "Each customer who writes while the business is closed gets it once.",
+      "enable": "Send the automatic message outside business hours",
+      "messageLabel": "Message",
+      "counter": "{count}/{max}",
+      "insert": "Insert:",
+      "variableName": "Customer name",
+      "variableNextOpening": "Next opening",
+      "defaultMessage": "Hi! Thanks for your message. We are outside our business hours right now. We will reply {nextOpening}.",
+      "errorMessageRequired": "Write the message your customers will get.",
+      "errorUnknownVariable": "This variable does not exist: {name}. Use the Insert buttons.",
+      "noteAi": "AI auto-reply is on: this notice only goes out when the AI does not answer, for example in a chat assigned to a person.",
+      "noteAutomation": "The automation “{name}” also replies to messages: outside business hours the customer may get both replies.",
+      "previewTitle": "Preview",
+      "previewHint": "Example with a customer named {name}.",
+      "sampleName": "Anna",
+      "simulateLabel": "Try another date and time",
+      "simulateOpen": "The business is open at that time: no message is sent.",
+      "simulateClosed": "The business is closed at that time: the customer gets this message.",
+      "alwaysOpen": "With this schedule the business is always open: the message will never be sent.",
+      "rulesTitle": "When it is sent",
+      "ruleOnce": "Once per customer per closing period, even if they send several messages.",
+      "ruleAgent": "It is not sent if someone on the team already replied during that closing period.",
+      "ruleBots": "It is not sent if the AI or a flow already answered that message.",
+      "save": "Save",
+      "saved": "Business hours saved.",
+      "adminOnly": "Only the owner or an admin can change this."
+    },
     "pageTitle": "Settings",
     "pageDesc": "Everything in one place — your account and your workspace. Pick a section to manage it.",
     "overview": {
@@ -2951,6 +3028,7 @@
       }
     },
     "sections": {
+      "hours": "Business hours",
       "permissions": "Role permissions",
       "overview": "Overview",
       "profile": "Your profile",
@@ -3567,6 +3645,67 @@
       "tooManyRows": "A list allows at most {limit} rows in total.",
       "wrongKind": "The message must be reply buttons or a list.",
       "generic": "The message does not meet WhatsApp's limits. Check the text, buttons and rows."
+    }
+  },
+  "Deals": {
+    "actions": {
+      "noQuotingStage": "No stage is set for Quoting. An admin can choose it in Pipelines → Manage pipeline.",
+      "noPipeline": "Create a pipeline with stages in Pipelines first."
+    },
+    "toasts": {
+      "quotingCreated": "Deal created in Quoting",
+      "quotingDone": "Deal moved to Quoting",
+      "alreadyQuoting": "The deal was already in Quoting",
+      "wonDone": "Sale recorded",
+      "lostDone": "Marked as lost",
+      "undo": "Undo",
+      "undone": "Change undone",
+      "undoExpired": "The time to undo has passed. Reopen the deal from Pipelines.",
+      "changed": "The deal changed in the meantime. Check its status and try again.",
+      "failed": "Couldn't save. Try again.",
+      "reopened": "Deal reopened"
+    },
+    "won": {
+      "title": "Record sale",
+      "descriptionExisting": "\"{title}\" will be closed as won.",
+      "descriptionNew": "A new sale will be recorded for {contact}.",
+      "amount": "Total amount",
+      "amountPlaceholder": "0.00",
+      "amountRequired": "Enter an amount greater than 0",
+      "amountInvalid": "Use numbers only, with up to two decimals",
+      "amountTooLarge": "The amount is too large",
+      "preview": "It will be saved as {amount}",
+      "products": "Products (optional)",
+      "productsPlaceholder": "What was sold",
+      "date": "Sale date:",
+      "seller": "Salesperson:",
+      "cancel": "Cancel",
+      "confirm": "Confirm sale",
+      "saving": "Saving…",
+      "recentTitle": "Record another sale?",
+      "recentBody": "A sale of {amount} was recorded for this contact a moment ago.",
+      "recentConfirm": "Yes, record another"
+    },
+    "lost": {
+      "title": "Why was it lost?",
+      "description": "Pick a reason or continue without one. It's only used in your reports.",
+      "descriptionNew": "This contact has no open deal: one will be created and marked as lost.",
+      "noReason": "No reason",
+      "noteLabel": "Details (optional)",
+      "confirmWithNote": "Mark as lost",
+      "loadFailed": "Couldn't load the reasons.",
+      "retry": "Retry",
+      "reasonGone": "That reason is no longer available. Pick another."
+    },
+    "reopen": {
+      "title": "Reopen this deal?",
+      "body": "\"{title}\" will be open again. If it was a sale, it will no longer count as won.",
+      "toStage": "It will go to the \"{stage}\" stage.",
+      "stage": "Stage",
+      "previousStage": "Where it was before closing",
+      "noStage": "There's no stage to leave it open in. Check the pipeline's stages.",
+      "cancel": "Cancel",
+      "confirm": "Reopen"
     }
   }
 }

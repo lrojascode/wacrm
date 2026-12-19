@@ -18,12 +18,21 @@ export const SECTIONS = {
   notifications: { label: 'notifications', messages: ['Notifications'] },
   contacts: { label: 'contacts', messages: ['Contacts', 'Broadcasts.optOut'] },
   pipelines: { label: 'pipelines', messages: ['Pipelines'] },
-  campaigns: { label: 'campaigns', messages: ['Campaigns', 'Dashboard.emptyState'] },
+  campaigns: {
+    label: 'campaigns',
+    messages: ['Campaigns', 'Dashboard.emptyState'],
+  },
   broadcasts: { label: 'broadcasts', messages: ['Broadcasts'] },
   automations: { label: 'automations', messages: ['Automations'] },
   flows: { label: 'flows', messages: ['Flows'] },
-  agents: { label: 'aiAgents', messages: ['Settings.aiConfig', 'Settings.aiKnowledge'] },
-  settings: { label: 'settings', messages: ['Settings', 'Contacts.customFields'] },
+  agents: {
+    label: 'aiAgents',
+    messages: ['Settings.aiConfig', 'Settings.aiKnowledge'],
+  },
+  settings: {
+    label: 'settings',
+    messages: ['Settings', 'Contacts.customFields'],
+  },
   more: { label: 'more', messages: [] },
 } as const satisfies Record<string, Section>;
 
@@ -53,6 +62,7 @@ export const SHELL_MESSAGES = [
   'Contacts.form',
   // The contact panel of the chat creates and opens deals.
   'Pipelines.form',
+  'Deals',
   // Buttons-and-list editor, used by the inbox, automations and quick replies.
   'Interactive',
 ] as const;
@@ -80,6 +90,7 @@ const HEADER_IS_H1 = {
 };
 
 export function headerIsH1(pathname: string, phone: boolean): boolean {
-  return [...HEADER_IS_H1.always, ...(phone ? HEADER_IS_H1.phone : [])]
-    .some((pattern) => pattern.test(pathname));
+  return [...HEADER_IS_H1.always, ...(phone ? HEADER_IS_H1.phone : [])].some(
+    (pattern) => pattern.test(pathname)
+  );
 }
