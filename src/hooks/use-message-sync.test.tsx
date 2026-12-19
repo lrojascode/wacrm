@@ -5,7 +5,11 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Message } from '@/types';
 import { InboxStore } from '@/lib/inbox/store';
 
-const db = vi.hoisted(() => ({ rows: [] as Message[], reads: 0, during: null as (() => void) | null }));
+const db = vi.hoisted(() => ({
+  rows: [] as Message[],
+  reads: 0,
+  during: null as (() => void) | null,
+}));
 vi.mock('@/lib/supabase/client', () => {
   /** The filters a thread needs, newest first. */
   const from = () => {
@@ -18,7 +22,9 @@ vi.mock('@/lib/supabase/client', () => {
       },
       or: (filter: string) => {
         const [, at, id] = /eq\.([^,]+),id\.lt\.([^)]+)/.exec(filter)!;
-        rows = rows.filter((row) => row.created_at < at || (row.created_at === at && row.id < id));
+        rows = rows.filter(
+          (row) => row.created_at < at || (row.created_at === at && row.id < id)
+        );
         return query;
       },
       limit: (count: number) => {
@@ -28,14 +34,19 @@ vi.mock('@/lib/supabase/client', () => {
       then: (done: (value: unknown) => unknown) => {
         db.reads += 1;
         const data = rows
-          .toSorted((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+          .toSorted(
+            (a, b) =>
+              b.created_at.localeCompare(a.created_at) ||
+              b.id.localeCompare(a.id)
+          )
           .slice(0, limit);
         db.during?.();
         db.during = null;
         return Promise.resolve({ data, error: null }).then(done);
       },
     };
-    for (const name of ['select', 'order', 'abortSignal']) query[name] = () => query;
+    for (const name of ['select', 'order', 'abortSignal'])
+      query[name] = () => query;
     return query;
   };
   return { createClient: () => ({ from }) };
@@ -64,7 +75,12 @@ function open() {
     ({ token }) => {
       const thread = useInboxMessages(store, 'A');
       const sync = useMessageSync(
-        'A', thread.messages, thread.onMessagesLoaded, token, thread.onOlderMessages, thread.messagesLoaded
+        'A',
+        thread.messages,
+        thread.onMessagesLoaded,
+        token,
+        thread.onOlderMessages,
+        thread.messagesLoaded
       );
       return { ...thread, ...sync };
     },
@@ -72,13 +88,15 @@ function open() {
   );
 }
 type View = ReturnType<typeof open>;
-const loaded = (view: View) => view.result.current.messages.map(({ content_text }) => Number(content_text));
+const loaded = (view: View) =>
+  view.result.current.messages.map(({ content_text }) => Number(content_text));
 const settled = (view: View) =>
   waitFor(() => {
     expect(view.result.current.messagesLoaded).toBe(true);
     expect(view.result.current.syncing).toBe(false);
   });
-const numbers = (from: number, to: number) => range(from, to).map(({ content_text }) => Number(content_text));
+const numbers = (from: number, to: number) =>
+  range(from, to).map(({ content_text }) => Number(content_text));
 
 beforeEach(() => {
   Object.assign(db, { rows: [], reads: 0, during: null });
@@ -111,7 +129,9 @@ it('a late message from a part not loaded waits for its page, and counts as unre
   db.rows = range(1, 300);
   const view = open();
   await settled(view);
-  db.rows = db.rows.map((item) => (item.content_text === '5' ? { ...item, inbox_unread: true } : item));
+  db.rows = db.rows.map((item) =>
+    item.content_text === '5' ? { ...item, inbox_unread: true } : item
+  );
   act(() => store.onMessageEvent(insert(row(5, { inbox_unread: true }))));
   expect(loaded(view)).toEqual(numbers(201, 300));
   expect(view.result.current.olderUnread).toEqual(['m0005']);
@@ -122,11 +142,15 @@ it('a late message from a part not loaded waits for its page, and counts as unre
 
 it('the same when it arrives while the first page is being read', async () => {
   db.rows = range(1, 300);
-  db.during = () => store.onMessageEvent(insert(row(5, { inbox_unread: true })));
+  db.during = () =>
+    store.onMessageEvent(insert(row(5, { inbox_unread: true })));
   const view = open();
   await settled(view);
   expect(loaded(view)).toEqual(numbers(201, 300));
-  expect(view.result.current).toMatchObject({ hasOlder: true, olderUnread: ['m0005'] });
+  expect(view.result.current).toMatchObject({
+    hasOlder: true,
+    olderUnread: ['m0005'],
+  });
 });
 
 it('and before it: one loose message is not a loaded thread', async () => {
@@ -141,7 +165,10 @@ it('and before it: one loose message is not a loaded thread', async () => {
 });
 
 it('finds an unread message behind a page with none from the customer', async () => {
-  db.rows = [row(1, { inbox_unread: true }), ...range(2, 130, { sender_type: 'agent' })];
+  db.rows = [
+    row(1, { inbox_unread: true }),
+    ...range(2, 130, { sender_type: 'agent' }),
+  ];
   const view = open();
   await settled(view);
   expect(view.result.current.olderUnread).toEqual(['m0001']);

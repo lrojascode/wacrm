@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 import {
   DndContext,
   KeyboardSensor,
@@ -10,48 +10,43 @@ import {
   closestCenter,
   type DragEndEvent,
   type DragStartEvent,
-} from "@dnd-kit/core";
+} from '@dnd-kit/core';
 import {
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
   arrayMove,
   verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { createClient } from "@/lib/supabase/client";
-import type { Pipeline, PipelineStage } from "@/types";
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { createClient } from '@/lib/supabase/client';
+import type { Pipeline, PipelineStage } from '@/types';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Field } from "@/components/ui/field";
-import { IconButton } from "@/components/ui/icon-button";
-import {
-  Trash2,
-  Plus,
-  GripVertical,
-  AlertTriangle,
-} from "lucide-react";
-import { toast } from "sonner";
-import { useTranslations } from "next-intl";
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Field } from '@/components/ui/field';
+import { IconButton } from '@/components/ui/icon-button';
+import { Trash2, Plus, GripVertical, AlertTriangle } from 'lucide-react';
+import { toast } from 'sonner';
+import { useTranslations } from 'next-intl';
 
 const STAGE_COLORS = [
-  "#3b82f6",
-  "#6366f1",
-  "#8b5cf6",
-  "#ec4899",
-  "#f43f5e",
-  "#f97316",
-  "#eab308",
-  "#22c55e",
-  "#14b8a6",
-  "#06b6d4",
+  '#3b82f6',
+  '#6366f1',
+  '#8b5cf6',
+  '#ec4899',
+  '#f43f5e',
+  '#f97316',
+  '#eab308',
+  '#22c55e',
+  '#14b8a6',
+  '#06b6d4',
 ];
 
 interface PipelineSettingsProps {
@@ -73,12 +68,12 @@ export function PipelineSettings({
   onStagesChanged,
   onCreateNewPipeline,
 }: PipelineSettingsProps) {
-  const t = useTranslations("Pipelines.settings");
+  const t = useTranslations('Pipelines.settings');
   const supabase = createClient();
 
   const [name, setName] = useState(pipeline.name);
   const [localStages, setLocalStages] = useState<PipelineStage[]>(stages);
-  const [newStageName, setNewStageName] = useState("");
+  const [newStageName, setNewStageName] = useState('');
   const [newStageColor, setNewStageColor] = useState(STAGE_COLORS[0]);
   const [saving, setSaving] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -97,24 +92,30 @@ export function PipelineSettings({
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  const announce = (key: "reorderPosition" | "reorderCancelled", id: string | number, at: string | number = id) =>
+  const announce = (
+    key: 'reorderPosition' | 'reorderCancelled',
+    id: string | number,
+    at: string | number = id
+  ) =>
     t(key, {
-      name: localStages.find((stage) => stage.id === id)?.name ?? "",
+      name: localStages.find((stage) => stage.id === id)?.name ?? '',
       position: localStages.findIndex((stage) => stage.id === at) + 1,
       total: localStages.length,
     });
   const accessibility = {
-    screenReaderInstructions: { draggable: t("reorderInstructions") },
+    screenReaderInstructions: { draggable: t('reorderInstructions') },
     announcements: {
-      onDragStart: ({ active }: Pick<DragStartEvent, "active">) => announce("reorderPosition", active.id),
-      onDragOver: ({ active, over }: Pick<DragEndEvent, "active" | "over">) =>
-        announce("reorderPosition", active.id, over?.id),
-      onDragEnd: ({ active, over }: Pick<DragEndEvent, "active" | "over">) =>
-        announce("reorderPosition", active.id, over?.id),
-      onDragCancel: ({ active }: Pick<DragStartEvent, "active">) => announce("reorderCancelled", active.id),
+      onDragStart: ({ active }: Pick<DragStartEvent, 'active'>) =>
+        announce('reorderPosition', active.id),
+      onDragOver: ({ active, over }: Pick<DragEndEvent, 'active' | 'over'>) =>
+        announce('reorderPosition', active.id, over?.id),
+      onDragEnd: ({ active, over }: Pick<DragEndEvent, 'active' | 'over'>) =>
+        announce('reorderPosition', active.id, over?.id),
+      onDragCancel: ({ active }: Pick<DragStartEvent, 'active'>) =>
+        announce('reorderCancelled', active.id),
     },
   };
 
@@ -143,30 +144,30 @@ export function PipelineSettings({
 
     const [renameRes, stagesRes] = await Promise.all([
       supabase
-        .from("pipelines")
+        .from('pipelines')
         .update({ name: name.trim() })
-        .eq("id", pipeline.id),
-      supabase.from("pipeline_stages").upsert(stageRows, { onConflict: "id" }),
+        .eq('id', pipeline.id),
+      supabase.from('pipeline_stages').upsert(stageRows, { onConflict: 'id' }),
     ]);
 
     setSaving(false);
 
     if (renameRes.error || stagesRes.error) {
-      toast.error(t("toastFailedSave"));
+      toast.error(t('toastFailedSave'));
       return;
     }
 
     onOpenChange(false);
     onPipelinesChanged();
     onStagesChanged();
-    toast.success(t("toastSaved"));
+    toast.success(t('toastSaved'));
   }
 
   async function handleAddStage() {
     const trimmed = newStageName.trim();
     if (!trimmed) return;
     const { data, error } = await supabase
-      .from("pipeline_stages")
+      .from('pipeline_stages')
       .insert({
         pipeline_id: pipeline.id,
         name: trimmed,
@@ -176,30 +177,32 @@ export function PipelineSettings({
       .select()
       .single();
     if (error || !data) {
-      toast.error(t("toastFailedAddStage"));
+      toast.error(t('toastFailedAddStage'));
       return;
     }
     setLocalStages([...localStages, data as PipelineStage]);
-    setNewStageName("");
-    setNewStageColor(STAGE_COLORS[(localStages.length + 1) % STAGE_COLORS.length]);
+    setNewStageName('');
+    setNewStageColor(
+      STAGE_COLORS[(localStages.length + 1) % STAGE_COLORS.length]
+    );
   }
 
   async function handleRemoveStage(stageId: string) {
     // Refuse to delete if deals still reference the stage (FK would fail).
     const { count } = await supabase
-      .from("deals")
-      .select("id", { count: "exact", head: true })
-      .eq("stage_id", stageId);
+      .from('deals')
+      .select('id', { count: 'exact', head: true })
+      .eq('stage_id', stageId);
     if (count && count > 0) {
-      toast.error(t("toastMoveOrDeleteDeals"));
+      toast.error(t('toastMoveOrDeleteDeals'));
       return;
     }
     const { error } = await supabase
-      .from("pipeline_stages")
+      .from('pipeline_stages')
       .delete()
-      .eq("id", stageId);
+      .eq('id', stageId);
     if (error) {
-      toast.error(t("toastFailedDeleteStage"));
+      toast.error(t('toastFailedDeleteStage'));
       return;
     }
     setLocalStages(localStages.filter((s) => s.id !== stageId));
@@ -209,36 +212,38 @@ export function PipelineSettings({
     setDeleting(true);
     // ON DELETE CASCADE handles deals + stages.
     const { error } = await supabase
-      .from("pipelines")
+      .from('pipelines')
       .delete()
-      .eq("id", pipeline.id);
+      .eq('id', pipeline.id);
     setDeleting(false);
     if (error) {
-      toast.error(t("toastFailedDeletePipeline"));
+      toast.error(t('toastFailedDeletePipeline'));
       return;
     }
     onOpenChange(false);
     onPipelinesChanged();
-    toast.success(t("toastDeleted"));
+    toast.success(t('toastDeleted'));
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md bg-popover border-border max-h-[85vh] overflow-y-auto">
+      <DialogContent className="bg-popover border-border max-h-[85vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-popover-foreground">{t("managePipeline")}</DialogTitle>
+          <DialogTitle className="text-popover-foreground">
+            {t('managePipeline')}
+          </DialogTitle>
         </DialogHeader>
 
         {showDeleteConfirm ? (
           <div className="py-4">
-            <div className="flex items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4">
-              <AlertTriangle className="h-5 w-5 shrink-0 text-destructive" />
+            <div className="border-destructive/30 bg-destructive/10 flex items-center gap-3 rounded-lg border p-4">
+              <AlertTriangle className="text-destructive h-5 w-5 shrink-0" />
               <div>
-                <p className="text-sm font-medium text-destructive">
-                  {t("deletePipeline")}
+                <p className="text-destructive text-sm font-medium">
+                  {t('deletePipeline')}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t("deletePipelineDesc")}
+                <p className="text-muted-foreground mt-1 text-xs">
+                  {t('deletePipelineDesc')}
                 </p>
               </div>
             </div>
@@ -246,23 +251,26 @@ export function PipelineSettings({
               <Button
                 variant="outline"
                 onClick={() => setShowDeleteConfirm(false)}
-                className="border-border bg-transparent text-muted-foreground hover:bg-muted"
+                className="border-border text-muted-foreground hover:bg-muted bg-transparent"
               >
-                {t("cancel")}
+                {t('cancel')}
               </Button>
               <Button
                 onClick={handleDeletePipeline}
                 disabled={deleting}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive-hover"
               >
-                {deleting ? t("deleting") : t("deletePipelineBtn")}
+                {deleting ? t('deleting') : t('deletePipelineBtn')}
               </Button>
             </div>
           </div>
         ) : (
           <>
             <div className="grid gap-4 py-2">
-              <Field label={t("pipelineName")} labelClassName="text-muted-foreground">
+              <Field
+                label={t('pipelineName')}
+                labelClassName="text-muted-foreground"
+              >
                 {(control) => (
                   <Input
                     {...control}
@@ -274,7 +282,9 @@ export function PipelineSettings({
               </Field>
 
               <div className="grid gap-2">
-                <h3 className="text-sm font-medium text-muted-foreground">{t("stages")}</h3>
+                <h3 className="text-muted-foreground text-sm font-medium">
+                  {t('stages')}
+                </h3>
                 <DndContext
                   sensors={sensors}
                   accessibility={accessibility}
@@ -321,10 +331,10 @@ export function PipelineSettings({
                         backgroundColor: color,
                         borderColor:
                           newStageColor === color
-                            ? "var(--foreground)"
-                            : "transparent",
+                            ? 'var(--foreground)'
+                            : 'transparent',
                       }}
-                      aria-label={t("pickColor", { color })}
+                      aria-label={t('pickColor', { color })}
                       aria-pressed={newStageColor === color}
                     />
                   ))}
@@ -333,11 +343,11 @@ export function PipelineSettings({
                   <Input
                     value={newStageName}
                     onChange={(e) => setNewStageName(e.target.value)}
-                    placeholder={t("newStageNamePlaceholder")}
-                    aria-label={t("newStageNamePlaceholder")}
-                    className="bg-muted text-sm text-foreground"
+                    placeholder={t('newStageNamePlaceholder')}
+                    aria-label={t('newStageNamePlaceholder')}
+                    className="bg-muted text-foreground text-sm"
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") handleAddStage();
+                      if (e.key === 'Enter') handleAddStage();
                     }}
                   />
                   <Button
@@ -345,10 +355,10 @@ export function PipelineSettings({
                     size="sm"
                     onClick={handleAddStage}
                     disabled={!newStageName.trim()}
-                    className="shrink-0 border-border bg-transparent text-muted-foreground hover:bg-muted"
+                    className="border-border text-muted-foreground hover:bg-muted shrink-0 bg-transparent"
                   >
                     <Plus className="mr-1 h-3 w-3" />
-                    {t("add")}
+                    {t('add')}
                   </Button>
                 </div>
               </div>
@@ -356,10 +366,10 @@ export function PipelineSettings({
               <Button
                 variant="outline"
                 onClick={onCreateNewPipeline}
-                className="w-full border-border bg-transparent text-muted-foreground hover:bg-muted"
+                className="border-border text-muted-foreground hover:bg-muted w-full bg-transparent"
               >
                 <Plus className="mr-1 h-3 w-3" />
-                {t("createNewPipeline")}
+                {t('createNewPipeline')}
               </Button>
             </div>
 
@@ -369,21 +379,21 @@ export function PipelineSettings({
                 onClick={() => setShowDeleteConfirm(true)}
                 className="mr-auto"
               >
-                {t("deletePipeline")}
+                {t('deletePipeline')}
               </Button>
               <Button
                 variant="outline"
                 onClick={() => onOpenChange(false)}
-                className="border-border bg-transparent text-muted-foreground hover:bg-muted"
+                className="border-border text-muted-foreground hover:bg-muted bg-transparent"
               >
-                {t("cancel")}
+                {t('cancel')}
               </Button>
               <Button
                 onClick={handleSave}
                 disabled={saving || !name.trim()}
                 className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
-                {saving ? t("saving") : t("saveChanges")}
+                {saving ? t('saving') : t('saveChanges')}
               </Button>
             </DialogFooter>
           </>
@@ -409,8 +419,14 @@ function SortableStageRow({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   t: any;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: stage.id });
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: stage.id });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -422,26 +438,32 @@ function SortableStageRow({
     <div
       ref={setNodeRef}
       style={style}
-      className="flex items-center gap-2 rounded-lg border border-border bg-muted p-2"
+      className="border-border bg-muted flex items-center gap-2 rounded-lg border p-2"
     >
       <button
         type="button"
         {...attributes}
         {...listeners}
-        className="cursor-grab touch-none text-muted-foreground hover:text-foreground active:cursor-grabbing"
-        aria-label={t("dragToReorder", { name: stage.name })}
+        className="text-muted-foreground hover:text-foreground cursor-grab touch-none active:cursor-grabbing"
+        aria-label={t('dragToReorder', { name: stage.name })}
       >
         <GripVertical className="h-4 w-4" />
       </button>
-      <ColorSwatch name={stage.name} value={stage.color} onChange={onColorChange} colors={colors} t={t} />
+      <ColorSwatch
+        name={stage.name}
+        value={stage.color}
+        onChange={onColorChange}
+        colors={colors}
+        t={t}
+      />
       <Input
         value={stage.name}
-        aria-label={t("stageName")}
+        aria-label={t('stageName')}
         onChange={(e) => onNameChange(e.target.value)}
-        className="h-7 flex-1 border-transparent bg-transparent text-sm text-foreground focus:border-border"
+        className="text-foreground focus:border-border h-7 flex-1 border-transparent bg-transparent text-sm"
       />
       <IconButton
-        label={t("deleteStage", { name: stage.name })}
+        label={t('deleteStage', { name: stage.name })}
         size="icon-xs"
         onClick={onRemove}
         className="text-muted-foreground hover:text-destructive"
@@ -472,20 +494,20 @@ function ColorSwatch({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="relative h-4 w-4 rounded-full border border-border after:absolute after:-inset-1"
+        className="border-border relative h-4 w-4 rounded-full border after:absolute after:-inset-1"
         style={{ backgroundColor: value }}
-        aria-label={t("changeColor", { name })}
+        aria-label={t('changeColor', { name })}
         aria-expanded={open}
       />
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-6 z-20 flex flex-wrap gap-1 rounded-lg border border-border bg-popover p-2 shadow-lg w-36">
+          <div className="border-border bg-popover absolute top-6 left-0 z-20 flex w-36 flex-wrap gap-1 rounded-lg border p-2 shadow-lg">
             {colors.map((c) => (
               <button
                 key={c}
                 type="button"
-                aria-label={t("pickColor", { color: c })}
+                aria-label={t('pickColor', { color: c })}
                 onClick={() => {
                   onChange(c);
                   setOpen(false);
@@ -494,7 +516,7 @@ function ColorSwatch({
                 style={{
                   backgroundColor: c,
                   borderColor:
-                    c === value ? "var(--foreground)" : "transparent",
+                    c === value ? 'var(--foreground)' : 'transparent',
                 }}
               />
             ))}
