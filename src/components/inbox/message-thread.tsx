@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   memo,
@@ -9,39 +9,46 @@ import {
   useRef,
   type KeyboardEvent,
   type RefObject,
-} from "react";
-import { createClient } from "@/lib/supabase/client";
-import { CallActions } from "@/components/calls/call-actions";
-import { ContactAvatar } from "./contact-avatar";
-import { MobileChatSheets, type ChatOwner, type ChatSheet } from "./mobile-chat-sheets";
-import { MobileContactProfile } from "./mobile-contact-profile";
-import { useAiAutoReply } from "@/hooks/use-ai-auto-reply";
-import { useAiStatus } from "@/hooks/use-ai-status";
-import { useContactDeal } from "@/hooks/use-contact-deal";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import { SnoozeDialog } from "./snooze-dialog";
-import { useWorkspacePermissions } from "@/hooks/use-workspace-permissions";
-import { useAuth } from "@/hooks/use-auth";
-import { usePresence } from "@/hooks/use-presence";
-import { useMessageSync } from "@/hooks/use-message-sync";
-import { ThreadSkeleton } from "./thread-skeleton";
-import type { ReadingPosition } from "@/hooks/use-message-scroll";
-import { usePresentedInboxMessages } from "@/hooks/use-presented-inbox-messages";
-import { useMessageScroll } from "@/hooks/use-message-scroll";
-import { PresenceDot, usePresenceLabel } from "@/components/presence/presence-dot";
+} from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { CallActions } from '@/components/calls/call-actions';
+import { ContactAvatar } from './contact-avatar';
+import {
+  MobileChatSheets,
+  type ChatOwner,
+  type ChatSheet,
+} from './mobile-chat-sheets';
+import { MobileContactProfile } from './mobile-contact-profile';
+import { useAiAutoReply } from '@/hooks/use-ai-auto-reply';
+import { useAiStatus } from '@/hooks/use-ai-status';
+import { useContactDeal } from '@/hooks/use-contact-deal';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import { SnoozeDialog } from './snooze-dialog';
+import { useWorkspacePermissions } from '@/hooks/use-workspace-permissions';
+import { useAuth } from '@/hooks/use-auth';
+import { usePresence } from '@/hooks/use-presence';
+import { useMessageSync } from '@/hooks/use-message-sync';
+import { ThreadSkeleton } from './thread-skeleton';
+import type { ReadingPosition } from '@/hooks/use-message-scroll';
+import { usePresentedInboxMessages } from '@/hooks/use-presented-inbox-messages';
+import { useMessageScroll } from '@/hooks/use-message-scroll';
+import {
+  PresenceDot,
+  usePresenceLabel,
+} from '@/components/presence/presence-dot';
 import {
   findStored,
   isOutgoing,
   postMessage,
   type OutgoingMessage,
   type SendRequest,
-} from "@/lib/inbox/outgoing";
-import { sendTarget } from "@/lib/whatsapp/recipient";
-import { sessionWindow } from "@/lib/inbox/session-window";
-import type { ThreadPage } from "@/lib/inbox/store";
-import { hasMinRole } from "@/lib/auth/roles";
-import { cn } from "@/lib/utils";
-import type { ConversationAd } from "@/lib/attribution/conversation-ads";
+} from '@/lib/inbox/outgoing';
+import { sendTarget } from '@/lib/whatsapp/recipient';
+import { sessionWindow } from '@/lib/inbox/session-window';
+import type { ThreadPage } from '@/lib/inbox/store';
+import { hasMinRole } from '@/lib/auth/roles';
+import { cn } from '@/lib/utils';
+import type { ConversationAd } from '@/lib/attribution/conversation-ads';
 import type {
   Conversation,
   Message,
@@ -52,7 +59,7 @@ import type {
   MessageTemplate,
   Profile,
   InteractiveMessagePayload,
-} from "@/types";
+} from '@/types';
 import {
   MessageSquare,
   ChevronDown,
@@ -69,36 +76,36 @@ import {
   StickyNote,
   UserRound,
   Zap,
-} from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
-import { CLOCK } from "@/lib/i18n/date-locale";
-import { dayKey } from "@/lib/i18n/time-zone";
-import { daysAgoStart } from "@/lib/dashboard/date-utils";
+} from 'lucide-react';
+import { useFormatter, useTranslations } from 'next-intl';
+import { CLOCK } from '@/lib/i18n/date-locale';
+import { dayKey } from '@/lib/i18n/time-zone';
+import { daysAgoStart } from '@/lib/dashboard/date-utils';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { MessageBubble } from "./message-bubble";
-import { MessageActions } from "./message-actions";
+} from '@/components/ui/dropdown-menu';
+import { MessageBubble } from './message-bubble';
+import { MessageActions } from './message-actions';
 import {
   MessageComposer,
   CHAT_MEDIA_BUCKET,
   type SendMediaPayload,
-} from "./message-composer";
-import { deleteAccountMedia } from "@/lib/storage/upload-media";
-import { initials } from "@/lib/initials";
-import { TemplatePicker } from "./template-picker";
-import { AiThreadBanner } from "./ai-thread-banner";
-import { useInboxReadQueue } from "./inbox-read-provider";
-import { useConversationAds } from "./use-conversation-ads";
-import { useContactNotes } from "./use-contact-notes";
-import { useMessageReactions } from "./use-message-reactions";
-import { useQuotedMessages } from "./use-quoted-messages";
-import { buildReplyPreview } from "./reply-quote";
-import { toast } from "sonner";
+} from './message-composer';
+import { deleteAccountMedia } from '@/lib/storage/upload-media';
+import { initials } from '@/lib/initials';
+import { TemplatePicker } from './template-picker';
+import { AiThreadBanner } from './ai-thread-banner';
+import { useInboxReadQueue } from './inbox-read-provider';
+import { useConversationAds } from './use-conversation-ads';
+import { useContactNotes } from './use-contact-notes';
+import { useMessageReactions } from './use-message-reactions';
+import { useQuotedMessages } from './use-quoted-messages';
+import { buildReplyPreview } from './reply-quote';
+import { toast } from 'sonner';
 
 /** Start reading the earlier page before the reader reaches the top. */
 const OLDER_AHEAD_PX = 800;
@@ -134,22 +141,30 @@ interface MessageThreadProps {
     conversationId: string,
     messages: Message[],
     baseline: Message[],
-    page?: ThreadPage,
+    page?: ThreadPage
   ) => void;
-  onOlderMessages?: (conversationId: string, messages: Message[], hasOlder: boolean) => void;
+  onOlderMessages?: (
+    conversationId: string,
+    messages: Message[],
+    hasOlder: boolean
+  ) => void;
   onNewMessage: (message: Message) => void;
   onUpdateMessage: (
     id: string,
     updates: Partial<OutgoingMessage>,
-    conversationId?: string,
+    conversationId?: string
   ) => void;
   onRemoveMessage?: (conversationId: string, id: string) => void;
-  onStatusChange: (conversationId: string, status: ConversationStatus, snoozedUntil?: string | null) => void;
+  onStatusChange: (
+    conversationId: string,
+    status: ConversationStatus,
+    snoozedUntil?: string | null
+  ) => void;
   onAssignChange: (
     conversationId: string,
     assignedAgentId: string | null,
     /** Set when the change also paused or resumed the AI on this thread. */
-    aiDisabled?: boolean,
+    aiDisabled?: boolean
   ) => void;
   /**
    * On mobile, the thread is shown full-screen with the conversation list
@@ -190,16 +205,17 @@ interface MessageThreadProps {
 function formatDateSeparator(
   dateStr: string,
   t: ReturnType<typeof useTranslations>,
-  format: ReturnType<typeof useFormatter>,
+  format: ReturnType<typeof useFormatter>
 ): string {
   const date = new Date(dateStr);
   const day = dayKey(date);
-  if (day === dayKey(new Date())) return t("today");
-  if (day === dayKey(daysAgoStart(1))) return t("yesterday");
-  return format.dateTime(date, { dateStyle: "long" });
+  if (day === dayKey(new Date())) return t('today');
+  if (day === dayKey(daysAgoStart(1))) return t('yesterday');
+  return format.dateTime(date, { dateStyle: 'long' });
 }
 
-type TimelineItem = { at: string; message: Message } | { at: string; note: ContactNote };
+type TimelineItem =
+  { at: string; message: Message } | { at: string; note: ContactNote };
 
 /**
  * Messages by day with the contact's internal notes slotted in by time.
@@ -207,7 +223,12 @@ type TimelineItem = { at: string; message: Message } | { at: string; note: Conta
  * already ordered.
  */
 function groupTimelineByDate(messages: Message[], notes: ContactNote[]) {
-  const groups: { day: string; date: string; items: TimelineItem[]; notesOnly: boolean }[] = [];
+  const groups: {
+    day: string;
+    date: string;
+    items: TimelineItem[];
+    notesOnly: boolean;
+  }[] = [];
   const push = (item: TimelineItem) => {
     const day = dayKey(new Date(item.at));
     let group = groups.at(-1);
@@ -216,11 +237,14 @@ function groupTimelineByDate(messages: Message[], notes: ContactNote[]) {
       groups.push(group);
     }
     group.items.push(item);
-    if ("message" in item) group.notesOnly = false;
+    if ('message' in item) group.notesOnly = false;
   };
   let next = 0;
   for (const message of messages) {
-    while (next < notes.length && new Date(notes[next].created_at) < new Date(message.created_at)) {
+    while (
+      next < notes.length &&
+      new Date(notes[next].created_at) < new Date(message.created_at)
+    ) {
       push({ at: notes[next].created_at, note: notes[next] });
       next += 1;
     }
@@ -235,9 +259,9 @@ const STATUS_OPTIONS: {
   value: ConversationStatus;
   color: string;
 }[] = [
-  { label: "Open", value: "open", color: "text-primary" },
-  { label: "Pending", value: "pending", color: "text-warning" },
-  { label: "Closed", value: "closed", color: "text-muted-foreground" },
+  { label: 'Open', value: 'open', color: 'text-primary' },
+  { label: 'Pending', value: 'pending', color: 'text-warning' },
+  { label: 'Closed', value: 'closed', color: 'text-muted-foreground' },
 ];
 
 /**
@@ -279,23 +303,23 @@ export function MessageThread({
   contactPanelOpen,
   onToggleContactPanel,
 }: MessageThreadProps) {
-  const t = useTranslations("Inbox.messageThread");
+  const t = useTranslations('Inbox.messageThread');
   const format = useFormatter();
-  const tTimer = useTranslations("Inbox.sessionTimer");
-  const tQuote = useTranslations("Inbox.replyQuote");
+  const tTimer = useTranslations('Inbox.sessionTimer');
+  const tQuote = useTranslations('Inbox.replyQuote');
 
   const { user, accountId } = useAuth();
   const { can } = useWorkspacePermissions();
-  const canWrite = can("conversations.write");
-  const canViewContact = can("contacts.read");
-  const mobile = useTranslations("Mobile");
+  const canWrite = can('conversations.write');
+  const canViewContact = can('contacts.read');
+  const mobile = useTranslations('Mobile');
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [sheet, setSheet] = useState<ChatSheet>(null);
-  const isMobile = useMediaQuery("(max-width: 63.99rem)");
+  const isMobile = useMediaQuery('(max-width: 63.99rem)');
   const aiAvailable = useAiAutoReply(accountId);
   const presenceLabel = usePresenceLabel();
-  const canReadPipeline = can("pipeline.read");
+  const canReadPipeline = can('pipeline.read');
   const contactDeal = useContactDeal(contact?.id, isMobile && canReadPipeline);
   const { getPresence, getRow, now } = usePresence();
   const hasSelection = !!(resolvedConversation || requestedConversationId);
@@ -303,11 +327,11 @@ export function MessageThread({
     () =>
       resolvedConversation ??
       ({
-        id: requestedConversationId ?? "",
-        status: "open",
+        id: requestedConversationId ?? '',
+        status: 'open',
         unread_count: 0,
       } as Conversation),
-    [resolvedConversation, requestedConversationId],
+    [resolvedConversation, requestedConversationId]
   );
   const conversationId = hasSelection ? conversation.id : undefined;
   const messagesLoaded = threadLoaded && !!resolvedConversation;
@@ -315,7 +339,7 @@ export function MessageThread({
     (id: string, updates: Partial<OutgoingMessage>) => {
       onUpdateMessage(id, updates, conversationId);
     },
-    [onUpdateMessage, conversationId],
+    [onUpdateMessage, conversationId]
   );
   const {
     syncing,
@@ -324,18 +348,25 @@ export function MessageThread({
     loadOlder,
     loadingOlder,
     olderError,
-  } = useMessageSync(conversationId, messages, onMessagesLoaded, resyncToken, onOlderMessages, threadLoaded);
+  } = useMessageSync(
+    conversationId,
+    messages,
+    onMessagesLoaded,
+    resyncToken,
+    onOlderMessages,
+    threadLoaded
+  );
   const { scrollRef, onScroll, followOwnSend } = useMessageScroll(
     conversationId,
     messages,
     messagesLoaded,
-    readingPositions,
+    readingPositions
   );
   usePresentedInboxMessages(
     conversationId,
     messages,
     messagesLoaded,
-    scrollRef,
+    scrollRef
   );
   // The screen shows the newest messages. Once those are read, so are the
   // unread ones before them, as when the whole thread was on screen.
@@ -344,25 +375,44 @@ export function MessageThread({
     if (!readQueue || !conversationId || !olderUnread?.length) return;
     // Those before may be on screen already, if someone went straight up.
     const before = new Set(olderUnread);
-    if (!messages.some((message) => message.inbox_unread === true && !before.has(message.id)))
+    if (
+      !messages.some(
+        (message) => message.inbox_unread === true && !before.has(message.id)
+      )
+    )
       readQueue.add(conversationId, olderUnread);
   }, [readQueue, conversationId, olderUnread, messages]);
   const handleThreadScroll = () => {
     onScroll();
     const element = scrollRef.current;
-    if (hasOlder && !olderError && element && element.scrollTop < OLDER_AHEAD_PX) void loadOlder();
+    if (
+      hasOlder &&
+      !olderError &&
+      element &&
+      element.scrollTop < OLDER_AHEAD_PX
+    )
+      void loadOlder();
   };
   const handleOwnMessage = useCallback(
     (message: Message) => {
       followOwnSend();
       onNewMessage(message);
     },
-    [followOwnSend, onNewMessage],
+    [followOwnSend, onNewMessage]
   );
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [profiles, setProfiles] = useState<Profile[]>([]);
-  const { reactions, react } = useMessageReactions(conversationId, user?.id, resyncToken);
-  const ads = useConversationAds(conversationId, messages, hasOlder, resyncToken);
+  const { reactions, react } = useMessageReactions(
+    conversationId,
+    user?.id,
+    resyncToken
+  );
+  const ads = useConversationAds(
+    conversationId,
+    messages,
+    hasOlder,
+    resyncToken
+  );
   const handleRefreshClick = useCallback(() => {
     if (syncing) return;
     if (onRefresh) onRefresh();
@@ -387,13 +437,13 @@ export function MessageThread({
     let cancelled = false;
     const supabase = createClient();
     supabase
-      .from("profiles")
-      .select("*")
-      .order("full_name")
+      .from('profiles')
+      .select('*')
+      .order('full_name')
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) {
-          console.error("Failed to fetch profiles:", error);
+          console.error('Failed to fetch profiles:', error);
           return;
         }
         setProfiles((data as Profile[]) ?? []);
@@ -406,12 +456,17 @@ export function MessageThread({
   // Internal notes shown inline on mobile, where the composer writes them.
   const notesFor = isMobile && canViewContact ? contact?.id : undefined;
   // The profile can add notes too, so closing it refreshes the thread.
-  const { notes, addNote } = useContactNotes(notesFor, accountId, user?.id, `${resyncToken}:${profileOpen}`);
+  const { notes, addNote } = useContactNotes(
+    notesFor,
+    accountId,
+    user?.id,
+    `${resyncToken}:${profileOpen}`
+  );
 
   const handleSaveNote = useCallback(
     async (text: string) => {
       if (!(await addNote(text))) {
-        toast.error(mobile("noteError"));
+        toast.error(mobile('noteError'));
         return false;
       }
       requestAnimationFrame(() => {
@@ -420,24 +475,39 @@ export function MessageThread({
       });
       return true;
     },
-    [addNote, mobile, scrollRef],
+    [addNote, mobile, scrollRef]
   );
 
   // 24-hour window. `now` moves on its own, so it also closes on screen.
   const session = sessionWindow(messages, lastCustomerAt, now);
-  const sessionExpired = session.state === "never" || session.state === "expired";
-  const sessionLabel = session.state === "open"
-    ? session.hours >= 1
-      ? tTimer("xhRemaining", { hours: session.hours })
-      : tTimer("xmRemaining", { minutes: session.minutes })
-    : session.state === "never" ? tTimer("noCustomerMessages")
-      : session.state === "expired" ? tTimer("expired") : "";
+  const sessionExpired =
+    session.state === 'never' || session.state === 'expired';
+  const sessionLabel =
+    session.state === 'open'
+      ? session.hours >= 1
+        ? tTimer('xhRemaining', { hours: session.hours })
+        : tTimer('xmRemaining', { minutes: session.minutes })
+      : session.state === 'never'
+        ? tTimer('noCustomerMessages')
+        : session.state === 'expired'
+          ? tTimer('expired')
+          : '';
   const sessionTimer = sessionLabel && (
-    <span data-testid="session-timer" title={tTimer("title")}
-      className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap",
-        sessionExpired ? "text-destructive" : session.state === "open" && session.soon ? "text-warning font-semibold" : "text-muted-foreground")}>
+    <span
+      data-testid="session-timer"
+      title={tTimer('title')}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap',
+        sessionExpired
+          ? 'text-destructive'
+          : session.state === 'open' && session.soon
+            ? 'text-warning font-semibold'
+            : 'text-muted-foreground'
+      )}
+    >
       <Clock aria-hidden className="size-3" />
-      <span className="sr-only">{tTimer("title")}: </span>{sessionLabel}
+      <span className="sr-only">{tTimer('title')}: </span>
+      {sessionLabel}
     </span>
   );
 
@@ -451,39 +521,42 @@ export function MessageThread({
         // The date is the database's: this clock may be ahead or behind, and
         // both the order and the search in `findStored` go by it.
         updateCurrentMessage(message.id, {
-          status: "sent",
+          status: 'sent',
           id: result.id ?? message.id,
           ...(result.createdAt && { created_at: result.createdAt }),
         });
         return;
       }
-      console.error("Failed to send message:", result.failure, result.detail);
+      console.error('Failed to send message:', result.failure, result.detail);
       updateCurrentMessage(message.id, {
-        status: "failed",
+        status: 'failed',
         failure: result.failure,
         failureDetail: result.detail,
         failureCode: result.code,
       });
-      if (result.failure === "unconfirmed") toast.warning(t("sendUnconfirmed"));
-      else toast.error(t(result.failure === "offline" ? "sendOffline" : "sendFailed"));
+      if (result.failure === 'unconfirmed') toast.warning(t('sendUnconfirmed'));
+      else
+        toast.error(
+          t(result.failure === 'offline' ? 'sendOffline' : 'sendFailed')
+        );
     },
-    [updateCurrentMessage, t],
+    [updateCurrentMessage, t]
   );
 
   /** Show the message at once, then send it. */
   const send = useCallback(
     (
-      content: Pick<Message, "content_type"> & Partial<Message>,
-      request: Omit<SendRequest, "conversation_id">,
-      mediaPath?: string,
+      content: Pick<Message, 'content_type'> & Partial<Message>,
+      request: Omit<SendRequest, 'conversation_id'>,
+      mediaPath?: string
     ) => {
       if (!conversationId || !messagesLoaded) return;
       const message: OutgoingMessage = {
         id: `temp-${crypto.randomUUID()}`,
         conversation_id: conversationId,
-        sender_type: "agent",
+        sender_type: 'agent',
         sender_id: user?.id,
-        status: "sending",
+        status: 'sending',
         created_at: new Date().toISOString(),
         ...content,
         // Kept with the request: a retry carries the same key and cannot
@@ -501,7 +574,14 @@ export function MessageThread({
       setReplyTo(null);
       void deliver(message);
     },
-    [conversationId, messagesLoaded, user?.id, messages, handleOwnMessage, deliver],
+    [
+      conversationId,
+      messagesLoaded,
+      user?.id,
+      messages,
+      handleOwnMessage,
+      deliver,
+    ]
   );
 
   /**
@@ -510,25 +590,25 @@ export function MessageThread({
    */
   const canGoAgain = useCallback(
     async (message: OutgoingMessage): Promise<boolean> => {
-      if (message.failure !== "no_answer") return true;
-      updateCurrentMessage(message.id, { status: "sending" });
+      if (message.failure !== 'no_answer') return true;
+      updateCurrentMessage(message.id, { status: 'sending' });
       try {
         const stored = await findStored(createClient(), message);
         if (!stored) return true;
         updateCurrentMessage(message.id, stored);
-        toast.success(t("sendWasStored"));
+        toast.success(t('sendWasStored'));
       } catch {
-        updateCurrentMessage(message.id, { status: "failed" });
-        toast.error(t("sendOffline"));
+        updateCurrentMessage(message.id, { status: 'failed' });
+        toast.error(t('sendOffline'));
       }
       return false;
     },
-    [updateCurrentMessage, t],
+    [updateCurrentMessage, t]
   );
 
   const retrySend = useCallback(
     async (message: OutgoingMessage) => {
-      updateCurrentMessage(message.id, { status: "sending" });
+      updateCurrentMessage(message.id, { status: 'sending' });
       if (!(await canGoAgain(message))) return;
       updateCurrentMessage(message.id, {
         attemptedAt: Date.now(),
@@ -538,26 +618,39 @@ export function MessageThread({
       });
       await deliver(message);
     },
-    [updateCurrentMessage, canGoAgain, deliver],
+    [updateCurrentMessage, canGoAgain, deliver]
   );
 
   const discardSend = useCallback(
     (message: OutgoingMessage) => {
       onRemoveMessage?.(message.conversation_id, message.id);
       // Only when nobody can have received it: otherwise the file is in use.
-      if (message.mediaPath && (message.failure === "rejected" || message.failure === "offline"))
-        void deleteAccountMedia(CHAT_MEDIA_BUCKET, message.mediaPath).catch(() => {});
+      if (
+        message.mediaPath &&
+        (message.failure === 'rejected' || message.failure === 'offline')
+      )
+        void deleteAccountMedia(CHAT_MEDIA_BUCKET, message.mediaPath).catch(
+          () => {}
+        );
     },
-    [onRemoveMessage],
+    [onRemoveMessage]
   );
 
   const handleSend = useCallback(
     (text: string, replyToId?: string) =>
       send(
-        { content_type: "text", content_text: text, reply_to_message_id: replyToId },
-        { message_type: "text", content_text: text, reply_to_message_id: replyToId },
+        {
+          content_type: 'text',
+          content_text: text,
+          reply_to_message_id: replyToId,
+        },
+        {
+          message_type: 'text',
+          content_text: text,
+          reply_to_message_id: replyToId,
+        }
       ),
-    [send],
+    [send]
   );
 
   const handleSendMedia = useCallback(
@@ -566,8 +659,8 @@ export function MessageThread({
       // recipient as the Meta caption when no caption was typed); other
       // kinds use the caption as-is. Audio carries no caption.
       const contentText =
-        payload.kind === "document"
-          ? payload.caption || payload.filename || tQuote("document")
+        payload.kind === 'document'
+          ? payload.caption || payload.filename || tQuote('document')
           : payload.caption;
       send(
         {
@@ -583,44 +676,56 @@ export function MessageThread({
           filename: payload.filename,
           reply_to_message_id: payload.replyToId,
         },
-        payload.path,
+        payload.path
       );
     },
-    [send, tQuote],
+    [send, tQuote]
   );
 
   const handleSendInteractive = useCallback(
     (payload: InteractiveMessagePayload, replyToId?: string) =>
       send(
         {
-          content_type: "interactive",
+          content_type: 'interactive',
           content_text: payload.body,
           interactive_payload: payload,
           reply_to_message_id: replyToId,
         },
         {
-          message_type: "interactive",
+          message_type: 'interactive',
           interactive_payload: payload,
           reply_to_message_id: replyToId,
-        },
+        }
       ),
-    [send],
+    [send]
   );
 
   const handleStatusChange = useCallback(
     async (status: ConversationStatus) => {
       if (!canWrite || !hasSelection || !messagesLoaded || !accountId) return;
       try {
-        const { data, error } = await createClient().from("conversations")
-          .update({ status, snoozed_until: null }).eq("id", conversation.id).eq("account_id", accountId)
-          .select("id").maybeSingle();
-        if (error || !data) throw new Error("not_updated");
+        const { data, error } = await createClient()
+          .from('conversations')
+          .update({ status, snoozed_until: null })
+          .eq('id', conversation.id)
+          .eq('account_id', accountId)
+          .select('id')
+          .maybeSingle();
+        if (error || !data) throw new Error('not_updated');
         onStatusChange(conversation.id, status);
       } catch {
-        toast.error(mobile("statusError"));
+        toast.error(mobile('statusError'));
       }
     },
-    [canWrite, hasSelection, messagesLoaded, accountId, conversation, onStatusChange, mobile],
+    [
+      canWrite,
+      hasSelection,
+      messagesLoaded,
+      accountId,
+      conversation,
+      onStatusChange,
+      mobile,
+    ]
   );
 
   const handleOpenTemplates = useCallback(() => {
@@ -634,13 +739,17 @@ export function MessageThread({
         body: string[];
         headerText?: string;
         buttonParams?: Record<number, string>;
-      },
+      }
     ) => {
       const renderedBody = renderTemplateBody(template.body_text, values.body);
       send(
-        { content_type: "template", content_text: renderedBody, template_name: template.name },
         {
-          message_type: "template",
+          content_type: 'template',
+          content_text: renderedBody,
+          template_name: template.name,
+        },
+        {
+          message_type: 'template',
           template_name: template.name,
           template_language: template.language,
           // Structured params drive the new send-builder path
@@ -654,26 +763,32 @@ export function MessageThread({
           },
           template_params: values.body,
           content_text: renderedBody,
-        },
+        }
       );
     },
-    [send],
+    [send]
   );
 
   const quoted = useQuotedMessages(conversationId, messages, hasOlder);
 
-  const contactName = contact?.name || contact?.phone || (contact ? t("noPhone") : "");
+  const contactName =
+    contact?.name || contact?.phone || (contact ? t('noPhone') : '');
 
   /** Whose message it is, for quotes and for whoever listens to the chat. */
   const authorOf = useCallback(
     (message: Message): string => {
-      if (message.sender_type === "customer") return contactName || t("customer");
-      if (message.ai_generated) return mobile("aiAssistant");
-      if (message.sender_type === "bot") return t("automation");
-      if (!message.sender_id || message.sender_id === user?.id) return mobile("me");
-      return profiles.find((profile) => profile.user_id === message.sender_id)?.full_name || t("teammate");
+      if (message.sender_type === 'customer')
+        return contactName || t('customer');
+      if (message.ai_generated) return mobile('aiAssistant');
+      if (message.sender_type === 'bot') return t('automation');
+      if (!message.sender_id || message.sender_id === user?.id)
+        return mobile('me');
+      return (
+        profiles.find((profile) => profile.user_id === message.sender_id)
+          ?.full_name || t('teammate')
+      );
     },
-    [contactName, profiles, user?.id, mobile, t],
+    [contactName, profiles, user?.id, mobile, t]
   );
 
   const handleStartReply = useCallback(
@@ -684,13 +799,18 @@ export function MessageThread({
         preview: buildReplyPreview(msg, tQuote),
       });
     },
-    [authorOf, tQuote],
+    [authorOf, tQuote]
   );
 
   const focusComposer = useCallback(() => {
     // Closed to free text, templates are what is left.
-    const target = document.querySelector<HTMLElement>("[data-composer-input]:not(:disabled)")
-      ?? document.querySelector<HTMLElement>("[data-composer] button:not(:disabled)");
+    const target =
+      document.querySelector<HTMLElement>(
+        '[data-composer-input]:not(:disabled)'
+      ) ??
+      document.querySelector<HTMLElement>(
+        '[data-composer] button:not(:disabled)'
+      );
     target?.focus();
   }, []);
 
@@ -705,18 +825,27 @@ export function MessageThread({
       if (!(await canGoAgain(message))) return;
       if (latest.current.conversationId !== message.conversation_id) {
         // Another chat was opened meanwhile: its field is not the place.
-        updateCurrentMessage(message.id, { status: "failed" });
+        updateCurrentMessage(message.id, { status: 'failed' });
         return;
       }
       const written = latest.current.draft;
-      const text = message.content_text ?? "";
+      const text = message.content_text ?? '';
       onDraftChange?.(written ? `${text}\n${written}` : text);
-      const parent = message.reply_to_message_id && latest.current.quoted.get(message.reply_to_message_id);
+      const parent =
+        message.reply_to_message_id &&
+        latest.current.quoted.get(message.reply_to_message_id);
       if (parent) handleStartReply(parent);
       discardSend(message);
       requestAnimationFrame(focusComposer);
     },
-    [canGoAgain, updateCurrentMessage, onDraftChange, handleStartReply, discardSend, focusComposer],
+    [
+      canGoAgain,
+      updateCurrentMessage,
+      onDraftChange,
+      handleStartReply,
+      discardSend,
+      focusComposer,
+    ]
   );
 
   // Say what comes in while the chat is open, once. The thread itself is not
@@ -728,54 +857,74 @@ export function MessageThread({
     const before = heard.current;
     const same = before.id === conversationId;
     const stored = messages.filter((message) => !isOutgoing(message));
-    const newest = stored.length ? Date.parse(stored[stored.length - 1].created_at) : 0;
-    heard.current = { id: conversationId, at: same ? Math.max(before.at, newest) : newest };
+    const newest = stored.length
+      ? Date.parse(stored[stored.length - 1].created_at)
+      : 0;
+    heard.current = {
+      id: conversationId,
+      at: same ? Math.max(before.at, newest) : newest,
+    };
     if (!same) {
       log.current?.replaceChildren();
       return;
     }
-    const fresh = stored.filter((message) =>
-      Date.parse(message.created_at) > before.at &&
-      !(message.sender_type === "agent" && message.sender_id === user?.id));
+    const fresh = stored.filter(
+      (message) =>
+        Date.parse(message.created_at) > before.at &&
+        !(message.sender_type === 'agent' && message.sender_id === user?.id)
+    );
     for (const message of fresh.slice(-3)) {
-      const line = document.createElement("p");
+      const line = document.createElement('p');
       line.textContent = `${authorOf(message)}: ${buildReplyPreview(message, tQuote)}`;
       log.current?.append(line);
     }
-    while (log.current && log.current.childElementCount > 5) log.current.firstElementChild?.remove();
+    while (log.current && log.current.childElementCount > 5)
+      log.current.firstElementChild?.remove();
   }, [conversationId, messagesLoaded, messages, authorOf, tQuote, user?.id]);
 
   const handleAssignChange = useCallback(
     async (agentId: string | null): Promise<boolean> => {
-      if (!canWrite || !hasSelection || !messagesLoaded || !accountId) return false;
-      const response = await fetch(`/api/conversations/${conversation.id}/assignment`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assignedAgentId: agentId }),
-      }).catch(() => null);
+      if (!canWrite || !hasSelection || !messagesLoaded || !accountId)
+        return false;
+      const response = await fetch(
+        `/api/conversations/${conversation.id}/assignment`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ assignedAgentId: agentId }),
+        }
+      ).catch(() => null);
       if (!response?.ok) {
-        toast.error(mobile("assignmentError"));
+        toast.error(mobile('assignmentError'));
         return false;
       }
 
       onAssignChange(conversation.id, agentId);
       return true;
     },
-    [canWrite, hasSelection, messagesLoaded, accountId, conversation, onAssignChange, mobile],
+    [
+      canWrite,
+      hasSelection,
+      messagesLoaded,
+      accountId,
+      conversation,
+      onAssignChange,
+      mobile,
+    ]
   );
 
   /** Pause or resume the AI here through the same endpoint as its banner. */
   const setAiPaused = useCallback(
     async (paused: boolean): Promise<boolean> => {
       const response = await fetch(`/api/ai/autoreply/${conversation.id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ paused }),
       }).catch(() => null);
-      if (!response?.ok) toast.error(mobile("assignmentError"));
+      if (!response?.ok) toast.error(mobile('assignmentError'));
       return response?.ok ?? false;
     },
-    [conversation.id, mobile],
+    [conversation.id, mobile]
   );
 
   const aiDisabled = conversation.ai_autoreply_disabled ?? false;
@@ -783,85 +932,108 @@ export function MessageThread({
   // quiet in every chat without pausing any.
   const aiStatus = useAiStatus(
     aiAvailable && messagesLoaded ? conversationId : null,
-    `${aiDisabled}:${conversation.assigned_agent_id ?? ""}`,
+    `${aiDisabled}:${conversation.assigned_agent_id ?? ''}`
   );
-  const aiSilenced = !aiStatus || aiStatus.state === "off" || Boolean(aiStatus.automation);
+  const aiSilenced =
+    !aiStatus || aiStatus.state === 'off' || Boolean(aiStatus.automation);
   const handleOwnerChange = useCallback(
     async (next: ChatOwner) => {
       if (!canWrite || !messagesLoaded) return;
       let saved: boolean;
-      if (next.kind === "ai") {
+      if (next.kind === 'ai') {
         // Resuming also releases any assignee: the AI stands down while a
         // person owns the conversation.
         saved = await setAiPaused(false);
         if (saved) onAssignChange(conversation.id, null, false);
-      } else if (next.kind === "agent") {
+      } else if (next.kind === 'agent') {
         saved = await handleAssignChange(next.userId);
       } else {
         // "Unassigned" must mean that nobody answers. Without the pause an
         // unassigned conversation goes straight back to the AI.
         saved = !aiAvailable || aiDisabled || (await setAiPaused(true));
         if (saved) {
-          if (aiAvailable && !aiDisabled) onAssignChange(conversation.id, conversation.assigned_agent_id ?? null, true);
+          if (aiAvailable && !aiDisabled)
+            onAssignChange(
+              conversation.id,
+              conversation.assigned_agent_id ?? null,
+              true
+            );
           saved = await handleAssignChange(null);
         }
       }
-      if (saved) toast.success(mobile("assignmentUpdated"));
+      if (saved) toast.success(mobile('assignmentUpdated'));
     },
-    [canWrite, messagesLoaded, setAiPaused, onAssignChange, conversation, handleAssignChange, aiAvailable, aiDisabled, mobile],
+    [
+      canWrite,
+      messagesLoaded,
+      setAiPaused,
+      onAssignChange,
+      conversation,
+      handleAssignChange,
+      aiAvailable,
+      aiDisabled,
+      mobile,
+    ]
   );
 
   const emptyState = (
     <div className="flex h-full flex-col items-center justify-center">
       <MessageSquare className="text-muted-foreground h-8 w-8" />
       <h2 className="text-muted-foreground mt-4 text-sm font-medium">
-        {t("selectConversation")}
+        {t('selectConversation')}
       </h2>
       <p className="text-muted-foreground mt-1 text-xs">
-        {t("selectConversationHint")}
+        {t('selectConversationHint')}
       </p>
     </div>
   );
 
-  const displayName = contactName || t("loadingConversation");
+  const displayName = contactName || t('loadingConversation');
   // On phones the chat is the whole screen, and this its title.
-  const Title = isMobile ? "h1" : "h2";
+  const Title = isMobile ? 'h1' : 'h2';
   const noPhone = Boolean(contact) && !contact?.phone;
   const unreachable = Boolean(contact) && !sendTarget(contact);
   const currentStatus = STATUS_OPTIONS.find(
-    (s) => s.value === conversation.status,
+    (s) => s.value === conversation.status
   );
   const assignedAgentId = conversation.assigned_agent_id ?? null;
   // Viewers cannot reply, so a chat is never handed to one.
-  const assignable = profiles.filter((p) => p.account_role && hasMinRole(p.account_role, "agent"));
+  const assignable = profiles.filter(
+    (p) => p.account_role && hasMinRole(p.account_role, 'agent')
+  );
   const currentAssignee = profiles.find((p) => p.user_id === assignedAgentId);
   const assignLabel = assignedAgentId
-    ? (currentAssignee?.full_name ?? t("assigned"))
-    : t("assign");
+    ? (currentAssignee?.full_name ?? t('assigned'))
+    : t('assign');
   const owner: ChatOwner = assignedAgentId
-    ? { kind: "agent", userId: assignedAgentId }
+    ? { kind: 'agent', userId: assignedAgentId }
     : aiAvailable && !aiDisabled
-      ? { kind: aiSilenced ? "ai-silenced" : "ai" }
-      : { kind: "none" };
+      ? { kind: aiSilenced ? 'ai-silenced' : 'ai' }
+      : { kind: 'none' };
   const ownerLabel =
-    owner.kind === "agent"
+    owner.kind === 'agent'
       ? owner.userId === user?.id
-        ? mobile("me")
-        : (currentAssignee?.full_name ?? t("assigned"))
-      : mobile(owner.kind === "ai" ? "aiAssistant" : "unassigned");
-  const OwnerIcon = owner.kind === "ai" ? Bot : UserRound;
+        ? mobile('me')
+        : (currentAssignee?.full_name ?? t('assigned'))
+      : mobile(owner.kind === 'ai' ? 'aiAssistant' : 'unassigned');
+  const OwnerIcon = owner.kind === 'ai' ? Bot : UserRound;
 
   const canReply = canWrite;
   // Typing renders this component: the thread must not follow.
   const timeline = useMemo(() => {
     const first = messages.find((message) => !isOutgoing(message));
-    const visibleNotes = hasOlder && first
-      ? notes.filter((note) => new Date(note.created_at) >= new Date(first.created_at))
-      : notes;
+    const visibleNotes =
+      hasOlder && first
+        ? notes.filter(
+            (note) => new Date(note.created_at) >= new Date(first.created_at)
+          )
+        : notes;
     const lastId = messages.at(-1)?.id;
-    const tabStop = messages.some((message) => message.id === focusedId) ? focusedId : lastId;
+    const tabStop = messages.some((message) => message.id === focusedId)
+      ? focusedId
+      : lastId;
     return groupTimelineByDate(messages, visibleNotes).map((group) => (
-      <div key={group.day} className={cn(group.notesOnly && "lg:hidden")}>
+      <div key={group.day} className={cn(group.notesOnly && 'lg:hidden')}>
         {/* Date separator */}
         <div className="mb-4 flex items-center justify-center">
           <span className="bg-muted text-muted-foreground rounded-full px-3 py-1 text-[10px] font-medium">
@@ -871,7 +1043,10 @@ export function MessageThread({
         {/* Messages */}
         <div className="space-y-2">
           {group.items.map((item) => {
-            if ("note" in item) return <InlineNote key={`note:${item.note.id}`} note={item.note} />;
+            if ('note' in item)
+              return (
+                <InlineNote key={`note:${item.note.id}`} note={item.note} />
+              );
             const { message } = item;
             const parent = message.reply_to_message_id
               ? quoted.get(message.reply_to_message_id)
@@ -900,17 +1075,51 @@ export function MessageThread({
         </div>
       </div>
     ));
-  }, [messages, notes, hasOlder, focusedId, t, format, quoted, authorOf, contact, ads, reactions, user?.id,
-    handleStartReply, react, canReply, retrySend, editSend, discardSend]);
+  }, [
+    messages,
+    notes,
+    hasOlder,
+    focusedId,
+    t,
+    format,
+    quoted,
+    authorOf,
+    contact,
+    ads,
+    reactions,
+    user?.id,
+    handleStartReply,
+    react,
+    canReply,
+    retrySend,
+    editSend,
+    discardSend,
+  ]);
 
   /** One Tab stop for the thread: up and down between messages, sideways
    *  through the actions of one. */
   const handleThreadKeys = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!(event.target instanceof HTMLElement) || event.ctrlKey || event.metaKey || event.altKey) return;
-    const current = event.target.closest<HTMLElement>("[data-message-id]");
-    if (!current || (event.target !== current && !event.target.closest("[data-message-toolbar]"))) return;
-    const rows = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-message-id]")];
-    const stops = [current, ...current.querySelectorAll<HTMLElement>("[data-message-toolbar] button")];
+    if (
+      !(event.target instanceof HTMLElement) ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    )
+      return;
+    const current = event.target.closest<HTMLElement>('[data-message-id]');
+    if (
+      !current ||
+      (event.target !== current &&
+        !event.target.closest('[data-message-toolbar]'))
+    )
+      return;
+    const rows = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>('[data-message-id]'),
+    ];
+    const stops = [
+      current,
+      ...current.querySelectorAll<HTMLElement>('[data-message-toolbar] button'),
+    ];
     const row = rows.indexOf(current);
     const stop = stops.indexOf(event.target);
     const next = {
@@ -936,19 +1145,24 @@ export function MessageThread({
     // clipped and the hover toolbar overlaps the Tags panel. Letting the
     // root shrink lets the bubbles' break-words / max-w caps apply.
     // Issue #257.
-    <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col max-lg:bg-none! max-lg:bg-background", DOODLE_BG_CLASSES)}>
+    <div
+      className={cn(
+        'max-lg:bg-background flex min-h-0 min-w-0 flex-1 flex-col max-lg:bg-none!',
+        DOODLE_BG_CLASSES
+      )}
+    >
       {/* Header — solid card surface sits on top of the doodle so the
           name/avatar/dropdowns stay legible. */}
       {hasSelection && (
-        <div className="border-border bg-background flex min-h-12 shrink-0 flex-wrap items-center justify-between border-b px-1 py-1 sm:px-2 lg:h-16 lg:flex-nowrap lg:gap-2 lg:bg-card lg:px-4 lg:py-3 short:landscape:max-lg:flex-nowrap short:landscape:max-lg:py-0">
-          <div className="flex min-w-0 items-center sm:gap-1 lg:gap-3 max-lg:flex-1">
+        <div className="border-border bg-background lg:bg-card short:landscape:max-lg:flex-nowrap short:landscape:max-lg:py-0 flex min-h-12 shrink-0 flex-wrap items-center justify-between border-b px-1 py-1 sm:px-2 lg:h-16 lg:flex-nowrap lg:gap-2 lg:px-4 lg:py-3">
+          <div className="flex min-w-0 items-center max-lg:flex-1 sm:gap-1 lg:gap-3">
             {/* Back-to-list button — mobile only. Hidden on lg+ where the
               conversation list is always visible next to the thread. */}
             {onBack && (
               <button
                 type="button"
                 onClick={onBack}
-                aria-label={t("backToConversations")}
+                aria-label={t('backToConversations')}
                 className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-11 flex-shrink-0 items-center justify-center rounded-md lg:hidden"
               >
                 <ArrowLeft className="h-5 w-5" />
@@ -958,32 +1172,96 @@ export function MessageThread({
               <div className="bg-muted text-foreground flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-medium max-lg:hidden">
                 {initials(displayName)}
               </div>
-              <ContactAvatar contact={contact} name={displayName} channel={false} className="size-[34px] text-[11px] lg:hidden" />
+              <ContactAvatar
+                contact={contact}
+                name={displayName}
+                channel={false}
+                className="size-[34px] text-[11px] lg:hidden"
+              />
               <div className="min-w-0">
-                <Title className="text-foreground truncate text-sm font-semibold">{displayName}</Title>
-                <p className="text-muted-foreground truncate text-xs max-lg:hidden">{noPhone ? t("noPhone") : (contact?.phone ?? "\u00a0")}</p>
-                <p className="text-muted-foreground flex items-center gap-1 text-[10px] lg:hidden short:landscape:hidden">{noPhone ? t("noPhone") : <><span aria-hidden className="text-success">●</span> WhatsApp</>}</p>
+                <Title className="text-foreground truncate text-sm font-semibold">
+                  {displayName}
+                </Title>
+                <p className="text-muted-foreground truncate text-xs max-lg:hidden">
+                  {noPhone ? t('noPhone') : (contact?.phone ?? '\u00a0')}
+                </p>
+                <p className="text-muted-foreground short:landscape:hidden flex items-center gap-1 text-[10px] lg:hidden">
+                  {noPhone ? (
+                    t('noPhone')
+                  ) : (
+                    <>
+                      <span aria-hidden className="text-success">
+                        ●
+                      </span>{' '}
+                      WhatsApp
+                    </>
+                  )}
+                </p>
               </div>
-              {canViewContact && contact && <button type="button" onClick={() => setProfileOpen(true)} aria-label={mobile("contactProfile")} className="absolute -inset-y-1 inset-x-0 rounded-md lg:hidden" />}
+              {canViewContact && contact && (
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen(true)}
+                  aria-label={mobile('contactProfile')}
+                  className="absolute inset-x-0 -inset-y-1 rounded-md lg:hidden"
+                />
+              )}
             </div>
             {/* Its usual place is next to the field, which has no room for it
                 with the phone on its side. */}
-            <span className="ml-2 hidden text-[11px] short:landscape:max-lg:inline-flex">{sessionTimer}</span>
+            <span className="short:landscape:max-lg:inline-flex ml-2 hidden text-[11px]">
+              {sessionTimer}
+            </span>
           </div>
 
           {(canWrite || canReadPipeline) && contact && (
-            <button type="button" disabled={!messagesLoaded} aria-label={mobile("quickActions")} onClick={() => setSheet("quick")}
-              className="text-muted-foreground grid size-11 shrink-0 place-items-center disabled:opacity-40 max-[359px]:hidden lg:hidden"><Zap className="size-5" /></button>
+            <button
+              type="button"
+              disabled={!messagesLoaded}
+              aria-label={mobile('quickActions')}
+              onClick={() => setSheet('quick')}
+              className="text-muted-foreground grid size-11 shrink-0 place-items-center disabled:opacity-40 max-[359px]:hidden lg:hidden"
+            >
+              <Zap className="size-5" />
+            </button>
           )}
-          <CallActions conversationId={conversation.id} contactId={unreachable ? null : contact?.id ?? null} />
+          <CallActions
+            conversationId={conversation.id}
+            contactId={unreachable ? null : (contact?.id ?? null)}
+          />
           {canWrite && (
-            <button type="button" disabled={!messagesLoaded} aria-label={mobile(conversation.status === "closed" ? "reopen" : "resolve")}
-              className={cn("grid size-11 shrink-0 place-items-center disabled:opacity-40 lg:hidden", conversation.status === "closed" ? "text-primary" : "text-muted-foreground")}
-              onClick={() => void handleStatusChange(conversation.status === "closed" ? "open" : "closed")}><CircleCheck className="size-5" /></button>
+            <button
+              type="button"
+              disabled={!messagesLoaded}
+              aria-label={mobile(
+                conversation.status === 'closed' ? 'reopen' : 'resolve'
+              )}
+              className={cn(
+                'grid size-11 shrink-0 place-items-center disabled:opacity-40 lg:hidden',
+                conversation.status === 'closed'
+                  ? 'text-primary'
+                  : 'text-muted-foreground'
+              )}
+              onClick={() =>
+                void handleStatusChange(
+                  conversation.status === 'closed' ? 'open' : 'closed'
+                )
+              }
+            >
+              <CircleCheck className="size-5" />
+            </button>
           )}
-          <button type="button" disabled={!messagesLoaded} aria-label={mobile("chatActions")} aria-haspopup="menu" onClick={() => setSheet("menu")}
-            className="text-muted-foreground grid size-11 shrink-0 place-items-center disabled:opacity-40 lg:hidden"><MoreHorizontal className="size-5" /></button>
-          <div className="flex items-center gap-2 max-lg:order-last max-lg:w-full max-lg:flex-row-reverse max-lg:justify-between max-lg:border-t max-lg:px-2 max-lg:pt-1 short:landscape:max-lg:order-none short:landscape:max-lg:w-auto short:landscape:max-lg:border-t-0 short:landscape:max-lg:p-0">
+          <button
+            type="button"
+            disabled={!messagesLoaded}
+            aria-label={mobile('chatActions')}
+            aria-haspopup="menu"
+            onClick={() => setSheet('menu')}
+            className="text-muted-foreground grid size-11 shrink-0 place-items-center disabled:opacity-40 lg:hidden"
+          >
+            <MoreHorizontal className="size-5" />
+          </button>
+          <div className="short:landscape:max-lg:order-none short:landscape:max-lg:w-auto short:landscape:max-lg:border-t-0 short:landscape:max-lg:p-0 flex items-center gap-2 max-lg:order-last max-lg:w-full max-lg:flex-row-reverse max-lg:justify-between max-lg:border-t max-lg:px-2 max-lg:pt-1">
             {/* Contact-panel toggle — desktop only. The contact sidebar
               eats a chunk of horizontal width that crowds the thread on
               smaller laptops; this lets agents reclaim it when they just
@@ -995,14 +1273,14 @@ export function MessageThread({
                 onClick={onToggleContactPanel}
                 aria-label={
                   contactPanelOpen
-                    ? t("hideContactPanel")
-                    : t("showContactPanel")
+                    ? t('hideContactPanel')
+                    : t('showContactPanel')
                 }
-                title={contactPanelOpen ? t("hideContact") : t("showContact")}
+                title={contactPanelOpen ? t('hideContact') : t('showContact')}
                 aria-pressed={contactPanelOpen}
                 className={cn(
-                  "hover:bg-muted hover:text-foreground hidden h-7 w-7 items-center justify-center rounded-md transition-colors xl:inline-flex",
-                  contactPanelOpen ? "text-primary" : "text-muted-foreground",
+                  'hover:bg-muted hover:text-foreground hidden h-7 w-7 items-center justify-center rounded-md transition-colors xl:inline-flex',
+                  contactPanelOpen ? 'text-primary' : 'text-muted-foreground'
                 )}
               >
                 {contactPanelOpen ? (
@@ -1023,14 +1301,14 @@ export function MessageThread({
                 type="button"
                 onClick={handleRefreshClick}
                 disabled={syncing}
-                aria-label={t("refreshConversation")}
-                title={t("refresh")}
+                aria-label={t('refreshConversation')}
+                title={t('refresh')}
                 className={cn(
-                  "text-muted-foreground hover:bg-muted hover:text-foreground hidden lg:inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:opacity-60",
+                  'text-muted-foreground hover:bg-muted hover:text-foreground hidden h-7 w-7 items-center justify-center rounded-md transition-colors disabled:opacity-60 lg:inline-flex'
                 )}
               >
                 <RefreshCw
-                  className={cn("h-3.5 w-3.5", syncing && "animate-spin")}
+                  className={cn('h-3.5 w-3.5', syncing && 'animate-spin')}
                 />
               </button>
             )}
@@ -1040,25 +1318,31 @@ export function MessageThread({
               <DropdownMenuTrigger
                 disabled={!messagesLoaded || !canWrite}
                 className={cn(
-                  "hover:bg-muted inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs whitespace-nowrap pointer-coarse:min-h-11",
-                  currentStatus?.color ?? "text-muted-foreground",
+                  'hover:bg-muted inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs whitespace-nowrap pointer-coarse:min-h-11',
+                  currentStatus?.color ?? 'text-muted-foreground'
                 )}
               >
-                {conversation.snoozed_until ? mobile("statusSnoozed") : currentStatus
-                  ? t(`status${currentStatus.label}`)
-                  : t("status")}
+                {conversation.snoozed_until
+                  ? mobile('statusSnoozed')
+                  : currentStatus
+                    ? t(`status${currentStatus.label}`)
+                    : t('status')}
                 <ChevronDown className="h-3 w-3" />
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
                 className="border-border bg-popover"
               >
-                {canWrite && messagesLoaded && <DropdownMenuItem onClick={() => setSnoozeOpen(true)}>{mobile("snooze")}</DropdownMenuItem>}
+                {canWrite && messagesLoaded && (
+                  <DropdownMenuItem onClick={() => setSnoozeOpen(true)}>
+                    {mobile('snooze')}
+                  </DropdownMenuItem>
+                )}
                 {STATUS_OPTIONS.map((opt) => (
                   <DropdownMenuItem
                     key={opt.value}
                     onClick={() => handleStatusChange(opt.value)}
-                    className={cn("text-sm", opt.color)}
+                    className={cn('text-sm', opt.color)}
                   >
                     {t(`status${opt.label}`)}
                   </DropdownMenuItem>
@@ -1067,10 +1351,20 @@ export function MessageThread({
             </DropdownMenu>
 
             {/* Who answers — opens the assignment sheet on mobile. */}
-            <button type="button" disabled={!messagesLoaded || !canWrite} aria-haspopup="menu" onClick={() => setSheet("assign")}
-              className={cn("flex min-h-9 min-w-0 items-center gap-1.5 px-1 text-xs pointer-coarse:min-h-11 disabled:opacity-60 lg:hidden", owner.kind === "ai" ? "text-primary" : "text-muted-foreground")}>
+            <button
+              type="button"
+              disabled={!messagesLoaded || !canWrite}
+              aria-haspopup="menu"
+              onClick={() => setSheet('assign')}
+              className={cn(
+                'flex min-h-9 min-w-0 items-center gap-1.5 px-1 text-xs disabled:opacity-60 lg:hidden pointer-coarse:min-h-11',
+                owner.kind === 'ai' ? 'text-primary' : 'text-muted-foreground'
+              )}
+            >
               <OwnerIcon className="size-4 shrink-0" />
-              <span className="truncate short:landscape:max-w-28">{ownerLabel}</span>
+              <span className="short:landscape:max-w-28 truncate">
+                {ownerLabel}
+              </span>
               <ChevronDown className="size-3.5 shrink-0" />
             </button>
 
@@ -1079,12 +1373,14 @@ export function MessageThread({
               <DropdownMenuTrigger
                 disabled={!messagesLoaded || !canWrite}
                 className={cn(
-                  "hover:bg-muted hidden h-7 min-w-0 items-center justify-center gap-1 rounded-md px-2 text-xs lg:inline-flex",
-                  assignedAgentId ? "text-primary" : "text-muted-foreground",
+                  'hover:bg-muted hidden h-7 min-w-0 items-center justify-center gap-1 rounded-md px-2 text-xs lg:inline-flex',
+                  assignedAgentId ? 'text-primary' : 'text-muted-foreground'
                 )}
               >
                 <UserPlus className="h-3 w-3" />
-                <span className="inline max-w-42 truncate lg:max-w-none">{assignLabel}</span>
+                <span className="inline max-w-42 truncate lg:max-w-none">
+                  {assignLabel}
+                </span>
                 <ChevronDown className="h-3 w-3" />
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -1096,7 +1392,7 @@ export function MessageThread({
                     disabled
                     className="text-muted-foreground text-sm"
                   >
-                    {t("noTeammates")}
+                    {t('noTeammates')}
                   </DropdownMenuItem>
                 ) : (
                   assignable.map((p) => {
@@ -1107,10 +1403,10 @@ export function MessageThread({
                         key={p.id}
                         onClick={() => handleAssignChange(p.user_id)}
                         className={cn(
-                          "text-sm",
+                          'text-sm',
                           isSelected
-                            ? "text-primary"
-                            : "text-popover-foreground",
+                            ? 'text-primary'
+                            : 'text-popover-foreground'
                         )}
                       >
                         <PresenceDot
@@ -1118,13 +1414,13 @@ export function MessageThread({
                           label={presenceLabel(
                             presence,
                             getRow(p.user_id)?.last_seen_at ?? null,
-                            now,
+                            now
                           )}
                           className="mr-2"
                         />
                         <span className="flex-1">
                           {p.full_name}
-                          {p.user_id === user?.id ? t("me") : ""}
+                          {p.user_id === user?.id ? t('me') : ''}
                         </span>
                         {isSelected && <Check className="ml-2 h-3 w-3" />}
                       </DropdownMenuItem>
@@ -1138,7 +1434,7 @@ export function MessageThread({
                       onClick={() => handleAssignChange(null)}
                       className="text-muted-foreground text-sm"
                     >
-                      {t("unassign")}
+                      {t('unassign')}
                     </DropdownMenuItem>
                   </>
                 )}
@@ -1158,17 +1454,24 @@ export function MessageThread({
         onScroll={handleThreadScroll}
         tabIndex={-1}
         role="region"
-        aria-label={hasSelection ? t("threadLabel", { name: displayName }) : t("selectConversation")}
-        style={{ overflowAnchor: "none" }}
+        aria-label={
+          hasSelection
+            ? t('threadLabel', { name: displayName })
+            : t('selectConversation')
+        }
+        style={{ overflowAnchor: 'none' }}
         data-testid="message-thread"
-        data-conversation-id={conversationId ?? ""}
+        data-conversation-id={conversationId ?? ''}
         aria-busy={hasSelection && !messagesLoaded}
-        className="relative min-h-0 flex-1 overflow-y-auto px-4 py-4 outline-none contain-strict focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring short:landscape:max-lg:py-1"
+        className="focus-visible:ring-ring short:landscape:max-lg:py-1 relative min-h-0 flex-1 overflow-y-auto px-4 py-4 contain-strict outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
         {hasSelection && messagesLoaded && canWrite && (
-          <button type="button" onClick={focusComposer}
-            className="bg-primary text-primary-foreground sr-only z-20 rounded-md px-3 py-2 text-sm font-medium focus-visible:not-sr-only focus-visible:absolute">
-            {t("goToReply")}
+          <button
+            type="button"
+            onClick={focusComposer}
+            className="bg-primary text-primary-foreground sr-only z-20 rounded-md px-3 py-2 text-sm font-medium focus-visible:not-sr-only focus-visible:absolute"
+          >
+            {t('goToReply')}
           </button>
         )}
         {!hasSelection ? (
@@ -1176,7 +1479,7 @@ export function MessageThread({
         ) : !messagesLoaded && (loadError || initialLookupError) ? (
           <div role="alert" className="flex flex-col items-center gap-3 py-12">
             <p className="text-muted-foreground text-sm">
-              {t("loadMessagesError")}
+              {t('loadMessagesError')}
             </p>
             <button
               type="button"
@@ -1184,7 +1487,7 @@ export function MessageThread({
               disabled={syncing}
               className="text-primary min-h-11 px-4 text-sm hover:underline"
             >
-              {t("retryLoadMessages")}
+              {t('retryLoadMessages')}
             </button>
           </div>
         ) : !messagesLoaded ? (
@@ -1192,31 +1495,51 @@ export function MessageThread({
         ) : messages.length === 0 && notes.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
             <p className="text-muted-foreground text-sm">
-              {t("noMessagesYet")}
+              {t('noMessagesYet')}
             </p>
             <p className="text-muted-foreground text-xs">
-              {t("sendTemplateHint")}
+              {t('sendTemplateHint')}
             </p>
           </div>
         ) : (
-          <div className="space-y-4" onKeyDown={handleThreadKeys}
+          <div
+            className="space-y-4"
+            onKeyDown={handleThreadKeys}
             onFocus={(event) => {
-              const row = event.target.closest<HTMLElement>("[data-message-id]");
+              const row =
+                event.target.closest<HTMLElement>('[data-message-id]');
               if (row?.dataset.messageId) setFocusedId(row.dataset.messageId);
-            }}>
+            }}
+          >
             {hasOlder ? (
               // Scrolling up loads them by itself; this is for the keyboard
               // and for when that failed.
               <div className="flex justify-center">
-                <button type="button" onClick={() => void loadOlder()} disabled={loadingOlder}
-                  className="text-primary min-h-9 px-3 text-xs hover:underline disabled:text-muted-foreground disabled:no-underline pointer-coarse:min-h-11">
-                  {t(loadingOlder ? "loadingOlder" : olderError ? "olderError" : "loadOlder")}
+                <button
+                  type="button"
+                  onClick={() => void loadOlder()}
+                  disabled={loadingOlder}
+                  className="text-primary disabled:text-muted-foreground min-h-9 px-3 text-xs hover:underline disabled:no-underline pointer-coarse:min-h-11"
+                >
+                  {t(
+                    loadingOlder
+                      ? 'loadingOlder'
+                      : olderError
+                        ? 'olderError'
+                        : 'loadOlder'
+                  )}
                 </button>
               </div>
-            ) : conversation.created_at && (
-              <p className="text-muted-foreground text-center text-[10.5px] lg:hidden">
-                {mobile("conversationStarted", { date: format.dateTime(new Date(conversation.created_at), { dateStyle: "medium" }) })}
-              </p>
+            ) : (
+              conversation.created_at && (
+                <p className="text-muted-foreground text-center text-[10.5px] lg:hidden">
+                  {mobile('conversationStarted', {
+                    date: format.dateTime(new Date(conversation.created_at), {
+                      dateStyle: 'medium',
+                    }),
+                  })}
+                </p>
+              )
             )}
             {timeline}
           </div>
@@ -1224,28 +1547,42 @@ export function MessageThread({
       </div>
 
       {/* New messages, for screen readers. */}
-      <div ref={log} role="log" aria-label={t("newMessages")} className="sr-only" data-testid="message-log" />
+      <div
+        ref={log}
+        role="log"
+        aria-label={t('newMessages')}
+        className="sr-only"
+        data-testid="message-log"
+      />
 
       {/* AI auto-reply banner — take over an active bot, or resume it
           after a handoff. Renders nothing unless the account has
           auto-reply configured. */}
       {hasSelection && messagesLoaded && (
         <div className="short:landscape:max-lg:hidden">
-        <AiThreadBanner
-          key={`ai:${conversation.id}`}
-          conversationId={conversation.id}
-          disabled={conversation.ai_autoreply_disabled ?? false}
-          handoffSummary={conversation.ai_handoff_summary}
-          assignedAgentId={assignedAgentId}
-          currentUserId={user?.id}
-          onChange={(patch) => {
-            if ("assigned_agent_id" in patch) {
-              onAssignChange(conversation.id, patch.assigned_agent_id ?? null, patch.ai_autoreply_disabled);
-            } else {
-              onAssignChange(conversation.id, assignedAgentId, patch.ai_autoreply_disabled);
-            }
-          }}
-        />
+          <AiThreadBanner
+            key={`ai:${conversation.id}`}
+            conversationId={conversation.id}
+            disabled={conversation.ai_autoreply_disabled ?? false}
+            handoffSummary={conversation.ai_handoff_summary}
+            assignedAgentId={assignedAgentId}
+            currentUserId={user?.id}
+            onChange={(patch) => {
+              if ('assigned_agent_id' in patch) {
+                onAssignChange(
+                  conversation.id,
+                  patch.assigned_agent_id ?? null,
+                  patch.ai_autoreply_disabled
+                );
+              } else {
+                onAssignChange(
+                  conversation.id,
+                  assignedAgentId,
+                  patch.ai_autoreply_disabled
+                );
+              }
+            }}
+          />
         </div>
       )}
 
@@ -1261,20 +1598,33 @@ export function MessageThread({
           sessionExpired={sessionExpired}
           sessionTimer={sessionTimer}
           unreachable={unreachable}
-          continuesIn={(contact as { continues_in_contact_id?: string | null } | null)?.continues_in_contact_id}
+          continuesIn={
+            (contact as { continues_in_contact_id?: string | null } | null)
+              ?.continues_in_contact_id
+          }
           onSend={handleSend}
           onSendMedia={handleSendMedia}
           onSendInteractive={handleSendInteractive}
           onOpenTemplates={handleOpenTemplates}
-          onSaveNote={contact && canViewContact && can("contacts.write") ? handleSaveNote : undefined}
+          onSaveNote={
+            contact && canViewContact && can('contacts.write')
+              ? handleSaveNote
+              : undefined
+          }
           replyTo={replyTo}
           onClearReply={() => setReplyTo(null)}
         />
       )}
 
       {snoozeOpen && accountId && (
-        <SnoozeDialog conversationId={conversation.id} accountId={accountId} onClose={() => setSnoozeOpen(false)}
-          onScheduled={(date) => onStatusChange(conversation.id, "pending", date)} />
+        <SnoozeDialog
+          conversationId={conversation.id}
+          accountId={accountId}
+          onClose={() => setSnoozeOpen(false)}
+          onScheduled={(date) =>
+            onStatusChange(conversation.id, 'pending', date)
+          }
+        />
       )}
       {hasSelection && (
         <MobileChatSheets
@@ -1290,7 +1640,7 @@ export function MessageThread({
           canWrite={canWrite}
           canViewContact={canViewContact && Boolean(contact)}
           canReadPipeline={canReadPipeline && Boolean(contact)}
-          canMoveDeal={can("pipeline.write")}
+          canMoveDeal={can('pipeline.write')}
           contactDeal={contactDeal}
           onAssign={(next) => void handleOwnerChange(next)}
           onSnooze={() => setSnoozeOpen(true)}
@@ -1308,14 +1658,29 @@ export function MessageThread({
           contact={contact}
           conversation={conversation}
           ownerLabel={ownerLabel}
-          stageLabel={canReadPipeline ? (contactDeal.deal?.stage?.name ?? (contactDeal.loaded ? mobile("noStage") : "")) : null}
-          onAssign={canWrite ? () => setSheet("assign") : undefined}
-          onChangeStage={() => setSheet("stage")}
+          stageLabel={
+            canReadPipeline
+              ? (contactDeal.deal?.stage?.name ??
+                (contactDeal.loaded ? mobile('noStage') : ''))
+              : null
+          }
+          onAssign={canWrite ? () => setSheet('assign') : undefined}
+          onChangeStage={() => setSheet('stage')}
           onDealSaved={contactDeal.reload}
-          onMessage={canWrite ? () => {
-            setProfileOpen(false);
-            requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("[data-composer-input]")?.focus());
-          } : undefined}
+          onMessage={
+            canWrite
+              ? () => {
+                  setProfileOpen(false);
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector<HTMLTextAreaElement>(
+                        '[data-composer-input]'
+                      )
+                      ?.focus()
+                  );
+                }
+              : undefined
+          }
         />
       )}
       <TemplatePicker
@@ -1361,24 +1726,36 @@ const MessageRow = memo(function MessageRow({
   onEdit,
   onDiscard,
 }: MessageRowProps) {
-  const tQuote = useTranslations("Inbox.replyQuote");
+  const tQuote = useTranslations('Inbox.replyQuote');
   const unsent = isOutgoing(message) && message.request ? message : null;
   // Who wrote it, small and only on phones. Calls belong to nobody.
   const avatar =
-    message.content_type === "call" ? undefined
-      : message.sender_type === "customer" ? (
-        <ContactAvatar contact={contact} name={author} channel={false} className="size-6 text-[9px]" />
-      ) : (
-        <span aria-hidden className="bg-primary-soft text-primary grid size-6 shrink-0 place-items-center rounded-full text-[9px] font-bold">
-          {message.sender_type === "bot" || message.ai_generated ? <Bot className="size-4" /> : initials(author, 2)}
-        </span>
-      );
+    message.content_type === 'call' ? undefined : message.sender_type ===
+      'customer' ? (
+      <ContactAvatar
+        contact={contact}
+        name={author}
+        channel={false}
+        className="size-6 text-[9px]"
+      />
+    ) : (
+      <span
+        aria-hidden
+        className="bg-primary-soft text-primary grid size-6 shrink-0 place-items-center rounded-full text-[9px] font-bold"
+      >
+        {message.sender_type === 'bot' || message.ai_generated ? (
+          <Bot className="size-4" />
+        ) : (
+          initials(author, 2)
+        )}
+      </span>
+    );
   return (
     <MessageActions
       message={message}
       avatar={avatar}
       tabStop={tabStop}
-      labelledBy={`${ad ? `ad-${message.id} ` : ""}author-${message.id} content-${message.id}`}
+      labelledBy={`${ad ? `ad-${message.id} ` : ''}author-${message.id} content-${message.id}`}
       onReply={() => onReply(message)}
       onReact={(emoji) => {
         if (emoji) onReact(message.id, emoji);
@@ -1387,18 +1764,30 @@ const MessageRow = memo(function MessageRow({
       <MessageBubble
         message={message}
         author={author}
-        reply={parent ? { authorLabel: parentAuthor ?? "", preview: buildReplyPreview(parent, tQuote) } : null}
+        reply={
+          parent
+            ? {
+                authorLabel: parentAuthor ?? '',
+                preview: buildReplyPreview(parent, tQuote),
+              }
+            : null
+        }
         ad={ad}
         reactions={reactions}
         currentUserId={userId}
         onToggleReaction={(emoji) => {
           const own = reactions?.find(
-            (reaction) => reaction.actor_type === "agent" && reaction.actor_id === userId,
+            (reaction) =>
+              reaction.actor_type === 'agent' && reaction.actor_id === userId
           );
-          onReact(message.id, own?.emoji === emoji ? "" : emoji);
+          onReact(message.id, own?.emoji === emoji ? '' : emoji);
         }}
         onRetry={unsent && onRetry ? () => onRetry(unsent) : undefined}
-        onEdit={unsent && onEdit && message.content_type === "text" ? () => onEdit(unsent) : undefined}
+        onEdit={
+          unsent && onEdit && message.content_type === 'text'
+            ? () => onEdit(unsent)
+            : undefined
+        }
         onDiscard={unsent ? () => onDiscard(unsent) : undefined}
       />
     </MessageActions>
@@ -1407,13 +1796,17 @@ const MessageRow = memo(function MessageRow({
 
 /** A contact note in the mobile timeline. Styled apart from messages: it never left the team. */
 function InlineNote({ note }: { note: ContactNote }) {
-  const t = useTranslations("Mobile");
+  const t = useTranslations('Mobile');
   const format = useFormatter();
   return (
-    <div data-testid="inline-note" className="rounded-lg border border-warning/40 bg-warning/15 px-3 py-2 text-sm lg:hidden">
+    <div
+      data-testid="inline-note"
+      className="border-warning/40 bg-warning/15 rounded-lg border px-3 py-2 text-sm lg:hidden"
+    >
       <p className="break-words whitespace-pre-wrap">{note.note_text}</p>
       <p className="text-muted-foreground mt-1 flex items-center justify-end gap-1 text-[10px]">
-        <StickyNote className="size-3" /> {t("internalNote")} · {format.dateTime(new Date(note.created_at), CLOCK)}
+        <StickyNote className="size-3" /> {t('internalNote')} ·{' '}
+        {format.dateTime(new Date(note.created_at), CLOCK)}
       </p>
     </div>
   );
