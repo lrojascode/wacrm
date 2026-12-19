@@ -49,14 +49,18 @@ export interface DealReopenedEvent {
 }
 
 /** Una venta quedó registrada. El plan 06 programa aquí su envío. */
-export async function onDealWon(_event: DealWonEvent): Promise<void> {}
+export async function onDealWon(event: DealWonEvent): Promise<void> {
+  void event;
+}
 /** Un cierre (ganado o perdido) se deshizo dentro del plazo. */
-export async function onDealCloseUndone(
-  _event: DealUndoneEvent
-): Promise<void> {}
+export async function onDealCloseUndone(event: DealUndoneEvent): Promise<void> {
+  void event;
+}
 /** El botón Cotizando movió o creó un negocio en la etapa de Cotizando. */
-export async function onDealQuoting(_event: DealQuotingEvent): Promise<void> {}
+export async function onDealQuoting(event: DealQuotingEvent): Promise<void> {
+  void event;
+}
 /** Un negocio cerrado volvió a estar abierto pasado el plazo de deshacer. */
-export async function onDealReopened(
-  _event: DealReopenedEvent
-): Promise<void> {}
+export async function onDealReopened(event: DealReopenedEvent): Promise<void> {
+  void event;
+}
