@@ -170,4 +170,4 @@ Coolify construye la aplicación desde `main`. El SQL se aplica aparte, a mano, 
 
 ## Relacionado
 
-[Guía de desarrollo](../desarrollo.md) · [API pública](../public-api.md) · [MCP](../mcp.md) · [Permisos](../testing/workspace-permissions.md) · [IA y memoria](../testing/wacrm-ai-continuity-and-learning.md) · [Pruebas E2E](../testing-e2e.md) · [Pruebas con base real](../testing/db.md)
+[Guía de desarrollo](../desarrollo.md) · [API pública](../public-api.md) · [MCP](../mcp.md) · [Permisos](../testing/workspace-permissions.md) · [IA y memoria](../testing/wacrm-ai-continuity-and-learning.md) · [Pruebas E2E](../testing-e2e.md) · [Pruebas con base real](../testing/db.md) · [Ventas a Meta](../operations/ventas-a-meta.md)

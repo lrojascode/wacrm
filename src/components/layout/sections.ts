@@ -31,7 +31,7 @@ export const SECTIONS = {
   },
   settings: {
     label: 'settings',
-    messages: ['Settings', 'Contacts.customFields'],
+    messages: ['Settings', 'Contacts.customFields', 'Conversions.settings'],
   },
   more: { label: 'more', messages: [] },
 } as const satisfies Record<string, Section>;

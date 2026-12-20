@@ -240,6 +240,31 @@ export const ROUTES: Record<string, RouteCase> = {
   'ads/sync#POST': { access: owner },
   'ads/sync#GET': { access: 'cron' },
 
+  // --- Ventas a anuncios
+  'conversions/meta/settings#GET': { access: owner },
+  'conversions/meta/settings#PUT': {
+    access: owner,
+    call: () => ({ body: { attribution_window_days: 7 } }),
+  },
+  'conversions/meta/dataset#POST': {
+    access: owner,
+    call: async (own) => {
+      await must(
+        service
+          .from('whatsapp_config')
+          .update({ waba_id: '100000000000001' })
+          .eq('account_id', own.company.accountId)
+          .select('id')
+      );
+      return { body: {} };
+    },
+    meta: () => Response.json({ id: '900000000000001' }),
+  },
+  'conversions/meta/check#POST': {
+    access: owner,
+    meta: () => Response.json({ id: '900000000000001' }),
+  },
+
   // --- IA
   'ai/autoreply/[conversationId]#POST': {
     access: agent,
