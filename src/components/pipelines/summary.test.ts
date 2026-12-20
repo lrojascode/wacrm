@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Deal, PipelineStage } from '@/types';
 import {
   computeStageProbability,
+  lossReasonStats,
   moveInSummary,
   pipelineStats,
   vendorStats,
@@ -120,4 +121,86 @@ it('las seis etapas reparten la probabilidad entre las abiertas y excluyen Perdi
   stages.forEach((stage, index) =>
     expect(computeStageProbability(stage, stages)).toBeCloseTo(expected[index])
   );
+});
+
+describe('lossReasonStats', () => {
+  const reasons = [{ id: 'p', label: 'Precio', archived_at: null }];
+
+  it('los perdidos se reparten por motivo, con el porcentaje', () => {
+    expect(
+      lossReasonStats(
+        [
+          { reason_id: 'p', assigned_to: null, deals: 3, closed_this_month: 1 },
+          {
+            reason_id: 'p',
+            assigned_to: 'ana',
+            deals: 1,
+            closed_this_month: 1,
+          },
+          {
+            reason_id: null,
+            assigned_to: null,
+            deals: 4,
+            closed_this_month: 0,
+          },
+        ],
+        reasons
+      )
+    ).toEqual([
+      {
+        id: 'p',
+        label: 'Precio',
+        archived: false,
+        deals: 4,
+        thisMonth: 2,
+        share: 0.5,
+      },
+      {
+        id: null,
+        label: null,
+        archived: false,
+        deals: 4,
+        thisMonth: 0,
+        share: 0.5,
+      },
+    ]);
+  });
+
+  it('un motivo archivado sigue saliendo, marcado', () => {
+    const [stat] = lossReasonStats(
+      [{ reason_id: 'p', assigned_to: null, deals: 2, closed_this_month: 0 }],
+      [{ id: 'p', label: 'Precio', archived_at: '2026-12-01T00:00:00Z' }]
+    );
+    expect(stat).toMatchObject({ id: 'p', label: 'Precio', archived: true });
+  });
+
+  it('un motivo desconocido cuenta como sin motivo', () => {
+    expect(
+      lossReasonStats(
+        [
+          { reason_id: 'x', assigned_to: null, deals: 1, closed_this_month: 1 },
+          {
+            reason_id: null,
+            assigned_to: null,
+            deals: 1,
+            closed_this_month: 0,
+          },
+        ],
+        reasons
+      )
+    ).toEqual([
+      {
+        id: null,
+        label: null,
+        archived: false,
+        deals: 2,
+        thisMonth: 1,
+        share: 1,
+      },
+    ]);
+  });
+
+  it('sin perdidos no hay desglose', () => {
+    expect(lossReasonStats([], reasons)).toEqual([]);
+  });
 });

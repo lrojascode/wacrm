@@ -19,7 +19,13 @@ import {
 } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/use-auth";
 import { formatTotals } from "@/lib/currency";
-import { pipelineStats, vendorStats, type DealGroup } from "./summary";
+import {
+  lossReasonStats,
+  pipelineStats,
+  vendorStats,
+  type DealGroup,
+  type LossRow,
+} from "./summary";
 import { useTranslations } from "next-intl";
 
 interface PipelineAnalyticsProps {
@@ -33,9 +39,13 @@ interface PipelineAnalyticsProps {
   teamGroups: DealGroup[];
   /** Who each `profiles.id` is. */
   names: ReadonlyMap<string, string>;
+  /** Perdidos por motivo (ya filtrados por vendedor si la pantalla lo filtra). */
+  losses: LossRow[];
+  /** Todos los motivos de la empresa, también los archivados. */
+  lossReasons: { id: string; label: string; archived_at: string | null }[];
 }
 
-export function PipelineAnalytics({ stages, groups, teamGroups, names }: PipelineAnalyticsProps) {
+export function PipelineAnalytics({ stages, groups, teamGroups, names, losses, lossReasons }: PipelineAnalyticsProps) {
   const t = useTranslations("Pipelines.analytics");
   const { defaultCurrency } = useAuth();
   const stats = useMemo(
@@ -45,6 +55,11 @@ export function PipelineAnalytics({ stages, groups, teamGroups, names }: Pipelin
   const byVendor = useMemo(
     () => vendorStats(teamGroups, defaultCurrency),
     [teamGroups, defaultCurrency],
+  );
+
+  const byReason = useMemo(
+    () => lossReasonStats(losses, lossReasons),
+    [losses, lossReasons],
   );
 
   return (
@@ -124,6 +139,42 @@ export function PipelineAnalytics({ stages, groups, teamGroups, names }: Pipelin
                     {v.conversionRate === null
                       ? t("notAvailable")
                       : `${Math.round(v.conversionRate * 100)}%`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {byReason.length > 0 && (
+        <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-card/60 p-4">
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {t("lossReasons")}
+          </h3>
+          <table className="w-full min-w-[360px] text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                <th className="pb-2 font-medium">{t("reason")}</th>
+                <th className="pb-2 font-medium text-right">{t("reasonDeals")}</th>
+                <th className="pb-2 font-medium text-right">{t("reasonThisMonth")}</th>
+                <th className="pb-2 font-medium text-right">{t("reasonShare")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {byReason.map((r) => (
+                <tr key={r.id ?? "none"} className="border-b border-border/50 last:border-0">
+                  <td className="py-2 text-foreground">
+                    {r.label === null
+                      ? t("noReason")
+                      : r.archived
+                        ? `${r.label} ${t("archived")}`
+                        : r.label}
+                  </td>
+                  <td className="py-2 text-right tabular-nums text-foreground">{r.deals}</td>
+                  <td className="py-2 text-right tabular-nums text-foreground">{r.thisMonth}</td>
+                  <td className="py-2 text-right tabular-nums text-muted-foreground">
+                    {Math.round(r.share * 100)}%
                   </td>
                 </tr>
               ))}

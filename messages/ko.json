@@ -1102,7 +1102,14 @@
       "vendorWon": "성사",
       "vendorConversion": "성사율",
       "unassigned": "미배정",
-      "notAvailable": "해당 없음"
+      "notAvailable": "해당 없음",
+      "lossReasons": "실패 사유",
+      "reason": "사유",
+      "reasonDeals": "딜",
+      "reasonThisMonth": "이번 달",
+      "reasonShare": "%",
+      "noReason": "사유 없음",
+      "archived": "(보관됨)"
     }
   },
   "Broadcasts": {
@@ -2712,7 +2719,22 @@
       "save": "저장",
       "saving": "저장 중...",
       "saveFailed": "기본 통화를 저장하지 못했습니다",
-      "saveSuccess": "기본 통화가 업데이트되었습니다"
+      "saveSuccess": "기본 통화가 업데이트되었습니다",
+      "lossTitle": "실패 사유",
+      "lossDesc": "딜을 실패로 표시할 때 제공되는 선택지입니다. 보고서에만 사용됩니다.",
+      "lossNamePlaceholder": "새 사유",
+      "lossNameLabel": "사유 이름",
+      "lossAdd": "추가",
+      "lossAllowsNote": "상세 내용 요청",
+      "lossArchive": "{name} 보관",
+      "lossRestore": "{name} 복원",
+      "lossArchivedTitle": "보관됨 ({count})",
+      "lossDuplicate": "같은 이름의 사유가 이미 있습니다",
+      "lossTooMany": "사유가 이미 30개 있습니다. 추가하려면 먼저 하나를 보관하세요.",
+      "lossSaveFailed": "사유를 저장하지 못했습니다",
+      "lossLoadFailed": "사유를 불러오지 못했습니다.",
+      "lossAdminOnly": "관리자만 사유를 변경할 수 있습니다.",
+      "lossRetry": "다시 시도"
     },
     "aiConfig": {
       "title": "에이전트 설정",
