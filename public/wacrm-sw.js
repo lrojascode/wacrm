@@ -8,6 +8,7 @@ const notificationTitles = {
   call: 'Llamada entrante de WhatsApp',
   message: 'Nuevo mensaje de WhatsApp',
   transfer: 'Conversación transferida',
+  mention: 'Te mencionaron en una nota',
 };
 /** A chat does not alert again this soon after its last message. */
 const ALERT_AGAIN_MS = 30_000;
@@ -68,8 +69,9 @@ self.addEventListener('push', (event) => {
   let payload;
   try { payload = event.data?.json(); } catch { return; }
   if (!payload || !Object.hasOwn(notificationTitles, payload.kind)) return;
-  const { kind, conversationId, callId } = payload;
+  const { kind, conversationId, callId, noteId } = payload;
   const target = kind === 'call' && idPattern.test(callId) ? `/inbox?call=${callId}` :
+    kind === 'mention' && idPattern.test(conversationId) && idPattern.test(noteId) ? `/inbox/${conversationId}?note=${noteId}` :
     idPattern.test(conversationId) ? `/inbox/${conversationId}` : '/inbox';
   const tag = `${kind}:${target}`;
   const show = (options) => self.registration.showNotification(notificationTitles[kind], {
