@@ -1989,7 +1989,8 @@
         "selectStage": "Select a stage…",
         "selectPipelineFirst": "Select a pipeline first…",
         "unknownPipeline": "{id} (unknown pipeline)",
-        "unknownStage": "{id} (unknown stage)"
+        "unknownStage": "{id} (unknown stage)",
+        "stageClosesDeals": "{name} (closes deals: choose another stage)"
       },
       "templates": {
         "templateLabel": "Template",

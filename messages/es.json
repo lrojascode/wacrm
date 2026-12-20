@@ -1989,7 +1989,8 @@
         "selectStage": "Selecciona una etapa…",
         "selectPipelineFirst": "Selecciona primero un embudo…",
         "unknownPipeline": "{id} (embudo desconocido)",
-        "unknownStage": "{id} (etapa desconocida)"
+        "unknownStage": "{id} (etapa desconocida)",
+        "stageClosesDeals": "{name} (cierra negocios: elige otra etapa)"
       },
       "templates": {
         "templateLabel": "Plantilla",
