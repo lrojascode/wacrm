@@ -157,7 +157,9 @@ function MediaUnavailable({
   return (
     <div className="bg-muted/40 text-muted-foreground flex items-center gap-2 rounded-lg px-3 py-2 text-xs">
       <ImageOff className="text-muted-foreground h-4 w-4 shrink-0" />
-      <span>{t('unavailable', { label })}</span>
+      <span className="min-w-0 wrap-anywhere">
+        {t('unavailable', { label })}
+      </span>
     </div>
   );
 }

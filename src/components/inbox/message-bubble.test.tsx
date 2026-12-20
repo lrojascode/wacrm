@@ -8,8 +8,14 @@ import { MessageBubble } from './message-bubble';
 
 const message = (extra: Partial<OutgoingMessage>) =>
   ({
-    id: 'm', conversation_id: 'A', sender_type: 'agent', content_type: 'text',
-    content_text: 'hola', status: 'sent', created_at: '2026-12-16T12:00:00Z', ...extra,
+    id: 'm',
+    conversation_id: 'A',
+    sender_type: 'agent',
+    content_type: 'text',
+    content_text: 'hola',
+    status: 'sent',
+    created_at: '2026-12-16T12:00:00Z',
+    ...extra,
   }) as Message;
 const actions = { onRetry: vi.fn(), onEdit: vi.fn(), onDiscard: vi.fn() };
 const show = (extra: Partial<OutgoingMessage>, props = {}) =>
@@ -21,8 +27,11 @@ const show = (extra: Partial<OutgoingMessage>, props = {}) =>
 
 describe('author and delivery without relying on side or colour (A11Y-006)', () => {
   it.each([
-    ['sending', 'Enviando'], ['sent', 'Enviado'], ['delivered', 'Entregado'],
-    ['read', 'Leído'], ['failed', 'No entregado'],
+    ['sending', 'Enviando'],
+    ['sent', 'Enviado'],
+    ['delivered', 'Entregado'],
+    ['read', 'Leído'],
+    ['failed', 'No entregado'],
   ] as const)('%s reads «%s»', (status, label) => {
     show({ status });
     expect(screen.getByText('Ana:', { exact: false })).toBeInTheDocument();
@@ -44,13 +53,24 @@ describe('author and delivery without relying on side or colour (A11Y-006)', () 
 
 describe('why Meta did not deliver it', () => {
   it('in our words for the frequent codes', () => {
-    show({ status: 'failed', error_code: 131047, error_title: 'Re-engagement message' });
+    show({
+      status: 'failed',
+      error_code: 131047,
+      error_title: 'Re-engagement message',
+    });
     expect(screen.getByText(/pasaron más de 24 horas/)).toBeVisible();
     expect(screen.queryByText(/Re-engagement/)).toBeNull();
   });
   it('quoting it for the rest', () => {
-    show({ status: 'failed', error_code: 131053, error_title: 'Media upload error', error_details: 'Too big' });
-    expect(screen.getByText(/WhatsApp respondió: Media upload error: Too big/)).toBeVisible();
+    show({
+      status: 'failed',
+      error_code: 131053,
+      error_title: 'Media upload error',
+      error_details: 'Too big',
+    });
+    expect(
+      screen.getByText(/WhatsApp respondió: Media upload error: Too big/)
+    ).toBeVisible();
   });
 });
 
@@ -61,7 +81,8 @@ describe('what can be done with a message that did not go out (UX-001)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
-    for (const action of Object.values(actions)) expect(action).toHaveBeenCalledOnce();
+    for (const action of Object.values(actions))
+      expect(action).toHaveBeenCalledOnce();
   });
 
   it('one that may have been delivered is not called failed, nor sent again with one tap', () => {
@@ -70,5 +91,24 @@ describe('what can be done with a message that did not go out (UX-001)', () => {
     expect(screen.queryByText('No entregado')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Editar' })).toBeVisible();
+  });
+});
+
+describe('un documento con un texto largo', () => {
+  const caption =
+    'aqui le envio,como le comente mi intención es desarrollar una marca con ustedes,por eso le adjunto las etiquetas';
+
+  it('lo parte en líneas para no ensanchar la burbuja', () => {
+    show({
+      content_type: 'document',
+      content_text: caption,
+      media_url: 'https://example.com/etiquetas.pdf',
+    });
+    const label = screen.getByText(caption);
+    // Una línea que no se corta fija el ancho mínimo de la burbuja y la saca
+    // del tope del 75 %; el texto tiene que poder cortarse en cualquier punto.
+    expect(label).not.toHaveClass('truncate');
+    expect(label).not.toHaveClass('whitespace-nowrap');
+    expect(label).toHaveClass('wrap-anywhere');
   });
 });
