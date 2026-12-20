@@ -73,6 +73,8 @@ export const SHELL_MESSAGES = [
   // The deal sheet and the reopen dialog say what happened to a sale's ad notice.
   'Conversions.deal',
   'Conversions.reason',
+  // «Vino del anuncio» en el panel del contacto del chat y en la página del contacto.
+  'Conversions.adOrigin',
   // Buttons-and-list editor, used by the inbox, automations and quick replies.
   'Interactive',
 ] as const;
