@@ -1,3 +1,9 @@
+import {
+  cancelUndoneConversions,
+  enqueueDealConversions,
+} from '@/lib/conversions/enqueue';
+import { log } from '@/lib/observability/log';
+
 export type DealSource = 'chat' | 'board' | 'form' | 'automation';
 
 export interface DealWonEvent {
@@ -48,19 +54,35 @@ export interface DealReopenedEvent {
   actorUserId: string | null;
 }
 
-/** Una venta quedó registrada. El plan 06 programa aquí su envío. */
-export async function onDealWon(event: DealWonEvent): Promise<void> {
-  void event;
+/** Un fallo del aviso a anuncios nunca impide cerrar, deshacer ni reabrir: la tarea programada lo recoge. */
+async function guarded(hook: string, run: () => Promise<unknown>) {
+  try {
+    await run();
+  } catch (error) {
+    log.error('conversions.hook_failed', { code: hook, error });
+  }
 }
-/** Un cierre (ganado o perdido) se deshizo dentro del plazo. */
+
+/** Una venta quedó registrada: se anota su aviso a anuncios. Sale tras el plazo de deshacer. */
+export async function onDealWon(event: DealWonEvent): Promise<void> {
+  await guarded('onDealWon', () =>
+    enqueueDealConversions(event.accountId, event.dealId)
+  );
+}
+/** Un cierre (ganado o perdido) se deshizo dentro del plazo: su aviso ya no sale. */
 export async function onDealCloseUndone(event: DealUndoneEvent): Promise<void> {
-  void event;
+  if (event.action !== 'won') return;
+  await guarded('onDealCloseUndone', () =>
+    cancelUndoneConversions(event.accountId, event.transitionId)
+  );
 }
 /** El botón Cotizando movió o creó un negocio en la etapa de Cotizando. */
 export async function onDealQuoting(event: DealQuotingEvent): Promise<void> {
-  void event;
+  await guarded('onDealQuoting', () =>
+    enqueueDealConversions(event.accountId, event.dealId)
+  );
 }
-/** Un negocio cerrado volvió a estar abierto pasado el plazo de deshacer. */
+/** Un negocio cerrado volvió a estar abierto pasado el plazo de deshacer. Lo pendiente lo resuelve la reserva al mirar el negocio. */
 export async function onDealReopened(event: DealReopenedEvent): Promise<void> {
   void event;
 }

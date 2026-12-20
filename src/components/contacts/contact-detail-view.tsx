@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useAiSummaryNote } from '@/hooks/use-ai-summary-note';
+import { AdOrigin } from './ad-origin';
 import { CommercialMemory } from './commercial-memory';
 import { AiSummaryNoteCard } from './ai-summary-note';
 import { tagStyle } from './tag-style';
@@ -507,6 +508,7 @@ export function ContactDetailView({
                       </span>
                     )}
                   </div>
+                  <AdOrigin contactId={contact.id} className="mt-1.5" />
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">

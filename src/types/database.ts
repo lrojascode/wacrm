@@ -2907,6 +2907,146 @@ export type Database = {
           }
         ]
       }
+      conversion_events: {
+        Row: {
+          id: string
+          account_id: string
+          destination: string
+          event_name: string
+          event_id: string
+          transition_id: string
+          deal_id: string | null
+          attribution_event_id: string | null
+          value: number | null
+          currency: string | null
+          is_new_customer: boolean | null
+          occurred_at: string
+          status: string
+          reason: string | null
+          detail: string | null
+          window_days: number | null
+          attempts: number
+          next_attempt_at: string
+          deadline_at: string
+          lease_token: string | null
+          lease_until: string | null
+          dispatched_at: string | null
+          test_event: boolean
+          request_body: Json | null
+          response_body: Json | null
+          http_status: number | null
+          error_code: number | null
+          error_subcode: number | null
+          provider_trace: string | null
+          retried_by: string | null
+          retried_at: string | null
+          created_at: string
+          sent_at: string | null
+          finished_at: string | null
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          destination: string
+          event_name: string
+          event_id: string
+          transition_id: string
+          deal_id?: string | null
+          attribution_event_id?: string | null
+          value?: number | null
+          currency?: string | null
+          is_new_customer?: boolean | null
+          occurred_at: string
+          status?: string
+          reason?: string | null
+          detail?: string | null
+          window_days?: number | null
+          attempts?: number
+          next_attempt_at: string
+          deadline_at: string
+          lease_token?: string | null
+          lease_until?: string | null
+          dispatched_at?: string | null
+          test_event?: boolean
+          request_body?: Json | null
+          response_body?: Json | null
+          http_status?: number | null
+          error_code?: number | null
+          error_subcode?: number | null
+          provider_trace?: string | null
+          retried_by?: string | null
+          retried_at?: string | null
+          created_at?: string
+          sent_at?: string | null
+          finished_at?: string | null
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          destination?: string
+          event_name?: string
+          event_id?: string
+          transition_id?: string
+          deal_id?: string | null
+          attribution_event_id?: string | null
+          value?: number | null
+          currency?: string | null
+          is_new_customer?: boolean | null
+          occurred_at?: string
+          status?: string
+          reason?: string | null
+          detail?: string | null
+          window_days?: number | null
+          attempts?: number
+          next_attempt_at?: string
+          deadline_at?: string
+          lease_token?: string | null
+          lease_until?: string | null
+          dispatched_at?: string | null
+          test_event?: boolean
+          request_body?: Json | null
+          response_body?: Json | null
+          http_status?: number | null
+          error_code?: number | null
+          error_subcode?: number | null
+          provider_trace?: string | null
+          retried_by?: string | null
+          retried_at?: string | null
+          created_at?: string
+          sent_at?: string | null
+          finished_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversion_events_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversion_events_attribution_event_id_fkey"
+            columns: ["attribution_event_id"]
+            isOneToOne: false
+            referencedRelation: "attribution_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversion_events_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversion_events_transition_id_fkey"
+            columns: ["transition_id"]
+            isOneToOne: false
+            referencedRelation: "deal_transitions"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       cron_heartbeats: {
         Row: {
           name: string
@@ -3728,6 +3868,68 @@ export type Database = {
             columns: ["reply_to_message_id"]
             isOneToOne: false
             referencedRelation: "messages"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      meta_conversion_settings: {
+        Row: {
+          account_id: string
+          enabled: boolean
+          enabled_at: string | null
+          dataset_id: string | null
+          dataset_source: string | null
+          access_token_encrypted: string | null
+          test_event_code: string | null
+          attribution_window_days: number
+          qualified_lead_enabled: boolean
+          qualified_lead_enabled_at: string | null
+          last_check_at: string | null
+          last_check_code: string | null
+          updated_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          enabled?: boolean
+          enabled_at?: string | null
+          dataset_id?: string | null
+          dataset_source?: string | null
+          access_token_encrypted?: string | null
+          test_event_code?: string | null
+          attribution_window_days?: number
+          qualified_lead_enabled?: boolean
+          qualified_lead_enabled_at?: string | null
+          last_check_at?: string | null
+          last_check_code?: string | null
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          enabled?: boolean
+          enabled_at?: string | null
+          dataset_id?: string | null
+          dataset_source?: string | null
+          access_token_encrypted?: string | null
+          test_event_code?: string | null
+          attribution_window_days?: number
+          qualified_lead_enabled?: boolean
+          qualified_lead_enabled_at?: string | null
+          last_check_at?: string | null
+          last_check_code?: string | null
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meta_conversion_settings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "accounts"
             referencedColumns: ["id"]
           }
         ]
@@ -4750,6 +4952,34 @@ export type Database = {
         Args: { p_contact_ids: string[] }
         Returns: Json
       }
+      conversion_cancel_undone: {
+        Args: { p_account: string; p_transition: string }
+        Returns: number
+      }
+      conversion_claim_due: {
+        Args: { p_lease_seconds?: number }
+        Returns: Database["public"]["Tables"]["conversion_events"]["Row"][]
+      }
+      conversion_finish: {
+        Args: { p_id: string; p_token: string; p_outcome: string; p_reason?: string; p_detail?: string; p_retry_seconds?: number; p_attribution?: string; p_window_days?: number; p_response?: Json; p_http_status?: number; p_error_code?: number; p_error_subcode?: number; p_trace?: string }
+        Returns: string
+      }
+      conversion_mark_dispatched: {
+        Args: { p_id: string; p_token: string; p_attribution: string; p_request: Json; p_test?: boolean; p_window_days?: number }
+        Returns: boolean
+      }
+      conversion_notify_owner: {
+        Args: { p_event: string }
+        Returns: undefined
+      }
+      conversion_recover_stale: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      conversion_retry: {
+        Args: { p_account: string; p_id: string; p_actor: string }
+        Returns: string
+      }
       create_quick_reply: {
         Args: { p_account: string; p_user: string; p_title: string; p_kind: string; p_content?: string; p_payload?: Json; p_shortcut?: string; p_attachment?: Json }
         Returns: Database["public"]["Tables"]["quick_replies"]["Row"]
@@ -4969,6 +5199,10 @@ export type Database = {
       message_status_advances: {
         Args: { p_from: string; p_to: string }
         Returns: boolean
+      }
+      meta_conversion_enqueue: {
+        Args: { p_account?: string; p_deal?: string }
+        Returns: number
       }
       next_ai_summary_deadline: {
         Args: { after_time: string; daily_time: string; time_zone: string }

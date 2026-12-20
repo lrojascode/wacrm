@@ -102,6 +102,12 @@ describe('state of the installation', () => {
     ).toEqual(['queue_stuck:scheduled-messages']);
   });
 
+  it('avisa cuando quedan ventas a anuncios vencidas pese a que el cron ejecuta', () => {
+    expect(
+      codes(healthy({ conversions: { oldest_pending_at: ago(9) } }))
+    ).toEqual(['queue_stuck:conversions']);
+  });
+
   it('says that the bridge of the previous version is still open, without failing', () => {
     const health = evaluate(
       { ...healthy(), compat_bridge_open: true },

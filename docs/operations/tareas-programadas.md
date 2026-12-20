@@ -8,6 +8,7 @@ Todas usan el mismo encabezado, `x-cron-secret`, con el valor de `AUTOMATION_CRO
 |---|---|---|
 | `GET /api/jobs/cron` | `* * * * *` | Termina lo que quedó en la cola tras un reinicio, los reintentos y los trabajos con fecha |
 | `GET /api/automations/cron` | `* * * * *` | Reanuda los pasos «esperar» y reabre los chats pospuestos |
+| `GET /api/conversions/cron` | `* * * * *` | Envía a Meta las ventas ganadas de las empresas que lo activaron. Sin ella no se envía ninguna y, pasados 7 días, ya no se pueden enviar |
 | `GET /api/scheduled-messages/cron` | `* * * * *` | Envía los mensajes programados vencidos. En producción el cron debe haber ejecutado recientemente para aceptar nuevas programaciones. |
 | `POST /api/calls/cron` | `* * * * *` | Escala llamadas, cierra las perdidas y transcribe |
 | `GET /api/ai/summary/cron` | `* * * * *` | Genera resúmenes y completa la base de conocimiento |

@@ -240,6 +240,40 @@ export const ROUTES: Record<string, RouteCase> = {
   'ads/sync#POST': { access: owner },
   'ads/sync#GET': { access: 'cron' },
 
+  // --- Ventas a anuncios
+  'conversions/meta/settings#GET': { access: owner },
+  'conversions/meta/settings#PUT': {
+    access: owner,
+    call: () => ({ body: { attribution_window_days: 7 } }),
+  },
+  'conversions/meta/dataset#POST': {
+    access: owner,
+    call: async (own) => {
+      await must(
+        service
+          .from('whatsapp_config')
+          .update({ waba_id: '100000000000001' })
+          .eq('account_id', own.company.accountId)
+          .select('id')
+      );
+      return { body: {} };
+    },
+    meta: () => Response.json({ id: '900000000000001' }),
+  },
+  'conversions/meta/check#POST': {
+    access: owner,
+    meta: () => Response.json({ id: '900000000000001' }),
+  },
+  'conversions/events#GET': { access: owner },
+  'conversions/events/[id]/retry#POST': {
+    access: owner,
+    call: byId((r) => r.conversionToRetry()),
+  },
+  'deals/[id]/conversions#GET': {
+    access: { role: 'viewer', permission: 'pipeline.read' },
+    call: byId((r) => r.closedDeal()),
+  },
+
   // --- IA
   'ai/autoreply/[conversationId]#POST': {
     access: agent,
@@ -380,6 +414,7 @@ export const ROUTES: Record<string, RouteCase> = {
   'backup/cron#GET': { access: 'cron' },
   'jobs/cron#GET': { access: 'cron' },
   'scheduled-messages/cron#GET': { access: 'cron' },
+  'conversions/cron#GET': { access: 'cron' },
   'maintenance/cron#GET': { access: 'cron' },
   'health#GET': {
     access: { open: 'Comprobación de salud: solo un estado', stranger: 200 },

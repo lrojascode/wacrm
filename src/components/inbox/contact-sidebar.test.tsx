@@ -25,6 +25,7 @@ vi.mock('@/components/ui/scroll-area', () => ({
     </div>
   ),
 }));
+vi.mock('@/components/contacts/ad-origin', () => ({ AdOrigin: () => null }));
 vi.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ accountId: 'account', isViewer: false }),
 }));

@@ -107,6 +107,7 @@ export function evaluate(
     ['scheduled-messages', beats.get('scheduled-messages')?.oldest_pending_at],
     ['ai-summary', snapshot.summaries_due.oldest],
     ['jobs', beats.get('jobs')?.oldest_pending_at],
+    ['conversions', beats.get('conversions')?.oldest_pending_at],
   ];
   for (const [name, oldest] of queues) {
     if (oldest && minutesSince(oldest, snapshot.now) >= STUCK_MINUTES) {

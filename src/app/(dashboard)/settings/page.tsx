@@ -93,6 +93,13 @@ const AdsSettings = dynamic(
   () => import('@/components/settings/ads-settings').then((m) => m.AdsSettings),
   { loading }
 );
+const ConversionsSettings = dynamic(
+  () =>
+    import('@/components/settings/conversions-settings').then(
+      (m) => m.ConversionsSettings
+    ),
+  { loading }
+);
 const CallsSettings = dynamic(
   () =>
     import('@/components/settings/calls-settings').then((m) => m.CallsSettings),
@@ -207,6 +214,7 @@ function SettingsPageInner() {
     fields: <FieldsAndTagsPanel />,
     deals: <DealsSettings />,
     ads: <AdsSettings />,
+    conversions: <ConversionsSettings />,
     members: <MembersTab />,
     calls: <CallsSettings />,
     permissions: <WorkspacePermissionsPanel />,

@@ -1,7 +1,7 @@
 // Test-process transport only: never imported by application source/builds.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
-import { META_CALL_LOG } from './meta-call-log.mjs';
+import { META_CALL_LOG, META_CONVERSIONS_LOG } from './meta-call-log.mjs';
 import { makeViewerTestPdf } from './pdf-fixture.mjs';
 const originalFetch = globalThis.fetch;
 
@@ -11,11 +11,61 @@ function summaryFixtureText(body) {
   if (model !== 'e2e-summary-check') return null;
   const parts = messages.flatMap(({ role, content }) => {
     if (role === 'system') return [];
-    return typeof content === 'string' ? [{ type: 'text', text: content }] : content;
+    return typeof content === 'string'
+      ? [{ type: 'text', text: content }]
+      : content;
   });
-  const hasEarlyMessage = parts.some((part) => part.text?.includes('E2E-ACUERDO-ANTIGUO'));
-  const hasPdf = parts.some((part) => part.file?.file_data?.startsWith('data:application/pdf;base64,'));
+  const hasEarlyMessage = parts.some((part) =>
+    part.text?.includes('E2E-ACUERDO-ANTIGUO')
+  );
+  const hasPdf = parts.some((part) =>
+    part.file?.file_data?.startsWith('data:application/pdf;base64,')
+  );
   return `Historial antiguo: ${hasEarlyMessage ? 'sí' : 'no'}. PDF: ${hasPdf ? 'sí' : 'no'}.`;
+}
+
+/**
+ * Conversions API for business messaging, and the dataset of a WhatsApp account.
+ * The cents of the amount choose the answer, to try each path by hand:
+ * .01 token, .02 temporary, .03 invalid, .04 no answer. Anything else is accepted.
+ */
+async function conversionsDouble(url, init) {
+  if (url.pathname.endsWith('/dataset'))
+    return Response.json({ id: '900000000000001' });
+  if (!url.pathname.endsWith('/events')) return null;
+  const body = JSON.parse(init.body);
+  appendFileSync(META_CONVERSIONS_LOG, `${JSON.stringify(body)}\n`);
+  const cents =
+    Math.round((body.data?.[0]?.custom_data?.value ?? 0) * 100) % 100;
+  const fail = (status, code) =>
+    Response.json(
+      {
+        error: {
+          message: 'e2e',
+          type: 'OAuthException',
+          code,
+          fbtrace_id: 'e2e',
+        },
+      },
+      { status }
+    );
+  if (cents === 1) return fail(401, 190);
+  if (cents === 2) return fail(500, 2);
+  if (cents === 3) return fail(400, 100);
+  if (cents === 4) {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(resolve, 20_000);
+      init.signal?.addEventListener('abort', () => {
+        clearTimeout(timer);
+        reject(init.signal.reason);
+      });
+    });
+  }
+  return Response.json({
+    events_received: body.data.length,
+    messages: [],
+    fbtrace_id: `e2e-${randomUUID()}`,
+  });
 }
 
 /** WhatsApp Calling API. Numbers ending in 00 have not authorized calls. */
@@ -25,7 +75,10 @@ function callDouble(url, init) {
     return Response.json({
       messaging_product: 'whatsapp',
       permission: allowed
-        ? { status: 'temporary', expiration_time: Math.floor(Date.now() / 1000) + 3600 }
+        ? {
+            status: 'temporary',
+            expiration_time: Math.floor(Date.now() / 1000) + 3600,
+          }
         : { status: 'no_permission' },
       actions: [{ action_name: 'start_call', can_perform_action: allowed }],
     });
@@ -41,7 +94,10 @@ function callDouble(url, init) {
     );
   }
   if (url.searchParams.get('fields')?.includes('display_phone_number')) {
-    return Response.json({ id: 'e2e-phone-number', display_phone_number: '+51 900 000 000' });
+    return Response.json({
+      id: 'e2e-phone-number',
+      display_phone_number: '+51 900 000 000',
+    });
   }
   return null;
 }
@@ -65,6 +121,8 @@ if (process.env.E2E_PROVIDER_MOCKS === '1') {
     )
       throw new Error('Provider doubles require a loopback Supabase');
     if (url.hostname === 'graph.facebook.com') {
+      const conversions = await conversionsDouble(url, init);
+      if (conversions) return conversions;
       const call = callDouble(url, init);
       if (call) return call;
       const mediaId = url.pathname.split('/').at(-1);
@@ -84,12 +142,22 @@ if (process.env.E2E_PROVIDER_MOCKS === '1') {
       url.hostname === 'lookaside.fbsbx.com' &&
       url.pathname.startsWith('/e2e-viewer-pdf-')
     ) {
-      if (url.pathname.endsWith('-missing')) return new Response(null, { status: 404 });
-      return new Response(makeViewerTestPdf(), { headers: { 'Content-Type': 'application/pdf' } });
+      if (url.pathname.endsWith('-missing'))
+        return new Response(null, { status: 404 });
+      return new Response(makeViewerTestPdf(), {
+        headers: { 'Content-Type': 'application/pdf' },
+      });
     }
     if (url.hostname === 'api.openai.com') {
       return Response.json({
-        choices: [{ message: { content: summaryFixtureText(init?.body) ?? 'Borrador IA de prueba local' } }],
+        choices: [
+          {
+            message: {
+              content:
+                summaryFixtureText(init?.body) ?? 'Borrador IA de prueba local',
+            },
+          },
+        ],
         usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
       });
     }
