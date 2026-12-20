@@ -1,9 +1,9 @@
 -- ============================================================
 -- CRM — ventas a anuncios
--- Migration 096.
+-- Migration 097.
 --
 -- GENERATED FILE — do not edit. Regenerate with:
---   ./scripts/deploy/bundle-migrations.sh docs/deploy/ad-conversions.sql 096
+--   ./scripts/deploy/bundle-migrations.sh docs/deploy/ad-conversions.sql 097
 --
 -- HOW TO APPLY
 --   1. Supabase Cloud -> SQL Editor -> New query.
@@ -30,12 +30,12 @@
 
 
 -- ############################################################
--- ##  096_ad_conversions.sql
+-- ##  097_ad_conversions.sql
 -- ############################################################
 
 BEGIN;
 -- ============================================================
--- 096_ad_conversions
+-- 097_ad_conversions
 --
 -- Una venta ganada puede avisarse a la plataforma de anuncios que trajo al
 -- cliente. Nace apagado: sin ajustes guardados no cambia nada.
@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS public.meta_conversion_settings (
 );
 
 COMMENT ON TABLE public.meta_conversion_settings IS
-  'Envío de ventas a Meta por empresa (096). Apagado si no hay fila. Lo lee y lo escribe el servidor.';
+  'Envío de ventas a Meta por empresa (097). Apagado si no hay fila. Lo lee y lo escribe el servidor.';
 COMMENT ON COLUMN public.meta_conversion_settings.access_token_encrypted IS
   'Token propio para eventos, cifrado como el de WhatsApp. Nulo: se usa el de WhatsApp.';
 COMMENT ON COLUMN public.meta_conversion_settings.test_event_code IS
@@ -177,7 +177,7 @@ CREATE TABLE IF NOT EXISTS public.conversion_events (
 );
 
 COMMENT ON TABLE public.conversion_events IS
-  'Avisos de ventas a plataformas de anuncios (096): uno por fila, se haya enviado o no. La tabla es la cola. Solo servidor.';
+  'Avisos de ventas a plataformas de anuncios (097): uno por fila, se haya enviado o no. La tabla es la cola. Solo servidor.';
 COMMENT ON COLUMN public.conversion_events.request_body IS
   'Lo que se envió, con el identificador de clic recortado. Nunca el token.';
 COMMENT ON COLUMN public.conversion_events.dispatched_at IS
@@ -604,7 +604,7 @@ END;
 $$;
 
 INSERT INTO public.schema_release (version, bundle)
-VALUES ('096', 'supabase/migrations/096_ad_conversions.sql')
+VALUES ('097', 'supabase/migrations/097_ad_conversions.sql')
 ON CONFLICT (version) DO NOTHING;
 
 NOTIFY pgrst, 'reload schema';
@@ -636,5 +636,5 @@ REVOKE ALL ON TABLE public.schema_release FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON TABLE public.schema_release TO service_role;
 
 INSERT INTO public.schema_release (version, bundle) VALUES
-  ('096', 'docs/deploy/ad-conversions.sql')
+  ('097', 'docs/deploy/ad-conversions.sql')
 ON CONFLICT (version) DO NOTHING;

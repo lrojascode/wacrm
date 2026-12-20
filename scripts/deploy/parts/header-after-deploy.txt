@@ -1,0 +1,19 @@
+--
+-- COMO SE APLICA: DESPUES de desplegar, al reves que los demas
+--   1. Primero se une el PR y se despliega el codigo nuevo. Ese codigo no
+--      necesita esta migracion: /api/health no falla mientras falte
+--      (AFTER_DEPLOY en src/lib/observability/schema.ts).
+--   2. Cuando el codigo nuevo lleve en produccion el tiempo que pida su
+--      guia (docs/deploy/README.md), en una ventana tranquila:
+--      Supabase Cloud -> SQL Editor -> New query, pegar este archivo
+--      entero y ejecutarlo.
+--   3. Ejecutar docs/deploy/check-applied.sql: su fila debe salir APPLIED.
+--
+-- Aplicarlo antes de desplegar puede bloquear acciones de la version
+-- anterior de la aplicacion, que todavia no sigue la regla nueva.
+--
+-- Reejecutable: no duplica nada ni reescribe el registro.
+--
+-- SI EL EDITOR DA UN ERROR DE SINTAXIS SIN SENTIDO
+--   Es su separador de sentencias, no el SQL. Ejecuta el archivo por
+--   tramos: cada banner `-- ####` empieza una migracion.

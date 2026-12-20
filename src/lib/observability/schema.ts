@@ -14,7 +14,7 @@ const FIRST_REGISTERED = '070'
  * Applied after deploying the code, sometimes much later. Their absence is
  * reported, but does not hold a deployment back.
  */
-const AFTER_DEPLOY = new Set(['072', '074', '082'])
+const AFTER_DEPLOY = new Set(['072', '074', '082', '096'])
 
 export interface SchemaReport {
   /** Null: the files are not in this image, so nothing can be compared. */

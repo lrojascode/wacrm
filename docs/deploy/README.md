@@ -44,7 +44,7 @@ para construir y probar esta entrega, igual que en CI.
 
 ### `full-install.sql` — instalación nueva
 
-Contiene las migraciones 001 a 096 en orden, en un solo archivo. Es lo
+Contiene las migraciones 001 a 097 en orden, en un solo archivo. Es lo
 que hay que correr cuando se levanta el CRM en una cuenta de Supabase nueva:
 otro cliente, otro entorno, una migración de proveedor.
 
@@ -70,12 +70,35 @@ Aplica `quick-reply-attachments.sql` (095) antes de desplegar el código. La apl
 funcionando con ella: no escribe las columnas nuevas y su llamada a `create_quick_reply` sigue siendo
 válida. Después, `check-applied.sql` debe mostrar la 095 como `APPLIED`.
 
-## Ventas a anuncios (096)
+## Protección del cierre de negocios (096): después de desplegar
 
-Aplica `ad-conversions.sql` (096) antes de desplegar el código. Solo añade: dos tablas nuevas
+`deal-closing-strict.sql` (096) es de las que se aplican **después** de desplegar el código, como la
+072, la 074 y la 082: la aplicación anterior cierra negocios desde el navegador y esta migración se lo
+impide. El orden es el contrario al de las demás:
+
+1. Se une el PR y se despliega. El código no necesita la migración, y `/api/health` solo la avisa como
+   pendiente (no retiene el despliegue).
+2. Los cierres por el servidor (partes 4 y 5) llevan desplegados al menos un día y el equipo ha recargado
+   la aplicación. Si una instalación anterior sigue usando esta misma base (el puente de compatibilidad
+   de [wacrm-next.md](wacrm-next.md) sigue abierto), allí dejará de poder cerrarse un negocio: aplica la
+   096 cuando esa instalación esté apagada, o después de avisar a quienes la usan.
+3. En una ventana tranquila, pega `deal-closing-strict.sql` en el editor SQL.
+4. `check-applied.sql` debe mostrar «096 deal closing strict» como `APPLIED` y registrada.
+5. Prueba inmediata: marcar Ganado y Deshacer en un chat de prueba.
+
+Vuelta atrás (una línea, en caliente; la función puede quedarse):
+
+```sql
+DROP TRIGGER IF EXISTS guard_deal_writes ON public.deals;
+DELETE FROM public.schema_release WHERE version = '096';
+```
+
+## Ventas a anuncios (097)
+
+Aplica `ad-conversions.sql` (097) antes de desplegar el código. Solo añade: dos tablas nuevas
 (`meta_conversion_settings` y `conversion_events`), el aviso `conversion_failed` y ocho funciones, todo
-apagado mientras no haya ajustes guardados. Necesita la 094. Después, `check-applied.sql` debe mostrar
-la 096 como `APPLIED`, y `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname =
+apagado mientras no haya ajustes guardados. Necesita la 094; es independiente de la 096. Después, `check-applied.sql` debe mostrar
+la 097 como `APPLIED`, y `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname =
 'notifications_type_check';` debe contener `conversion_failed` y `scheduled_message_failed`.
 
 ### El registro de aplicación
