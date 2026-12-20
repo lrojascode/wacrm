@@ -4000,6 +4000,11 @@ export type Database = {
           created_at: string
           updated_at: string
           shortcut: string | null
+          attachment_path: string | null
+          attachment_kind: string | null
+          attachment_filename: string | null
+          attachment_mime: string | null
+          attachment_size: number | null
         }
         Insert: {
           id?: string
@@ -4012,6 +4017,11 @@ export type Database = {
           created_at?: string
           updated_at?: string
           shortcut?: string | null
+          attachment_path?: string | null
+          attachment_kind?: string | null
+          attachment_filename?: string | null
+          attachment_mime?: string | null
+          attachment_size?: number | null
         }
         Update: {
           id?: string
@@ -4024,6 +4034,11 @@ export type Database = {
           created_at?: string
           updated_at?: string
           shortcut?: string | null
+          attachment_path?: string | null
+          attachment_kind?: string | null
+          attachment_filename?: string | null
+          attachment_mime?: string | null
+          attachment_size?: number | null
         }
         Relationships: [
           {
@@ -4736,7 +4751,7 @@ export type Database = {
         Returns: Json
       }
       create_quick_reply: {
-        Args: { p_account: string; p_user: string; p_title: string; p_kind: string; p_content?: string; p_payload?: Json; p_shortcut?: string }
+        Args: { p_account: string; p_user: string; p_title: string; p_kind: string; p_content?: string; p_payload?: Json; p_shortcut?: string; p_attachment?: Json }
         Returns: Database["public"]["Tables"]["quick_replies"]["Row"]
       }
       currency_code: {

@@ -523,7 +523,9 @@ WITH checks AS (
     EXISTS (SELECT 1 FROM information_schema.columns
             WHERE table_schema = 'public' AND table_name = 'quick_replies' AND column_name = 'shortcut')
       AND to_regclass('public.quick_replies_account_shortcut_key') IS NOT NULL
-      AND to_regprocedure('public.create_quick_reply(uuid, uuid, text, text, text, jsonb, text)') IS NOT NULL,
+      -- La 095 la sustituye por la misma con un parametro mas.
+      AND (to_regprocedure('public.create_quick_reply(uuid, uuid, text, text, text, jsonb, text)') IS NOT NULL
+        OR to_regprocedure('public.create_quick_reply(uuid, uuid, text, text, text, jsonb, text, jsonb)') IS NOT NULL),
     'supabase/migrations/090_quick_reply_shortcuts.sql'
   UNION ALL
   SELECT
@@ -553,6 +555,14 @@ WITH checks AS (
     to_regclass('public.deal_transitions') IS NOT NULL
       AND to_regprocedure('public.deal_close(uuid, uuid, uuid, text, uuid, uuid, uuid, uuid, numeric, text, uuid, text, text, boolean)') IS NOT NULL,
     'supabase/migrations/094_deal_closing.sql'
+  UNION ALL
+  SELECT
+    '095 quick reply attachments',
+    EXISTS (SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'quick_replies' AND column_name = 'attachment_path')
+      AND position('attachment_path' IN pg_get_functiondef('public.unused_chat_media(uuid, text[])'::regprocedure)) > 0
+      AND to_regprocedure('public.create_quick_reply(uuid, uuid, text, text, text, jsonb, text, jsonb)') IS NOT NULL,
+    'supabase/migrations/095_quick_reply_attachments.sql'
   UNION ALL
   SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la

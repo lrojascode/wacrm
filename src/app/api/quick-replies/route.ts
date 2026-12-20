@@ -5,8 +5,15 @@ import {
   toErrorResponse,
 } from '@/lib/auth/account';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { parseQuickReplyCreate } from '@/lib/quick-replies/input';
-import { quickReplyWriteError } from './errors';
+import {
+  NO_ATTACHMENT,
+  resolveAttachment,
+} from '@/lib/quick-replies/attachment-server';
+import {
+  checkFinalState,
+  parseQuickReplyCreate,
+} from '@/lib/quick-replies/input';
+import { quickReplyInputError, quickReplyWriteError } from './errors';
 
 // Quick replies — reusable snippets (plain text or a saved interactive
 // message) shared across the account. GET lists; POST creates. Mirrors
@@ -41,15 +48,26 @@ export async function POST(request: Request) {
     return toErrorResponse(err);
   }
 
-  const parsed = parseQuickReplyCreate(await request.json().catch(() => null));
-  if (!parsed.ok) {
-    return NextResponse.json(
-      { error: parsed.error, code: parsed.code, variables: parsed.variables },
-      { status: 400 }
-    );
-  }
+  const body: unknown = await request.json().catch(() => null);
+  const parsed = parseQuickReplyCreate(body);
+  if (!parsed.ok) return quickReplyInputError(parsed);
 
   const { row } = parsed;
+  const attachment = (body as { attachment?: unknown }).attachment;
+  const wantsAttachment = attachment !== undefined && attachment !== null;
+  const final = checkFinalState({
+    kind: row.kind,
+    text: row.content_text ?? null,
+    hasAttachment: wantsAttachment,
+  });
+  if (final) return quickReplyInputError(final);
+  let columns = NO_ATTACHMENT;
+  if (wantsAttachment) {
+    const resolved = await resolveAttachment(attachment, ctx.accountId);
+    if (!resolved.ok) return quickReplyInputError(resolved);
+    columns = resolved.columns;
+  }
+
   const { data, error } = await supabaseAdmin()
     .rpc('create_quick_reply', {
       p_account: ctx.accountId,
@@ -59,6 +77,15 @@ export async function POST(request: Request) {
       p_content: row.content_text ?? undefined,
       p_payload: row.interactive_payload ?? undefined,
       p_shortcut: row.shortcut ?? undefined,
+      p_attachment: columns.attachment_path
+        ? {
+            path: columns.attachment_path,
+            kind: columns.attachment_kind,
+            filename: columns.attachment_filename,
+            mime: columns.attachment_mime,
+            size: columns.attachment_size,
+          }
+        : undefined,
     })
     .single();
 

@@ -11,6 +11,13 @@ and polish.
 
 ## Sin publicar
 
+> **Requiere migración:** 095, antes de desplegar
+> ([docs/deploy](docs/deploy/README.md#adjuntos-de-respuestas-rápidas-095)).
+
+- Las respuestas rápidas de texto pueden llevar una imagen, un vídeo o un documento; el texto pasa a ser su pie.
+- El horario de atención admite un cierre temporal hasta una fecha, con aviso de cuándo se vuelve a abrir.
+- El chat y el panel del contacto muestran los botones Cotizando, Ganado y Perdido del negocio.
+
 - Busca mensajes en todos los chats y abre una coincidencia directamente desde los resultados.
 - Configura el horario de atención y prueba el aviso automático desde Ajustes.
 - Cierra, deshaz y reabre negocios desde el embudo.

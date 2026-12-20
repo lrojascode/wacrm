@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  FileText,
   Loader2,
   MessageSquare,
+  Paperclip,
   Pencil,
   Plus,
   Trash2,
@@ -42,7 +44,32 @@ import {
   normalizeShortcut,
   shortcutWhileTyping,
 } from '@/lib/quick-replies/shortcut';
+import {
+  ATTACHMENT_ACCEPT,
+  ATTACHMENT_FILENAME_MAX,
+  ATTACHMENT_MAX_BYTES,
+  QUICK_REPLY_MEDIA_BUCKET,
+  attachmentKindForMime,
+  attachmentOf,
+  safeUploadName,
+  type QuickReplyAttachmentKind,
+} from '@/lib/quick-replies/attachment';
+import { shrinkImage } from '@/lib/media/shrink-image';
+import {
+  deleteAccountMedia,
+  libraryMediaUrl,
+  uploadAccountMedia,
+} from '@/lib/storage/upload-media';
 import type { QuickReply, QuickReplyKind } from '@/types';
+
+interface DraftAttachment {
+  path: string;
+  kind: QuickReplyAttachmentKind;
+  filename: string;
+  size: number;
+  /** Uploaded in this dialog and not saved yet: discarding it deletes it. */
+  staged: boolean;
+}
 
 interface DraftState {
   id?: string;
@@ -51,6 +78,7 @@ interface DraftState {
   kind: QuickReplyKind;
   content_text: string;
   interactive_payload: InteractiveMessagePayload;
+  attachment: DraftAttachment | null;
 }
 
 function emptyDraft(): DraftState {
@@ -60,8 +88,11 @@ function emptyDraft(): DraftState {
     kind: 'text',
     content_text: '',
     interactive_payload: blankButtonsPayload(),
+    attachment: null,
   };
 }
+
+const megabytes = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
 
 export function QuickRepliesManager() {
   const canManage = useCan('send-messages');
@@ -72,6 +103,90 @@ export function QuickRepliesManager() {
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  /** Files uploaded in the open dialog and not saved: the browser deletes them. */
+  const stagedPaths = useRef(new Set<string>());
+  const draftRef = useRef<DraftState | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+
+  const discard = useCallback((path: string) => {
+    stagedPaths.current.delete(path);
+    void deleteAccountMedia(QUICK_REPLY_MEDIA_BUCKET, path).catch(() => {});
+  }, []);
+  const discardStaged = useCallback(() => {
+    for (const path of [...stagedPaths.current]) discard(path);
+  }, [discard]);
+  const closeDialog = useCallback(() => {
+    discardStaged();
+    draftRef.current = null;
+    setDraft(null);
+  }, [discardStaged]);
+  useEffect(() => discardStaged, [discardStaged]);
+
+  const setAttachment = (attachment: DraftAttachment | null) =>
+    setDraft((current) => (current ? { ...current, attachment } : current));
+
+  async function pickFile(file: File) {
+    const kind = attachmentKindForMime(file.type);
+    if (!kind) {
+      toast.error(t('attachmentTypeNotAllowed'));
+      return;
+    }
+    const max = ATTACHMENT_MAX_BYTES[kind];
+    const ready =
+      kind === 'image' && file.size > max ? await shrinkImage(file, max) : file;
+    if (ready.size > max) {
+      toast.error(
+        t('attachmentTooLarge', {
+          size: megabytes(ready.size),
+          max: Math.round(max / 1024 / 1024),
+        })
+      );
+      return;
+    }
+    setUploading(true);
+    let path: string;
+    try {
+      const upload = new File([ready], safeUploadName(file.name, ready.type), {
+        type: ready.type,
+      });
+      ({ path } = await uploadAccountMedia(QUICK_REPLY_MEDIA_BUCKET, upload));
+    } catch {
+      toast.error(t('attachmentUploadFailed'));
+      return;
+    } finally {
+      setUploading(false);
+    }
+    const current = draftRef.current;
+    // The dialog closed while it was uploading.
+    if (!current) {
+      void deleteAccountMedia(QUICK_REPLY_MEDIA_BUCKET, path).catch(() => {});
+      return;
+    }
+    stagedPaths.current.add(path);
+    // A saved file is left alone: the server lets it go when this is saved.
+    if (current.attachment?.staged) discard(current.attachment.path);
+    const attachment = {
+      path,
+      kind,
+      filename: file.name.slice(0, ATTACHMENT_FILENAME_MAX),
+      size: ready.size,
+      staged: true,
+    };
+    draftRef.current = { ...current, attachment };
+    setAttachment(attachment);
+  }
+
+  function removeAttachment() {
+    const current = draftRef.current?.attachment;
+    if (current?.staged) discard(current.path);
+    if (draftRef.current)
+      draftRef.current = { ...draftRef.current, attachment: null };
+    setAttachment(null);
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -101,10 +216,16 @@ export function QuickRepliesManager() {
       kind: qr.kind,
       content_text: qr.content_text ?? '',
       interactive_payload: qr.interactive_payload ?? blankButtonsPayload(),
+      attachment: (() => {
+        const saved = attachmentOf(qr);
+        return saved
+          ? { ...saved, size: qr.attachment_size ?? 0, staged: false }
+          : null;
+      })(),
     });
   };
 
-  const save = useCallback(async () => {
+  async function save() {
     if (!draft) return;
     const shortcut = normalizeShortcut(draft.shortcut) || null;
     const title = draft.title.trim() || shortcut;
@@ -117,8 +238,14 @@ export function QuickRepliesManager() {
       toast.error(t('nameTooLong', { max: maxTitle }));
       return;
     }
-    if (draft.kind === 'text' && !draft.content_text.trim()) {
-      toast.error(t('textRequired'));
+    const { caption: maxCaption } = QUICK_REPLY_LIMITS;
+    const file = draft.kind === 'text' ? draft.attachment : null;
+    if (draft.kind === 'text' && !file && !draft.content_text.trim()) {
+      toast.error(t('textOrAttachmentRequired'));
+      return;
+    }
+    if (file && draft.content_text.length > maxCaption) {
+      toast.error(t('captionTooLong', { max: maxCaption }));
       return;
     }
     if (draft.kind === 'text' && draft.content_text.length > maxText) {
@@ -135,7 +262,17 @@ export function QuickRepliesManager() {
             kind: 'interactive',
             interactive_payload: draft.interactive_payload,
           }
-        : { title, shortcut, kind: 'text', content_text: draft.content_text };
+        : {
+            title,
+            shortcut,
+            kind: 'text',
+            content_text: draft.content_text,
+            ...((draft.id || file) && {
+              attachment: file
+                ? { path: file.path, kind: file.kind, filename: file.filename }
+                : null,
+            }),
+          };
 
     setSaving(true);
     try {
@@ -172,13 +309,40 @@ export function QuickRepliesManager() {
           case 'text_too_long':
             toast.error(t('textTooLong', { max: maxText }));
             break;
+          case 'text_required':
+            toast.error(t('textOrAttachmentRequired'));
+            break;
+          case 'caption_too_long':
+            toast.error(t('captionTooLong', { max: maxCaption }));
+            break;
+          case 'attachment_not_found':
+            toast.error(t('attachmentMissing'));
+            if (file) removeAttachment();
+            break;
+          case 'attachment_type':
+            toast.error(t('attachmentTypeNotAllowed'));
+            break;
+          case 'attachment_too_large':
+            toast.error(
+              t('attachmentTooLarge', {
+                size: megabytes(file?.size ?? 0),
+                max: Math.round(
+                  ATTACHMENT_MAX_BYTES[file?.kind ?? 'document'] / 1024 / 1024
+                ),
+              })
+            );
+            break;
+          case 'invalid_attachment':
+            toast.error(t('attachmentUploadFailed'));
+            break;
           default:
             toast.error(tErrors(statusErrorKey(res.status)));
         }
         return;
       }
       toast.success(draft.id ? t('updated') : t('created'));
-      setDraft(null);
+      if (file) stagedPaths.current.delete(file.path);
+      closeDialog();
       invalidateQuickReplies();
       await load();
     } catch {
@@ -186,7 +350,7 @@ export function QuickRepliesManager() {
     } finally {
       setSaving(false);
     }
-  }, [draft, load, t, tErrors]);
+  }
 
   const remove = useCallback(
     async (id: string) => {
@@ -234,6 +398,8 @@ export function QuickRepliesManager() {
             >
               {qr.kind === 'interactive' ? (
                 <Zap className="text-primary mt-0.5 h-4 w-4 shrink-0" />
+              ) : attachmentOf(qr) ? (
+                <Paperclip className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />
               ) : (
                 <MessageSquare className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />
               )}
@@ -259,6 +425,12 @@ export function QuickRepliesManager() {
                     ? interactivePayloadPreviewText(qr.interactive_payload)
                     : qr.content_text}
                 </p>
+                {attachmentOf(qr) && (
+                  <p className="text-muted-foreground flex items-center gap-1 truncate text-xs">
+                    <Paperclip aria-hidden className="size-3 shrink-0" />
+                    {attachmentOf(qr)?.filename}
+                  </p>
+                )}
               </div>
               {canManage && (
                 <div className="flex shrink-0 gap-1">
@@ -284,7 +456,7 @@ export function QuickRepliesManager() {
         </ul>
       )}
 
-      <Dialog open={!!draft} onOpenChange={(o) => !o && setDraft(null)}>
+      <Dialog open={!!draft} onOpenChange={(o) => !o && closeDialog()}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{draft?.id ? t('editTitle') : t('new')}</DialogTitle>
@@ -353,12 +525,40 @@ export function QuickRepliesManager() {
                 />
               </div>
               {draft.kind === 'text' ? (
-                <QuickReplyVariableEditor
-                  value={draft.content_text}
-                  onChange={(content_text) =>
-                    setDraft({ ...draft, content_text })
-                  }
-                />
+                <>
+                  <QuickReplyVariableEditor
+                    value={draft.content_text}
+                    onChange={(content_text) =>
+                      setDraft({ ...draft, content_text })
+                    }
+                    caption={
+                      draft.attachment
+                        ? {
+                            placeholder: t('captionPlaceholder'),
+                            maxLength: QUICK_REPLY_LIMITS.caption,
+                          }
+                        : undefined
+                    }
+                  />
+                  <AttachmentField
+                    attachment={draft.attachment}
+                    uploading={uploading}
+                    onPick={() => fileInput.current?.click()}
+                    onRemove={removeAttachment}
+                  />
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept={ATTACHMENT_ACCEPT}
+                    className="hidden"
+                    data-testid="quick-reply-file"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = '';
+                      if (file) void pickFile(file);
+                    }}
+                  />
+                </>
               ) : (
                 <InteractiveBuilder
                   value={draft.interactive_payload}
@@ -370,17 +570,14 @@ export function QuickRepliesManager() {
             </div>
           )}
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDraft(null)}
-              disabled={saving}
-            >
+            <Button variant="outline" onClick={closeDialog} disabled={saving}>
               {t('cancel')}
             </Button>
             <Button
               onClick={save}
               disabled={
                 saving ||
+                uploading ||
                 (draft?.kind === 'text' &&
                   unknownVariables(draft.content_text).length > 0)
               }
@@ -417,5 +614,91 @@ function KindTab({
     >
       {label}
     </button>
+  );
+}
+
+function AttachmentField({
+  attachment,
+  uploading,
+  onPick,
+  onRemove,
+}: {
+  attachment: DraftAttachment | null;
+  uploading: boolean;
+  onPick: () => void;
+  onRemove: () => void;
+}) {
+  const t = useTranslations('Settings.quickReplies');
+  const url =
+    attachment && libraryMediaUrl(QUICK_REPLY_MEDIA_BUCKET, attachment.path);
+  return (
+    <div className="space-y-2">
+      <div>
+        <p className="text-sm font-medium">{t('attachment')}</p>
+        <p className="text-muted-foreground text-xs">{t('attachmentHint')}</p>
+      </div>
+      {attachment && url ? (
+        <div className="border-border bg-muted/40 flex items-start gap-3 rounded-lg border p-3">
+          {attachment.kind === 'image' ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={url}
+              alt={attachment.filename}
+              className="max-h-32 rounded-lg object-cover"
+            />
+          ) : attachment.kind === 'video' ? (
+            <video src={url} controls className="max-h-32 rounded-lg" />
+          ) : (
+            <FileText
+              aria-hidden
+              className="text-muted-foreground size-8 shrink-0"
+            />
+          )}
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="truncate text-sm">{attachment.filename}</p>
+            {attachment.size > 0 && (
+              <p className="text-muted-foreground text-xs">
+                {t('attachmentSize', { size: megabytes(attachment.size) })}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={uploading}
+                onClick={onPick}
+              >
+                {uploading && <Loader2 className="size-4 animate-spin" />}
+                {uploading ? t('attachmentUploading') : t('replaceFile')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={uploading}
+                onClick={onRemove}
+              >
+                {t('removeFile')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={uploading}
+          onClick={onPick}
+        >
+          {uploading ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Paperclip className="size-4" />
+          )}
+          {uploading ? t('attachmentUploading') : t('attachFile')}
+        </Button>
+      )}
+    </div>
   );
 }

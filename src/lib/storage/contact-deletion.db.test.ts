@@ -604,6 +604,7 @@ describe('archivos', () => {
       flujo: fileOf(a),
       automatizacion: fileOf(a),
       pendiente: fileOf(a),
+      adjunta: fileOf(a),
     };
     for (const path of Object.values(files))
       await send(ana.conversationId, urlOf(path));
@@ -634,6 +635,17 @@ describe('archivos', () => {
       title: 'r',
       kind: 'text',
       content_text: urlOf(files.rapida),
+    });
+    await add('quick_replies', {
+      ...authored,
+      title: 'a',
+      kind: 'text',
+      content_text: '',
+      attachment_path: files.adjunta,
+      attachment_kind: 'document',
+      attachment_filename: 'catalogo.pdf',
+      attachment_mime: 'application/pdf',
+      attachment_size: 10,
     });
     const flow = await add('flows', {
       ...authored,

@@ -19,9 +19,11 @@ import {
 interface Props {
   value: string;
   onChange: (value: string) => void;
+  /** With a file, the text is its caption. */
+  caption?: { placeholder: string; maxLength: number };
 }
 
-export function QuickReplyVariableEditor({ value, onChange }: Props) {
+export function QuickReplyVariableEditor({ value, onChange, caption }: Props) {
   const t = useTranslations('Settings.quickReplies');
   const labels = useTranslations('Inbox.quickReplyVariables');
   const composer = useTranslations('Inbox.composer');
@@ -63,8 +65,9 @@ export function QuickReplyVariableEditor({ value, onChange }: Props) {
         ref={textarea}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder={t('textPlaceholder')}
-        aria-label={t('textPlaceholder')}
+        placeholder={caption?.placeholder ?? t('textPlaceholder')}
+        aria-label={caption?.placeholder ?? t('textPlaceholder')}
+        maxLength={caption?.maxLength}
         aria-invalid={invalid.length ? true : undefined}
         className="bg-muted text-foreground min-h-28"
       />
