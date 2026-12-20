@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/card";
 import { useTranslations } from "next-intl";
 import { SettingsPanelHead } from "./settings-panel-head";
+import { LossReasonsSettings } from "./loss-reasons-settings";
 
 /**
  * Deals settings — account-wide default currency.
@@ -125,6 +126,7 @@ export function DealsSettings() {
           )}
         </CardContent>
       </Card>
+      <LossReasonsSettings />
     </section>
   );
 }

@@ -20,9 +20,15 @@ import {
   subscribeInboxRecovery,
   type InboxReadReceipt,
 } from '@/lib/inbox/read-queue';
+import { announceDealChange, subscribeDealChanges } from '@/lib/deals/events';
+import { subscribeInboxChannel } from '@/lib/inbox/realtime';
 import { forgetOtherWork } from '@/lib/inbox/draft-storage';
 import { latestPulse, subscribePulse } from '@/lib/inbox/pulse';
-import { InboxStore, type InboxState } from '@/lib/inbox/store';
+import {
+  InboxStore,
+  type DealListState,
+  type InboxState,
+} from '@/lib/inbox/store';
 import { mergeUnreadState, type UnreadState } from '@/lib/inbox/unread';
 import { createClient } from '@/lib/supabase/client';
 import type { Tag } from '@/types';
@@ -168,12 +174,14 @@ function InboxSync({ store }: { store: InboxStore }) {
   useEffect(() => {
     if (!active) return;
     if (!readPipeline) {
-      store.set({ stages: new Map() });
+      store.set({ stages: new Map(), dealStates: new Map() });
       return;
     }
     syncStages.current = () => {
       const asked = askedStages.current;
-      const contacts = store.getState().conversations.map((row) => row.contact_id);
+      const contacts = store
+        .getState()
+        .conversations.map((row) => row.contact_id);
       const ids = [...new Set(contacts)].filter((id) => id && !asked.has(id));
       if (!ids.length) return;
       for (const id of ids) asked.add(id);
@@ -183,6 +191,46 @@ function InboxSync({ store }: { store: InboxStore }) {
     };
     syncStages.current();
   }, [store, active, readPipeline, conversations]);
+
+  // Un negocio que cambia (aquí o en otra sesión) vuelve a pedir el estado de
+  // su contacto. Canal aparte del de la empresa: si falla, los mensajes siguen.
+  useEffect(() => {
+    if (!active || !readPipeline) return;
+    const refresh = (contactId: string | null) => {
+      if (contactId) askedStages.current.delete(contactId);
+      else askedStages.current.clear();
+      syncStages.current();
+    };
+    const stopLocal = subscribeDealChanges(refresh);
+    const onRow = (payload: { new?: { contact_id?: string | null } }) => {
+      const id = payload.new?.contact_id ?? null;
+      if (id) announceDealChange(id);
+    };
+    const filter = `account_id=eq.${store.accountId}`;
+    const stopRemote = subscribeInboxChannel(
+      createClient(),
+      `deals:${store.accountId}`,
+      (channel) =>
+        channel
+          .on(
+            'postgres_changes',
+            { event: 'INSERT', schema: 'public', table: 'deals', filter },
+            onRow
+          )
+          .on(
+            'postgres_changes',
+            { event: 'UPDATE', schema: 'public', table: 'deals', filter },
+            onRow
+          ),
+      () => {},
+      // Al reconectar pudo perderse algo: se vuelve a preguntar todo.
+      () => refresh(null)
+    );
+    return () => {
+      stopLocal();
+      stopRemote();
+    };
+  }, [store, active, readPipeline]);
 
   const previousPath = useRef(pathname);
   useEffect(() => {
@@ -273,16 +321,26 @@ async function loadInboxMeta(store: InboxStore, signal: AbortSignal) {
   ]);
 }
 
-/** The stage of the newest deal of each contact, by name. False if it failed. */
+/** El negocio que manda de cada contacto: etapa y estado. False si falló. */
 async function loadStages(store: InboxStore, contactIds: string[]) {
-  const { data, error } = await createClient().rpc('contact_stages', {
+  const { data, error } = await createClient().rpc('contact_deal_states', {
     p_contact_ids: contactIds,
   });
   if (error) return false;
   const stages = new Map(store.getState().stages);
-  for (const id of contactIds) stages.delete(id);
-  for (const [id, stage] of Object.entries((data ?? {}) as Record<string, string>))
-    stages.set(id, stage);
-  store.set({ stages });
+  const dealStates = new Map(store.getState().dealStates);
+  for (const id of contactIds) {
+    stages.delete(id);
+    dealStates.delete(id);
+  }
+  const rows = (data ?? {}) as Record<
+    string,
+    { stage: string; state: DealListState['state'] }
+  >;
+  for (const [id, deal] of Object.entries(rows)) {
+    stages.set(id, deal.stage);
+    dealStates.set(id, { state: deal.state, stage: deal.stage });
+  }
+  store.set({ stages, dealStates });
   return true;
 }

@@ -137,6 +137,17 @@ es idempotente.
 > rehacer políticas y restricciones— cuando lo que necesitas son las dos que
 > faltan.
 
+### 2.4 Bundles que se aplican DESPUÉS de desplegar
+
+Van junto a los de la 072, la 074 y la 082: el código nuevo funciona sin ellos, y `/api/health` los
+muestra como pendientes sin retener el despliegue. Hoy, además de esos:
+
+- `deal-closing-strict.sql` (096): impide que una sesión de navegador cierre o reabra un negocio. Solo
+  cuando el cierre por el servidor lleve al menos un día en producción y el equipo haya recargado la
+  aplicación. Después, `check-applied.sql` debe dar `APPLIED` en «096 deal closing strict» y se prueba
+  Ganado y Deshacer en un chat de prueba. Vuelta atrás: `DROP TRIGGER IF EXISTS guard_deal_writes ON
+  public.deals;`. Detalle en [README.md](README.md).
+
 ---
 
 ## 3. Verificación — `APPLIED` no es lo mismo que "funciona"

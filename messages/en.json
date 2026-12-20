@@ -1447,7 +1447,14 @@
       "vendorWon": "Won",
       "vendorConversion": "Win rate",
       "unassigned": "Unassigned",
-      "notAvailable": "n/a"
+      "notAvailable": "n/a",
+      "lossReasons": "Loss reasons",
+      "reason": "Reason",
+      "reasonDeals": "Deals",
+      "reasonThisMonth": "This month",
+      "reasonShare": "%",
+      "noReason": "No reason",
+      "archived": "(archived)"
     }
   },
   "Campaigns": {
@@ -1982,7 +1989,8 @@
         "selectStage": "Select a stage…",
         "selectPipelineFirst": "Select a pipeline first…",
         "unknownPipeline": "{id} (unknown pipeline)",
-        "unknownStage": "{id} (unknown stage)"
+        "unknownStage": "{id} (unknown stage)",
+        "stageClosesDeals": "{name} (closes deals: choose another stage)"
       },
       "templates": {
         "templateLabel": "Template",
@@ -3247,7 +3255,22 @@
       "save": "Save",
       "saving": "Saving...",
       "saveFailed": "Failed to save default currency",
-      "saveSuccess": "Default currency updated"
+      "saveSuccess": "Default currency updated",
+      "lossTitle": "Loss reasons",
+      "lossDesc": "The options offered when a deal is marked as lost. They're only used in your reports.",
+      "lossNamePlaceholder": "New reason",
+      "lossNameLabel": "Reason name",
+      "lossAdd": "Add",
+      "lossAllowsNote": "Ask for details",
+      "lossArchive": "Archive {name}",
+      "lossRestore": "Restore {name}",
+      "lossArchivedTitle": "Archived ({count})",
+      "lossDuplicate": "A reason with that name already exists",
+      "lossTooMany": "You already have 30 reasons. Archive one before adding another.",
+      "lossSaveFailed": "Couldn't save the reason",
+      "lossLoadFailed": "Couldn't load the reasons.",
+      "lossAdminOnly": "Only admins can change the reasons.",
+      "lossRetry": "Retry"
     },
     "ads": {
       "title": "Ad accounts",
@@ -3665,6 +3688,12 @@
     }
   },
   "Deals": {
+    "dot": {
+      "open": "Open deal: {stage}",
+      "quoting": "Deal: Quoting",
+      "won": "Deal: Won",
+      "lost": "Deal: Lost"
+    },
     "actions": {
       "noQuotingStage": "No stage is set for Quoting. An admin can choose it in Pipelines → Manage pipeline.",
       "noPipeline": "Create a pipeline with stages in Pipelines first.",

@@ -58,6 +58,17 @@ for m in "${MIGRATIONS[@]}"; do
 done
 PARTS="$(dirname "$0")/parts"
 
+# Las que se aplican con el codigo nuevo ya desplegado: la misma lista que
+# usa /api/health, para que la cabecera no diga lo contrario.
+AFTER_DEPLOY=$(sed -n "s/^const AFTER_DEPLOY = new Set(\[\(.*\)\])$/\1/p" \
+  "$(dirname "$0")/../../src/lib/observability/schema.ts" | tr -d "' " | tr ',' '\n')
+all_after_deploy() {
+  [ -n "$AFTER_DEPLOY" ] || return 1
+  for m in "${MIGRATIONS[@]}"; do
+    printf '%s\n' "$AFTER_DEPLOY" | grep -qx "$m" || return 1
+  done
+}
+
 {
   # The dynamic lines are echoed rather than interpolated into the
   # heredoc below, which stays quoted on purpose: its body contains
@@ -73,6 +84,8 @@ PARTS="$(dirname "$0")/parts"
     if has 001; then cat "$PARTS/header-full-install.txt"; else cat "$PARTS/header-next.txt"; fi
   elif [ "${MIGRATIONS[*]}" = 060 ]; then
     cat "$PARTS/header-role.txt"
+  elif all_after_deploy; then
+    cat "$PARTS/header-after-deploy.txt"
   else
   cat <<'HEADER'
 --

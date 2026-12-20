@@ -18,6 +18,56 @@ export interface DealGroup {
   closed_this_month: number;
 }
 
+/** Una fila de `pipeline_loss_reasons` (094): perdidos por motivo y vendedor. */
+export interface LossRow {
+  reason_id: string | null;
+  assigned_to: string | null;
+  deals: number;
+  closed_this_month: number;
+}
+
+export interface LossReasonStat {
+  /** Null: los perdidos sin motivo (o con un motivo que ya no se conoce). */
+  id: string | null;
+  label: string | null;
+  archived: boolean;
+  deals: number;
+  thisMonth: number;
+  share: number;
+}
+
+/** Perdidos por motivo, el más frecuente primero y «sin motivo» al final. */
+export function lossReasonStats(
+  rows: readonly LossRow[],
+  reasons: readonly { id: string; label: string; archived_at: string | null }[]
+): LossReasonStat[] {
+  const known = new Map(reasons.map((reason) => [reason.id, reason]));
+  const byReason = new Map<string | null, LossReasonStat>();
+  let total = 0;
+  for (const row of rows) {
+    const reason = row.reason_id ? known.get(row.reason_id) : undefined;
+    const id = reason ? reason.id : null;
+    const stat = byReason.get(id) ?? {
+      id,
+      label: reason?.label ?? null,
+      archived: Boolean(reason?.archived_at),
+      deals: 0,
+      thisMonth: 0,
+      share: 0,
+    };
+    stat.deals += row.deals;
+    stat.thisMonth += row.closed_this_month;
+    byReason.set(id, stat);
+    total += row.deals;
+  }
+  return [...byReason.values()]
+    .map((stat) => ({ ...stat, share: stat.deals / total }))
+    .sort(
+      (a, b) =>
+        Number(a.id === null) - Number(b.id === null) || b.deals - a.deals
+    );
+}
+
 /**
  * Weighted pipeline value: value × per-stage probability.
  * First stage ≈ 10%, stages interpolate up to 90% before the final stage,

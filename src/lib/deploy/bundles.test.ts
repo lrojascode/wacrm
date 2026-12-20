@@ -149,3 +149,37 @@ describe("bundles de despliegue · registro de aplicación", () => {
     ).toEqual([]);
   });
 });
+
+describe("bundles de despliegue · cuándo se aplican", () => {
+  // Las migraciones de AFTER_DEPLOY se aplican con el código nuevo ya en
+  // marcha. Quien pega el bundle lee primero su cabecera: tiene que decir
+  // ese orden, no el general de «primero el SQL, después el deploy».
+  const afterDeploy = new Set(
+    [
+      ...(readFileSync(join(process.cwd(), "src", "lib", "observability", "schema.ts"), "utf8").match(
+        /const AFTER_DEPLOY = new Set\(\[([^\]]*)\]\)/,
+      )?.[1] ?? "").matchAll(/'(\d{3})'/g),
+    ].map((m) => m[1]),
+  );
+
+  /** Las migraciones que dice llevar la línea «Regenerate with» del bundle. */
+  const versionsOf = (sql: string) =>
+    sql.match(/bundle-migrations\.sh \S+((?: \d{3})+)/)?.[1].trim().split(" ") ?? [];
+
+  const afterDeployBundles = bundles.filter((b) => {
+    const versions = versionsOf(b.sql);
+    return versions.length > 0 && versions.every((v) => afterDeploy.has(v));
+  });
+
+  it("hay al menos un bundle que va después del deploy", () => {
+    expect(afterDeploy.size).toBeGreaterThan(0);
+    expect(afterDeployBundles.map((b) => b.file)).toContain("deal-closing-strict.sql");
+  });
+
+  it("su cabecera dice que se aplica después de desplegar", () => {
+    for (const b of afterDeployBundles) {
+      expect(b.sql, b.file).not.toContain("THEN deploy the new app code");
+      expect(b.sql, b.file).toContain("DESPUES de desplegar");
+    }
+  });
+});

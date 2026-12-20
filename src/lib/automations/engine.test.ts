@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
     owned: null as { id: string } | null,
     author: null as { user_id: string } | null,
     authorAllowed: true,
+    stageRole: null as string | null,
     ownedCustomField: null as { id: string } | null,
     automations: [] as Record<string, unknown>[],
     steps: [] as Record<string, unknown>[],
@@ -49,6 +50,7 @@ vi.mock("@/lib/supabase/admin", () => {
       }
       return { data: null, error: null };
     }
+    if (table === "pipeline_stages") return { data: { role: state.stageRole }, error: null };
     if (table === "profiles") return { data: state.author, error: null };
     if (table === "automations") return { data: state.automations, error: null };
     if (table === "automation_logs") {
@@ -121,6 +123,7 @@ beforeEach(() => {
   h.state.owned = null;
   h.state.author = null;
   h.state.authorAllowed = true;
+  h.state.stageRole = null;
   h.state.ownedCustomField = null;
   h.state.automations = [];
   h.state.steps = [];
@@ -140,6 +143,29 @@ describe("permissions of the automation author", () => {
     await runAutomationsForTrigger({ accountId: ACCOUNT, triggerType: "new_message_received", contactId: "c1" });
     expect(h.state.updateCalls).toHaveLength(writes);
     expect(JSON.stringify(h.state.logUpdates).includes("no longer has the contacts.write")).toBe(!allowed);
+  });
+});
+
+describe("create_deal — un negocio no nace en una etapa de cierre", () => {
+  const run = async (role: string | null) => {
+    h.state.owned = { id: "c1" };
+    h.state.stageRole = role;
+    h.state.automations = [automationWithUpdateStep()];
+    h.state.steps = [{ ...updateStep(), step_type: "create_deal", step_config: {
+      pipeline_id: "p1", stage_id: "s1", title: "Nuevo", value: 0,
+    } }];
+    await runAutomationsForTrigger({ accountId: ACCOUNT, triggerType: "new_message_received", contactId: "c1" });
+  };
+
+  it.each([null, "quoting"])("crea el negocio en una etapa con papel %s", async (role) => {
+    await run(role);
+    expect(h.state.fromCalls).toContain("deals");
+  });
+
+  it.each(["won", "lost"])("no crea el negocio en una etapa con papel %s y el paso falla", async (role) => {
+    await run(role);
+    expect(h.state.fromCalls).not.toContain("deals");
+    expect(JSON.stringify(h.state.logUpdates)).toContain("the stage closes deals");
   });
 });
 
