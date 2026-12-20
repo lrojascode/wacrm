@@ -10,6 +10,9 @@ import {
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
+import { useWorkspacePermissions } from '@/hooks/use-workspace-permissions';
+import { DealConversionStatus } from '@/components/deals/deal-conversion-status';
+import { useDealConversions } from '@/components/deals/use-deal-conversions';
 import { CURRENCIES } from '@/lib/currency';
 import type { Contact, Deal, Pipeline, PipelineStage, Profile } from '@/types';
 import {
@@ -102,6 +105,12 @@ export function DealForm({
   /** Just saved in the last stage without saying whether it was won. */
   const [transition, setTransition] = useState<DealTransition | null>(null);
   const closed = !!deal && !isOpenDeal(deal);
+  const { can } = useWorkspacePermissions();
+  // Solo un negocio ganado, con la hoja abierta, pide qué pasó con su envío a anuncios.
+  const conversions = useDealConversions(
+    deal?.id,
+    open && !!deal && can('pipeline.read') && deal.status === 'won'
+  );
 
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -592,19 +601,22 @@ export function DealForm({
                         {t('status')}
                       </p>
                       {closed ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() =>
-                            setTransition({
-                              action: 'reopen',
-                              deal,
-                              source: 'form',
-                            })
-                          }
-                        >
-                          {t('reopenDeal')}
-                        </Button>
+                        <>
+                          <DealConversionStatus events={conversions} />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() =>
+                              setTransition({
+                                action: 'reopen',
+                                deal,
+                                source: 'form',
+                              })
+                            }
+                          >
+                            {t('reopenDeal')}
+                          </Button>
+                        </>
                       ) : (
                         <div className="flex flex-wrap gap-2">
                           <Button

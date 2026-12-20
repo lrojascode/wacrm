@@ -121,6 +121,34 @@ export function resourcesOf(company: Company) {
       );
       return (result as { deal: { id: string } }).deal.id;
     },
+    /** Envío fallido de una venta reciente: el propietario lo puede reintentar. */
+    async conversionToRetry() {
+      const transition_id = await r.saleToUndo();
+      const sale = await must(
+        admin
+          .from('deal_transitions')
+          .select('deal_id')
+          .eq('id', transition_id)
+          .single()
+      );
+      const now = new Date().toISOString();
+      return add('conversion_events', {
+        ...own,
+        destination: 'meta',
+        event_name: 'Purchase',
+        event_id: `deal-${sale.deal_id}-purchase`,
+        transition_id,
+        deal_id: sale.deal_id,
+        value: 10,
+        currency: 'USD',
+        occurred_at: now,
+        next_attempt_at: now,
+        deadline_at: new Date(Date.now() + 6 * 86_400_000).toISOString(),
+        status: 'failed',
+        reason: 'rejected',
+        finished_at: now,
+      });
+    },
     lossReason: () =>
       add('deal_loss_reasons', {
         ...own,
@@ -428,6 +456,7 @@ export async function fillCompany(r: Resources): Promise<void> {
     r.quickReply,
     r.scheduledMessage,
     r.closedDeal,
+    r.conversionToRetry,
     r.lossReason,
     r.trackedLink,
     r.template,

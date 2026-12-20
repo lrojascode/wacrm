@@ -18,6 +18,7 @@ import { isClosingStage } from '@/components/pipelines/stages';
 import { parseAmount } from '@/lib/deals/amount';
 import { announceDealChange } from '@/lib/deals/events';
 import { postDeal } from '@/lib/deals/client';
+import { useDealConversions } from './use-deal-conversions';
 import type { Deal, PipelineStage } from '@/types';
 
 export interface DealTransition {
@@ -73,6 +74,17 @@ export function DealTransitionDialog({
   >();
   const [requestId] = useState(() => crypto.randomUUID());
   const pending = useRef(false);
+  // Quien reabre una venta ya enviada a anuncios lo lee antes de confirmar.
+  const conversions = useDealConversions(
+    deal?.id,
+    action === 'reopen' && deal?.status === 'won'
+  );
+  const alreadySent = conversions.some(
+    (e) =>
+      e.event_name === 'Purchase' &&
+      ['sent', 'sending', 'unknown'].includes(e.status)
+  );
+  const tConversions = useTranslations('Conversions.deal');
 
   useEffect(() => {
     if (action !== 'lost') return;
@@ -351,6 +363,14 @@ export function DealTransitionDialog({
                 </select>
               </label>
             ))}
+          {action === 'reopen' && alreadySent && (
+            <p
+              role="note"
+              className="border-warning/40 bg-warning/10 rounded-lg border px-3 py-2 text-xs"
+            >
+              {tConversions('reopenWarning')}
+            </p>
+          )}
           <DialogFooter>
             <Button
               type="button"

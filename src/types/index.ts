@@ -221,7 +221,8 @@ export type NotificationType =
   | 'ai_handoff'
   | 'missed_call'
   | 'scheduled_message_failed'
-  | 'webhook_failing';
+  | 'webhook_failing'
+  | 'conversion_failed';
 
 export interface Notification {
   id: string;
@@ -241,6 +242,7 @@ export interface Notification {
     contact_name?: string;
     deal_title?: string;
     reason?: string;
+    destination?: string;
   };
   read_at?: string;
   created_at: string;
