@@ -3687,6 +3687,12 @@
       "deleted": "링크를 삭제했습니다"
     }
   },
+  "Conversions": {
+    "adOrigin": {
+      "withHeadline": "광고에서 유입: {headline} · {date}",
+      "withoutHeadline": "광고에서 유입 · {date}"
+    }
+  },
   "Deals": {
     "dot": {
       "open": "진행 중인 딜: {stage}",

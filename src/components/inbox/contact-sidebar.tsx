@@ -14,6 +14,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { formatCurrency } from '@/lib/currency';
 import { TranscriptionConsent } from '@/components/calls/transcription-consent';
 import { useAiSummaryNote } from '@/hooks/use-ai-summary-note';
+import { AdOrigin } from '@/components/contacts/ad-origin';
 import { CommercialMemory } from '@/components/contacts/commercial-memory';
 import { AiSummaryNoteCard } from '@/components/contacts/ai-summary-note';
 import { tagStyle } from '@/components/contacts/tag-style';
@@ -412,6 +413,8 @@ function ContactSidebarContent({
                 </span>
               </div>
             )}
+
+            <AdOrigin contactId={contact.id} className="px-3 py-1" />
           </div>
 
           {/* Divider */}

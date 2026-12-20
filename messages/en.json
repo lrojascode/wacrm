@@ -1561,6 +1561,12 @@
       "deleted": "Link deleted"
     }
   },
+  "Conversions": {
+    "adOrigin": {
+      "withHeadline": "Came from the ad: {headline} · {date}",
+      "withoutHeadline": "Came from an ad · {date}"
+    }
+  },
   "Broadcasts": {
     "page": {
       "title": "Broadcasts",

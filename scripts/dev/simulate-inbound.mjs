@@ -25,6 +25,7 @@
  *   --ad-id            send a Click-to-WhatsApp referral with this ad id
  *   --source-type      'ad' (paid) or 'post' (organic) [ad]
  *   --headline         ad headline shown in the CRM
+ *   --no-clid          with --ad-id: omit the click id, as an ad in WhatsApp Status does
  *   --wamid            override the message id (repeat one to test dedup)
  *   --url              webhook URL [http://localhost:3000/api/whatsapp/webhook]
  */
@@ -110,7 +111,7 @@ if (args['ad-id']) {
     headline: args.headline || 'Anuncio de prueba',
     body: 'Texto principal del anuncio',
     media_type: 'image',
-    ctwa_clid: `ctwa-${Date.now()}`,
+    ...(args['no-clid'] ? {} : { ctwa_clid: `ctwa-${Date.now()}` }),
   };
 }
 

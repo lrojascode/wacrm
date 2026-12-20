@@ -1561,6 +1561,12 @@
       "deleted": "Enlace eliminado"
     }
   },
+  "Conversions": {
+    "adOrigin": {
+      "withHeadline": "Vino del anuncio: {headline} · {date}",
+      "withoutHeadline": "Vino de un anuncio · {date}"
+    }
+  },
   "Broadcasts": {
     "page": {
       "title": "Difusiones",
