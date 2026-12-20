@@ -2794,6 +2794,55 @@ export type Database = {
           }
         ]
       }
+      conversation_user_state: {
+        Row: {
+          account_id: string
+          user_id: string
+          conversation_id: string
+          pinned_at: string | null
+          marked_unread_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          user_id: string
+          conversation_id: string
+          pinned_at?: string | null
+          marked_unread_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          user_id?: string
+          conversation_id?: string
+          pinned_at?: string | null
+          marked_unread_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversation_user_state_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_user_state_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_user_state_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       conversations: {
         Row: {
           id: string
@@ -5128,8 +5177,16 @@ export type Database = {
         Args: { p_status?: string; p_queue?: string; p_search?: string; p_tag_ids?: string[]; p_company?: string; p_unreplied?: boolean; p_oldest_first?: boolean; p_cursor_at?: string; p_cursor_id?: string; p_limit?: number }
         Returns: Database["public"]["Tables"]["conversations"]["Row"][]
       }
+      inbox_pinned: {
+        Args: Record<PropertyKey, never>
+        Returns: Database["public"]["Tables"]["conversations"]["Row"][]
+      }
       inbox_pulse: {
         Args: { p_since?: string }
+        Returns: Json
+      }
+      inbox_user_state: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       increment_automation_execution_count: {
@@ -5387,6 +5444,10 @@ export type Database = {
       set_broadcast_opt_out: {
         Args: { p_account: string; p_contact: string; p_opted_out: boolean; p_source: string; p_user?: string }
         Returns: boolean
+      }
+      set_conversation_user_state: {
+        Args: { p_conversation_id: string; p_pinned?: boolean; p_marked_unread?: boolean }
+        Returns: Json
       }
       set_member_role: {
         Args: { p_user_id: string; p_new_role: Database["public"]["Enums"]["account_role_enum"] }
