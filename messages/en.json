@@ -564,7 +564,9 @@
     "missedCallTitle": "Missed WhatsApp call",
     "missedCallBody": "There is a call back pending for this contact.",
     "scheduledFailedTitle": "Scheduled message not sent",
-    "scheduledFailedBody": "The message scheduled for {contact} was not sent: {reason}."
+    "scheduledFailedBody": "The message scheduled for {contact} was not sent: {reason}.",
+    "conversionFailedTitle": "Sales not sent to ads",
+    "conversionFailedBody": "Some sales did not reach the ad platform. Check the log in Settings → Sales to ads."
   },
   "Inbox": {
     "page": {
@@ -1653,6 +1655,98 @@
         "rate_limited": "Too many attempts in a row. Wait a minute.",
         "server": "Could not save. Try again."
       }
+    },
+    "log": {
+      "title": "Send log",
+      "description": "Every won sale leaves a row here, sent or not, and so does every deal entering Quoting if you turned that option on.",
+      "filterStatus": "Status",
+      "filterEvent": "Event",
+      "filterAll": "All",
+      "loading": "Loading…",
+      "loadFailed": "Could not load the log.",
+      "retryLoad": "Try again",
+      "empty": "There are no events yet.",
+      "emptyFiltered": "No events match that filter.",
+      "colWhen": "Sale",
+      "colDeal": "Deal",
+      "colEvent": "Event",
+      "colAmount": "Amount",
+      "colAd": "Ad",
+      "colStatus": "Status",
+      "dealDeleted": "Deleted deal",
+      "testBadge": "Test",
+      "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+      "nextAttempt": "Next attempt: {time}",
+      "details": "Details",
+      "requestBody": "Sent",
+      "responseBody": "Response",
+      "metaError": "Error code: {code}",
+      "httpStatus": "HTTP status: {status}",
+      "trace": "Reference for support: {id}",
+      "retry": "Retry",
+      "resend": "Resend anyway",
+      "resendConfirmTitle": "Resend this sale?",
+      "resendConfirmBody": "There was no confirmation that it was received. Before resending, look in Events Manager for a purchase of {amount} on {date}. If it is already there and you resend it, it may be counted twice and cannot be deleted.",
+      "resendConfirm": "Resend",
+      "cancel": "Cancel",
+      "retryQueued": "Queued: it goes out in under a minute.",
+      "loadMore": "Load more",
+      "retryErrors": {
+        "expired": "More than 7 days have passed since the sale: it would not be accepted.",
+        "already_sent": "This sale is already recorded as sent.",
+        "not_retryable": "This event cannot be retried.",
+        "failed": "Could not retry."
+      }
+    },
+    "status": {
+      "pending": "Pending",
+      "sending": "Sending",
+      "sent": "Sent",
+      "skipped": "Not sent",
+      "cancelled": "Undone",
+      "failed": "Failed",
+      "unknown": "Unconfirmed"
+    },
+    "event": {
+      "Purchase": "Purchase",
+      "QualifiedLead": "Qualified lead"
+    },
+    "reason": {
+      "no_contact": "the deal has no contact",
+      "no_ad": "the contact did not arrive through an ad",
+      "outside_window": "the ad they arrived through is too old",
+      "outside_window_days": "they arrived through an ad more than {days, plural, one {# day} other {# days}} ago",
+      "ad_without_click_id": "the ad carries no click ID (this happens with ads in Status)",
+      "invalid_amount": "the amount or the currency is not valid",
+      "after_purchase": "this deal's purchase had already been sent",
+      "deal_deleted": "the deal was deleted before sending",
+      "reopened": "the deal was reopened before sending",
+      "already_sent": "this sale had already been sent",
+      "disabled": "sending was turned off",
+      "qualified_lead_disabled": "the qualified lead option was off",
+      "undone": "the sale was undone",
+      "not_configured": "the dataset or the token is missing",
+      "token_invalid": "Meta did not accept the token",
+      "permission_denied": "the token lacks the permission to send events",
+      "rejected": "Meta rejected the event",
+      "retries_exhausted": "Meta did not accept it after 5 attempts",
+      "expired": "7 days passed since the sale",
+      "no_response": "there was no answer from Meta",
+      "other": "unspecified reason"
+    },
+    "deal": {
+      "sent": "Sale sent to Meta on {date} for {amount}.",
+      "sentNote": "Meta does not allow withdrawing or correcting it: later changes are not sent.",
+      "pending": "It will be sent to Meta in a few seconds.",
+      "retrying": "Meta did not answer. It will be retried at {time}.",
+      "skipped": "Not sent to Meta: {reason}.",
+      "cancelled": "Not sent to Meta: the sale was undone.",
+      "failed": "Could not send to Meta: {reason}.",
+      "unknown": "Meta did not confirm whether it received this sale.",
+      "ownerHint": "The owner can review it in Settings → Sales to ads.",
+      "leadSent": "Qualified lead sent to Meta on {date}.",
+      "reopenWarning": "This sale was already sent to Meta. Reopening the deal does not withdraw it, and if you win it again it will not be sent again.",
+      "testBadge": "Test"
     }
   },
   "Broadcasts": {

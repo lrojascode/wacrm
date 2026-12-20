@@ -50,7 +50,7 @@ const RELATED = [
   [
     'deals',
     'deals',
-    'id, contact_id, title, value, currency, status, notes, products_note, lost_reason_note, is_new_customer, expected_close_date, closed_at, created_at, updated_at, pipelines(name), pipeline_stages(name)',
+    'id, contact_id, title, value, currency, status, notes, products_note, lost_reason_note, is_new_customer, expected_close_date, closed_at, created_at, updated_at, pipelines(name), pipeline_stages(name), conversions:conversion_events(destination, event_name, status, reason, value, currency, occurred_at, sent_at)',
     'id',
   ],
   [

@@ -264,6 +264,15 @@ export const ROUTES: Record<string, RouteCase> = {
     access: owner,
     meta: () => Response.json({ id: '900000000000001' }),
   },
+  'conversions/events#GET': { access: owner },
+  'conversions/events/[id]/retry#POST': {
+    access: owner,
+    call: byId((r) => r.conversionToRetry()),
+  },
+  'deals/[id]/conversions#GET': {
+    access: { role: 'viewer', permission: 'pipeline.read' },
+    call: byId((r) => r.closedDeal()),
+  },
 
   // --- IA
   'ai/autoreply/[conversationId]#POST': {

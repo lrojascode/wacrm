@@ -40,3 +40,44 @@ it('valida el monto y envía un cierre explícito al servidor', async () => {
     value: '1500.50',
   });
 });
+
+const sold = (status: string) =>
+  Response.json({
+    events: [{ id: 'e', event_name: 'Purchase', status, reason: null }],
+  });
+const wonDeal = {
+  id: 'negocio',
+  title: 'Pedido',
+  currency: 'PEN',
+  status: 'won',
+} as Deal;
+
+it('al reabrir, avisa si la venta ya se envió', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sold('sent')));
+  renderEs(
+    <DealTransitionDialog
+      transition={{ action: 'reopen', source: 'form', deal: wonDeal }}
+      stages={[]}
+      onClose={vi.fn()}
+      onChanged={vi.fn()}
+    />
+  );
+  expect(await screen.findByRole('note')).toHaveTextContent(
+    'Esta venta ya se envió a Meta'
+  );
+});
+
+it('al reabrir, no avisa si no se envió', async () => {
+  const fetcher = vi.fn().mockResolvedValue(sold('skipped'));
+  vi.stubGlobal('fetch', fetcher);
+  renderEs(
+    <DealTransitionDialog
+      transition={{ action: 'reopen', source: 'form', deal: wonDeal }}
+      stages={[]}
+      onClose={vi.fn()}
+      onChanged={vi.fn()}
+    />
+  );
+  await waitFor(() => expect(fetcher).toHaveBeenCalled());
+  expect(screen.queryByRole('note')).toBeNull();
+});

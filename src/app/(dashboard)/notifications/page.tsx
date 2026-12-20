@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 import type { Notification } from '@/types';
 import {
+  AlertTriangle,
   Bell,
   CalendarCheck,
   CalendarX2,
@@ -32,6 +33,7 @@ const TYPE_ICON: Record<Notification['type'] | 'missed_call', typeof Bell> = {
   missed_call: PhoneMissed,
   scheduled_message_failed: CalendarX2,
   webhook_failing: Bell,
+  conversion_failed: AlertTriangle,
 };
 
 // The database writes a title and a body in one language; what is known by
@@ -53,6 +55,11 @@ function useNotificationText() {
   return (n: Notification): { title: string; body?: string } => {
     if (n.type === 'ai_handoff')
       return { title: t('handoffTitle'), body: t('handoffBody') };
+    if (n.type === 'conversion_failed')
+      return {
+        title: t('conversionFailedTitle'),
+        body: t('conversionFailedBody'),
+      };
     if (n.type === 'missed_call')
       return { title: t('missedCallTitle'), body: t('missedCallBody') };
     if (n.type === 'scheduled_message_failed') {
@@ -219,6 +226,10 @@ function NotificationsContent({ accountId }: { accountId: string }) {
   const handleClick = useCallback(
     (n: Notification) => {
       if (!n.read_at) markRead(n.id);
+      if (n.type === 'conversion_failed') {
+        router.push('/settings?tab=conversions');
+        return;
+      }
       if (n.conversation_id) {
         router.push(`/inbox/${n.conversation_id}`);
       }

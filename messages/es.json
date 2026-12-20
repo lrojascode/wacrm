@@ -564,7 +564,9 @@
     "missedCallTitle": "Llamada de WhatsApp perdida",
     "missedCallBody": "Hay una devolución de llamada pendiente para este contacto.",
     "scheduledFailedTitle": "Mensaje programado no enviado",
-    "scheduledFailedBody": "El mensaje programado para {contact} no se envió: {reason}."
+    "scheduledFailedBody": "El mensaje programado para {contact} no se envió: {reason}.",
+    "conversionFailedTitle": "Ventas sin enviar a anuncios",
+    "conversionFailedBody": "Hay ventas que no llegaron a la plataforma de anuncios. Revisa el registro en Ajustes → Ventas a anuncios."
   },
   "Inbox": {
     "page": {
@@ -1653,6 +1655,98 @@
         "rate_limited": "Demasiados intentos seguidos. Espera un minuto.",
         "server": "No se pudo guardar. Inténtalo de nuevo."
       }
+    },
+    "log": {
+      "title": "Registro de envíos",
+      "description": "Cada venta ganada deja aquí una fila, se haya enviado o no, y también cada negocio que entra en Cotizando si activaste esa opción.",
+      "filterStatus": "Estado",
+      "filterEvent": "Evento",
+      "filterAll": "Todos",
+      "loading": "Cargando…",
+      "loadFailed": "No se pudo cargar el registro.",
+      "retryLoad": "Reintentar",
+      "empty": "Todavía no hay envíos.",
+      "emptyFiltered": "Ningún envío con ese filtro.",
+      "colWhen": "Venta",
+      "colDeal": "Negocio",
+      "colEvent": "Evento",
+      "colAmount": "Monto",
+      "colAd": "Anuncio",
+      "colStatus": "Estado",
+      "dealDeleted": "Negocio borrado",
+      "testBadge": "Prueba",
+      "attempts": "{count, plural, one {# intento} other {# intentos}}",
+      "nextAttempt": "Siguiente intento: {time}",
+      "details": "Detalle",
+      "requestBody": "Enviado",
+      "responseBody": "Respuesta",
+      "metaError": "Código de error: {code}",
+      "httpStatus": "Estado HTTP: {status}",
+      "trace": "Referencia para soporte: {id}",
+      "retry": "Reintentar",
+      "resend": "Reenviar de todos modos",
+      "resendConfirmTitle": "¿Reenviar esta venta?",
+      "resendConfirmBody": "No hubo confirmación de que se recibiera. Antes de reenviar, busca en el Administrador de eventos una compra de {amount} del {date}. Si ya aparece y la reenvías, puede contarse dos veces y no se puede borrar.",
+      "resendConfirm": "Reenviar",
+      "cancel": "Cancelar",
+      "retryQueued": "En cola: saldrá en menos de un minuto.",
+      "loadMore": "Cargar más",
+      "retryErrors": {
+        "expired": "Ya pasaron 7 días desde la venta: no se aceptaría.",
+        "already_sent": "Esta venta ya consta como enviada.",
+        "not_retryable": "Este envío no se puede reintentar.",
+        "failed": "No se pudo reintentar."
+      }
+    },
+    "status": {
+      "pending": "Pendiente",
+      "sending": "Enviando",
+      "sent": "Enviado",
+      "skipped": "No enviado",
+      "cancelled": "Deshecho",
+      "failed": "Fallido",
+      "unknown": "Sin confirmar"
+    },
+    "event": {
+      "Purchase": "Compra",
+      "QualifiedLead": "Cliente potencial calificado"
+    },
+    "reason": {
+      "no_contact": "el negocio no tiene contacto",
+      "no_ad": "el contacto no llegó por un anuncio",
+      "outside_window": "el anuncio por el que llegó es demasiado antiguo",
+      "outside_window_days": "llegó por un anuncio hace más de {days, plural, one {# día} other {# días}}",
+      "ad_without_click_id": "el anuncio no trae identificador de clic (pasa con los anuncios en Estados)",
+      "invalid_amount": "el monto o la moneda no son válidos",
+      "after_purchase": "la compra de este negocio ya se había enviado",
+      "deal_deleted": "el negocio se borró antes del envío",
+      "reopened": "el negocio se reabrió antes del envío",
+      "already_sent": "esta venta ya se había enviado",
+      "disabled": "el envío estaba apagado",
+      "qualified_lead_disabled": "la opción de cliente potencial estaba apagada",
+      "undone": "la venta se deshizo",
+      "not_configured": "falta el conjunto de datos o el token",
+      "token_invalid": "Meta no aceptó el token",
+      "permission_denied": "al token le falta el permiso para enviar eventos",
+      "rejected": "Meta rechazó el evento",
+      "retries_exhausted": "Meta no lo aceptó tras 5 intentos",
+      "expired": "pasaron 7 días desde la venta",
+      "no_response": "no hubo respuesta de Meta",
+      "other": "motivo no especificado"
+    },
+    "deal": {
+      "sent": "Venta enviada a Meta el {date} por {amount}.",
+      "sentNote": "Meta no permite retirarla ni corregirla: lo que cambies después no se envía.",
+      "pending": "Se enviará a Meta en unos segundos.",
+      "retrying": "Meta no respondió. Se reintentará a las {time}.",
+      "skipped": "No se envió a Meta: {reason}.",
+      "cancelled": "No se envió a Meta: la venta se deshizo.",
+      "failed": "No se pudo enviar a Meta: {reason}.",
+      "unknown": "Meta no confirmó si recibió esta venta.",
+      "ownerHint": "El propietario puede revisarlo en Ajustes → Ventas a anuncios.",
+      "leadSent": "Cliente potencial calificado enviado a Meta el {date}.",
+      "reopenWarning": "Esta venta ya se envió a Meta. Reabrir el negocio no la retira, y si lo vuelves a ganar no se enviará otra vez.",
+      "testBadge": "Prueba"
     }
   },
   "Broadcasts": {

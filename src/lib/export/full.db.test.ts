@@ -119,6 +119,31 @@ describe("exportación completa", () => {
     });
   });
 
+  test("cada negocio lleva lo que se avisó de él", async () => {
+    const mine = await fullContact(a);
+    const deal = await must(admin.from("deals").select("id").eq("contact_id", mine.contactId).single());
+    const now = new Date().toISOString();
+    const transition = await must(
+      admin
+        .from("deal_transitions")
+        .insert({
+          account_id: a.accountId, deal_id: deal.id, action: "won", actor_user_id: a.ownerId,
+          request_id: crypto.randomUUID(), source: "board", value: 350,
+        })
+        .select("id")
+        .single(),
+    );
+    await add("conversion_events", {
+      account_id: a.accountId, destination: "meta", event_name: "Purchase", event_id: `deal-${deal.id}-purchase`,
+      transition_id: transition.id, deal_id: deal.id, value: 350, currency: "PEN", occurred_at: now, status: "sent",
+      sent_at: now, finished_at: now, next_attempt_at: now, deadline_at: now,
+    });
+    const line = (await linesOf(await download(a))).find((l) => l.contact?.id === mine.contactId);
+    expect(line?.deals).toEqual([
+      expect.objectContaining({ conversions: [expect.objectContaining({ event_name: "Purchase", status: "sent" })] }),
+    ]);
+  });
+
   test("no lleva credenciales ni datos técnicos de las llamadas", async () => {
     await fullContact(a);
     const response = await download(a);

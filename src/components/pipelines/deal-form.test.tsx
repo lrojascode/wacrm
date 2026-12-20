@@ -9,6 +9,10 @@ vi.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ accountId: 'account', defaultCurrency: 'PEN' }),
 }));
 
+vi.mock('@/hooks/use-workspace-permissions', () => ({
+  useWorkspacePermissions: () => ({ can: () => true, loading: false }),
+}));
+
 const { DealForm } = await import('./deal-form');
 
 const stages = ['Nuevo', 'Ganado'].map((name, position) => ({
@@ -195,5 +199,44 @@ describe('negocio', () => {
       ).toBeEnabled()
     );
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('envío de la venta a anuncios', () => {
+  it('un negocio ganado enseña qué pasó con su envío', async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      Response.json({
+        events: [
+          {
+            id: 'e1',
+            destination: 'meta',
+            event_name: 'Purchase',
+            status: 'sent',
+            reason: null,
+            value: 500,
+            currency: 'PEN',
+            occurred_at: '2026-06-10T12:00:00Z',
+            sent_at: '2026-06-10T12:01:00Z',
+            attempts: 1,
+            next_attempt_at: '2026-06-10T12:00:00Z',
+            test_event: false,
+            window_days: 7,
+          },
+        ],
+      })
+    );
+    vi.stubGlobal('fetch', fetcher);
+    open({ deal: deal({ status: 'won' }) });
+    expect(await screen.findByText(/Venta enviada a Meta el/)).toBeVisible();
+    expect(fetcher.mock.calls[0][0]).toBe('/api/deals/d1/conversions');
+  });
+
+  it('un negocio abierto no pregunta', () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    open();
+    expect(
+      fetcher.mock.calls.filter(([url]) => String(url).includes('/conversions'))
+    ).toHaveLength(0);
   });
 });

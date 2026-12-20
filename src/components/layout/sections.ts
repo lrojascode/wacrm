@@ -31,7 +31,14 @@ export const SECTIONS = {
   },
   settings: {
     label: 'settings',
-    messages: ['Settings', 'Contacts.customFields', 'Conversions.settings'],
+    messages: [
+      'Settings',
+      'Contacts.customFields',
+      'Conversions.settings',
+      'Conversions.log',
+      'Conversions.status',
+      'Conversions.event',
+    ],
   },
   more: { label: 'more', messages: [] },
 } as const satisfies Record<string, Section>;
@@ -63,6 +70,9 @@ export const SHELL_MESSAGES = [
   // The contact panel of the chat creates and opens deals.
   'Pipelines.form',
   'Deals',
+  // The deal sheet and the reopen dialog say what happened to a sale's ad notice.
+  'Conversions.deal',
+  'Conversions.reason',
   // Buttons-and-list editor, used by the inbox, automations and quick replies.
   'Interactive',
 ] as const;

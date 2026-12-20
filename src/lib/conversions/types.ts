@@ -63,3 +63,36 @@ export const CONVERSION_REASONS = [
   'no_response',
 ] as const;
 export type ConversionReason = (typeof CONVERSION_REASONS)[number];
+
+/** Una fila del registro de envíos tal como la ve el propietario (`GET /api/conversions/events`). */
+export interface ConversionLogItem {
+  id: string;
+  destination: string;
+  event_name: ConversionEventName;
+  status: ConversionStatus;
+  reason: string | null;
+  detail: string | null;
+  value: number | null;
+  currency: string | null;
+  is_new_customer: boolean | null;
+  occurred_at: string;
+  created_at: string;
+  sent_at: string | null;
+  attempts: number;
+  next_attempt_at: string;
+  deadline_at: string;
+  test_event: boolean;
+  window_days: number | null;
+  http_status: number | null;
+  error_code: number | null;
+  error_subcode: number | null;
+  provider_trace: string | null;
+  request_body: unknown;
+  response_body: unknown;
+  retried_at: string | null;
+  deal_id: string | null;
+  deal_title: string | null;
+  ad_headline: string | null;
+  ad_occurred_at: string | null;
+  can_retry: boolean;
+}
