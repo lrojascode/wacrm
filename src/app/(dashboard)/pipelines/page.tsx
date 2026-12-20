@@ -10,7 +10,11 @@ import { PipelineSettings } from '@/components/pipelines/pipeline-settings';
 import { DealForm } from '@/components/pipelines/deal-form';
 import { PipelineAnalytics } from '@/components/pipelines/pipeline-analytics';
 import { isOpenDeal } from '@/components/pipelines/stages';
-import { moveInSummary, type DealGroup } from '@/components/pipelines/summary';
+import {
+  moveInSummary,
+  type DealGroup,
+  type LossRow,
+} from '@/components/pipelines/summary';
 import {
   DealTransitionDialog,
   type DealTransition,
@@ -101,6 +105,15 @@ function PipelinesContent() {
     'pipelines.summary',
     []
   );
+  // Perdidos por motivo y los nombres de los motivos: solo para el desglose.
+  // Si alguno no llega, el desglose no se pinta y el tablero sigue igual.
+  const [losses, setLosses] = useRememberedState<LossRow[]>(
+    'pipelines.losses',
+    []
+  );
+  const [lossReasons, setLossReasons] = useState<
+    { id: string; label: string; archived_at: string | null }[]
+  >([]);
   const [loadingStage, setLoadingStage] = useState<string | null>(null);
   const [loading, setLoading] = useState(!known);
   // A failed read is told apart from an empty one: first the list, then the
@@ -176,6 +189,16 @@ function PipelinesContent() {
         p_pipeline_id: pipelineId,
       });
       return error ? null : (data as DealGroup[]);
+    },
+    [supabase]
+  );
+
+  const loadLosses = useCallback(
+    async (pipelineId: string) => {
+      const { data, error } = await supabase.rpc('pipeline_loss_reasons', {
+        p_pipeline_id: pipelineId,
+      });
+      return error ? null : (data as unknown as LossRow[]);
     },
     [supabase]
   );
@@ -336,6 +359,34 @@ function PipelinesContent() {
     attempt,
   ]);
 
+  useEffect(() => {
+    if (!selectedPipelineId) {
+      setLosses([]);
+      return;
+    }
+    let cancelled = false;
+    void loadLosses(selectedPipelineId).then((rows) => {
+      if (!cancelled && rows) setLosses(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedPipelineId, loadLosses, setLosses, attempt]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/deals/loss-reasons?all=1')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.reasons))
+          setLossReasons(data.reasons);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Team roster for the vendor filter — loaded once, independent of
   // the selected pipeline. Same bare `profiles` query deal-form.tsx
   // already uses to populate its "assigned to" picker.
@@ -359,6 +410,11 @@ function PipelinesContent() {
         ? summary.filter((group) => group.assigned_to === assignee)
         : summary,
     [summary, assignee]
+  );
+  const shownLosses = useMemo(
+    () =>
+      assignee ? losses.filter((row) => row.assigned_to === assignee) : losses,
+    [losses, assignee]
   );
   // Right away, while the server brings more of this person's.
   const cards = useMemo(
@@ -388,9 +444,13 @@ function PipelinesContent() {
 
   const refreshSummary = useCallback(async () => {
     if (!selectedPipelineId) return;
-    const next = await loadSummary(selectedPipelineId);
+    const [next, nextLosses] = await Promise.all([
+      loadSummary(selectedPipelineId),
+      loadLosses(selectedPipelineId),
+    ]);
     if (next) setSummary(next);
-  }, [loadSummary, selectedPipelineId, setSummary]);
+    if (nextLosses) setLosses(nextLosses);
+  }, [loadSummary, loadLosses, selectedPipelineId, setSummary, setLosses]);
 
   const refreshDeals = useCallback(async () => {
     if (!selectedPipelineId) return;
@@ -744,6 +804,8 @@ function PipelinesContent() {
           groups={groups}
           teamGroups={summary}
           names={names}
+          losses={shownLosses}
+          lossReasons={lossReasons}
           onLoadMore={loadMore}
           loadingMore={loadingStage !== null}
           canMove={canCreateDeals}
@@ -758,6 +820,8 @@ function PipelinesContent() {
             groups={groups}
             teamGroups={summary}
             names={names}
+            losses={shownLosses}
+            lossReasons={lossReasons}
           />
           <PipelineBoard
             stages={stages}

@@ -30,7 +30,17 @@ vi.mock('@/lib/supabase/client', () => {
   };
   for (const name of ['select', 'eq', 'order', 'abortSignal'])
     query[name] = () => query;
-  return { createClient: () => ({ from: () => query, rpc: () => query }) };
+  const channel: Record<string, unknown> = {};
+  channel.on = () => channel;
+  channel.subscribe = () => channel;
+  return {
+    createClient: () => ({
+      from: () => query,
+      rpc: () => query,
+      channel: () => channel,
+      removeChannel: async () => 'ok',
+    }),
+  };
 });
 vi.mock('@/components/inbox/inbox-workspace', () => ({
   InboxWorkspace: () => {
@@ -41,9 +51,8 @@ vi.mock('@/components/inbox/inbox-workspace', () => ({
   },
 }));
 const { default: Layout } = await import('./layout');
-const { InboxDataProvider } = await import(
-  '@/components/inbox/inbox-data-provider'
-);
+const { InboxDataProvider } =
+  await import('@/components/inbox/inbox-data-provider');
 const InboxLayout = ({ children }: { children: ReactNode }) => (
   <InboxDataProvider>
     <Layout>{children}</Layout>

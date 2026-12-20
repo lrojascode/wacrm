@@ -233,6 +233,8 @@ interface PipelineStageOption {
   name: string
   pipeline_id: string
   position: number
+  /** Papel de la etapa (`quoting`, `won`, `lost`) o null si es normal. */
+  role?: string | null
 }
 
 const ResourcesContext = createContext<AutomationResources>({
@@ -279,7 +281,7 @@ function ResourcesProvider({ children }: { children: ReactNode }) {
           supabase.from("pipelines").select("id, name").order("name"),
           supabase
             .from("pipeline_stages")
-            .select("id, name, pipeline_id, position")
+            .select("id, name, pipeline_id, position, role")
             .order("position"),
           supabase.from("accounts").select("timezone").order("created_at"),
         ])
@@ -521,8 +523,12 @@ function DealPipelineFields({
   }
 
   const selectedPipeline = pipelines.find((p) => p.id === pipelineId)
-  const stageOptions = stages.filter((s) => s.pipeline_id === pipelineId)
-  const selectedStage = stageOptions.find((s) => s.id === stageId)
+  const pipelineStages = stages.filter((s) => s.pipeline_id === pipelineId)
+  const selectedStage = pipelineStages.find((s) => s.id === stageId)
+  // Un negocio no nace en una etapa de cierre. Se conserva la ya guardada
+  // para no dejar el selector vacío en una automatización existente.
+  const closes = (s: PipelineStageOption) => s.role === "won" || s.role === "lost"
+  const stageOptions = pipelineStages.filter((s) => !closes(s) || s.id === stageId)
 
   return (
     <>
@@ -534,7 +540,7 @@ function DealPipelineFields({
             onChange={(e) => {
               const nextPipelineId = e.target.value
               const firstStage = stages.find(
-                (s) => s.pipeline_id === nextPipelineId
+                (s) => s.pipeline_id === nextPipelineId && !closes(s)
               )
               onChange({
                 pipeline_id: nextPipelineId,
@@ -571,7 +577,7 @@ function DealPipelineFields({
             </option>
             {stageOptions.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name}
+                {closes(s) ? t("pipelines.stageClosesDeals", { name: s.name }) : s.name}
               </option>
             ))}
             {stageId && pipelineId && !selectedStage && (

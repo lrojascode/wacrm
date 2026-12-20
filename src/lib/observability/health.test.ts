@@ -147,6 +147,15 @@ describe('expected schema (OPS-005)', () => {
     expect(health.notices.map(({ code }) => code)).toEqual(['schema_pending']);
   });
 
+  it('la protección estricta de negocios (096) no retiene un despliegue', () => {
+    const schema = repositoryMigrations()!.filter(
+      (version) => version !== '096'
+    );
+    const health = evaluate({ ...healthy(), schema }, { uptimeMinutes: 1 });
+    expect(health.ready).toBe(true);
+    expect(health.schema?.pendingAfterDeploy).toContain('096');
+  });
+
   it('old migrations may be applied and not registered', () => {
     expect(compareSchema(['070'], ['023', '069', '070']).missing).toEqual([]);
   });
