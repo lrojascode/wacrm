@@ -4,6 +4,10 @@ import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import dynamic from "next/dynamic";
 import { useAuth } from "@/hooks/use-auth";
+import { useContactDeal } from "@/hooks/use-contact-deal";
+import { DealStateButtons } from "@/components/deals/deal-state-buttons";
+import { useDealActions } from "@/components/deals/use-deal-actions";
+import { subscribeDealChanges } from "@/lib/deals/events";
 import { useWorkspacePermissions } from "@/hooks/use-workspace-permissions";
 import { LoadError } from "@/components/dashboard/load-error";
 import { IconButton } from "@/components/ui/icon-button";
@@ -79,6 +83,21 @@ function ContactSidebarContent({
   const [loadFailed, setLoadFailed] = useState(false);
   /** Goes up to read the contact's data again. */
   const [reload, setReload] = useState(0);
+  const canReadPipeline = can("pipeline.read");
+  const contactDeal = useContactDeal(contact?.id, canReadPipeline);
+  const dealActions = useDealActions({
+    onChanged: () => {
+      setReload((n) => n + 1);
+      onDealSaved?.();
+    },
+  });
+  const contactId = contact?.id;
+  useEffect(() => {
+    if (!contactId) return;
+    return subscribeDealChanges((id) => {
+      if (id === null || id === contactId) setReload((n) => n + 1);
+    });
+  }, [contactId]);
   /** The deal in the form: null is a new one, undefined means never opened. */
   const [editedDeal, setEditedDeal] = useState<Deal | null>();
   const [dealFormOpen, setDealFormOpen] = useState(false);
@@ -309,6 +328,12 @@ function ContactSidebarContent({
   }
 
   const displayName = contact.name || contact.phone || tSidebar("noPhone");
+  const dealTarget = {
+    contactId: contact.id,
+    contactName: displayName,
+    conversationId: conversationId ?? null,
+    openDeal: contactDeal.deal,
+  };
 
   function openDeal(deal: Deal | null) {
     setEditedDeal(deal);
@@ -442,6 +467,18 @@ function ContactSidebarContent({
                     </Button>
                   )}
                 </div>
+                {canReadPipeline && (
+                  <DealStateButtons
+                    className="mt-2"
+                    state={contactDeal.state}
+                    loaded={contactDeal.loaded}
+                    canWrite={canEditDeals}
+                    busy={dealActions.busy}
+                    onQuoting={() => void dealActions.markQuoting(dealTarget)}
+                    onWon={() => dealActions.askWon(dealTarget)}
+                    onLost={() => dealActions.askLost(dealTarget)}
+                  />
+                )}
                 <div className="mt-2 space-y-2">
                   {deals.length === 0 && !loadFailed ? (
                     <p className="px-1 text-xs text-muted-foreground">
@@ -649,6 +686,7 @@ function ContactSidebarContent({
           )}
         </div>
       </ScrollArea>
+      {dealActions.dialogs}
       {editedDeal !== undefined && (
         <ChatDealForm
           contact={contact}

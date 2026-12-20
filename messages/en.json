@@ -1368,14 +1368,8 @@
       "toastUpdated": "Deal updated",
       "toastCreated": "Deal created",
       "toastFailedStatus": "Failed to update deal status",
-      "toastMarkedWon": "Marked as won",
-      "toastMarkedLost": "Marked as lost",
-      "toastReopened": "Deal reopened",
       "toastFailedDelete": "Failed to delete deal",
       "toastDeleted": "Deal deleted",
-      "wonPromptTitle": "Mark as won?",
-      "wonPromptDesc": "“{title}” reached the last stage but is still open. It only counts as a sale once marked as won.",
-      "leaveOpen": "Leave open",
       "titleRequired": "Enter a title",
       "contactRequired": "Choose a contact",
       "noPhone": "No phone",
@@ -3660,7 +3654,13 @@
   "Deals": {
     "actions": {
       "noQuotingStage": "No stage is set for Quoting. An admin can choose it in Pipelines → Manage pipeline.",
-      "noPipeline": "Create a pipeline with stages in Pipelines first."
+      "noPipeline": "Create a pipeline with stages in Pipelines first.",
+      "groupLabel": "Deal status",
+      "quoting": "Quoting",
+      "won": "Won",
+      "lost": "Lost",
+      "readOnly": "Your role can't change deals",
+      "summary": "{amount} · {stage}"
     },
     "toasts": {
       "quotingCreated": "Deal created in Quoting",

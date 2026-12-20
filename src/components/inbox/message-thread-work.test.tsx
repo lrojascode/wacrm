@@ -18,6 +18,7 @@ const db = vi.hoisted(() => ({
   bubbles: vi.fn(),
   queue: { add: vi.fn() },
   removeFile: vi.fn(async () => {}),
+  permissions: [] as string[],
 }));
 vi.mock('@/lib/storage/upload-media', () => ({
   MEDIA_MAX_BYTES_BY_KIND: { document: 1_000_000 },
@@ -27,7 +28,7 @@ vi.mock('@/lib/storage/upload-media', () => ({
 vi.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({
     user: { id: 'me' }, accountId: 'acct', accountRole: 'agent', profileLoading: false,
-    workspacePermissions: new Set(['conversations.read', 'conversations.write', 'contacts.read']),
+    workspacePermissions: new Set(['conversations.read', 'conversations.write', 'contacts.read', ...db.permissions]),
   }),
 }));
 const now = Date.parse('2026-12-16T15:00:00Z');
@@ -129,7 +130,7 @@ async function write(text: string) {
 beforeEach(() => {
   sessionStorage.clear();
   store = new InboxStore('acct', {} as SupabaseClient, 'me');
-  Object.assign(db, { messages: [], filters: [], automation: null });
+  Object.assign(db, { messages: [], filters: [], automation: null, permissions: [] });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url === '/api/whatsapp/send') return db.send();
@@ -380,4 +381,17 @@ it('a contact without a phone says so before anyone writes', async () => {
   expect(screen.getAllByText('Sin teléfono').length).toBeGreaterThan(0);
   expect(screen.getByText(/todavía no se le puede responder/)).toBeVisible();
   expect(field()).toHaveAccessibleDescription(/todavía no se le puede responder/);
+});
+
+describe('negocio del contacto', () => {
+  it('con permiso de leer embudos se ve la barra del negocio; sin él, no', async () => {
+    const view = await open([row(1)]);
+    expect(screen.queryByTestId('deal-status-bar')).toBeNull();
+    view.unmount();
+    db.permissions = ['pipeline.read'];
+    await open([row(1)]);
+    const bar = screen.getByTestId('deal-status-bar');
+    expect(within(bar).getByRole('group', { name: 'Estado del negocio' })).toBeVisible();
+    await waitFor(() => expect(within(bar).getByRole('button', { name: 'Ganado' })).toBeDisabled());
+  });
 });

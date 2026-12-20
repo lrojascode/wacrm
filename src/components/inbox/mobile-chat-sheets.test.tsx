@@ -14,31 +14,40 @@ vi.mock('./contact-sidebar', () => ({
 const { MobileChatSheets } = await import('./mobile-chat-sheets');
 const { MobileContactProfile } = await import('./mobile-contact-profile');
 
-type Row = { id: string; title: string; pipeline_id: string; stage_id: string; status: string };
+type Row = { id: string; title: string; pipeline_id: string; stage_id: string; status: string; updated_at: string };
 let deal: Row | null;
-const stages = ['Nuevo', 'Cotizado', 'Ganado'].map((name, position) => ({ id: `s${position}`, pipeline_id: 'p', name, position }));
+let updates = 0;
+const roles = [null, 'quoting', 'won', 'lost'];
+const stages = ['Nuevo', 'Cotizado', 'Ganado', 'Perdido'].map((name, position) => ({
+  id: `s${position}`, pipeline_id: 'p', name, position, role: roles[position],
+}));
+const actions = { onQuoting: vi.fn(), onWon: vi.fn(), onLost: vi.fn() };
 beforeEach(() => {
-  deal = { id: 'd', title: 'Pedido de Ana', pipeline_id: 'p', stage_id: 's0', status: 'open' };
+  deal = { id: 'd', title: 'Pedido de Ana', pipeline_id: 'p', stage_id: 's0', status: 'open', updated_at: '2026-12-01T10:00:00Z' };
+  updates = 0;
+  Object.values(actions).forEach((action) => action.mockClear());
   mocks.client = fakeDb((call) => {
     if (call.table === 'pipeline_stages') return { data: stages };
     if (call.op === 'update') {
+      updates++;
       Object.assign(deal!, call.payload);
       return { data: { id: 'd' } };
     }
-    return { data: deal?.status === 'open' ? { ...deal, stage: stages.find(({ id }) => id === deal!.stage_id) } : null };
+    return { data: deal ? [{ ...deal, stage: stages.find(({ id }) => id === deal!.stage_id) }] : [] };
   }).client;
 });
 
-function Chat({ profile = false }: { profile?: boolean }) {
+function Chat({ profile = false, canMoveDeal = true }: { profile?: boolean; canMoveDeal?: boolean }) {
   const contactDeal = useContactDeal('ana', true);
-  const [sheet, setSheet] = useState<'stage' | null>(null);
+  const [sheet, setSheet] = useState<'stage' | 'quick' | null>(null);
   return (
     <>
       <button onClick={() => setSheet('stage')}>abrir etapa</button>
+      <button onClick={() => setSheet('quick')}>abrir acciones</button>
       <MobileChatSheets
         sheet={sheet} onSheetChange={() => setSheet(null)} status="open" snoozed={false} owner={{ kind: 'none' }} profiles={[]}
-        getPresence={() => 'offline'} aiAvailable={false} canWrite canViewContact canReadPipeline canMoveDeal contactDeal={contactDeal}
-        onAssign={vi.fn()} onSnooze={vi.fn()} onStatusChange={vi.fn()} onViewContact={vi.fn()} refreshing={false}
+        getPresence={() => 'offline'} aiAvailable={false} canWrite canViewContact canReadPipeline canMoveDeal={canMoveDeal} contactDeal={contactDeal}
+        onAssign={vi.fn()} onSnooze={vi.fn()} onStatusChange={vi.fn()} onViewContact={vi.fn()} refreshing={false} {...actions}
       />
       {profile && (
         <MobileContactProfile
@@ -64,14 +73,44 @@ it('un negocio creado en el perfil existe enseguida para el chat', async () => {
   expect(await screen.findByText('Nuevo')).toBeVisible();
 });
 
-it('llevarlo a la última etapa pregunta si se ganó, y ganado deja de estar abierto', async () => {
+it('llevarlo a la etapa de Ganados pide el monto', async () => {
   renderEs(<Chat />);
   await act(async () => {});
   await move('Ganado');
-  fireEvent.click(await screen.findByRole('button', { name: 'Marcar como ganado' }));
-  await waitFor(() => expect(deal).toMatchObject({ stage_id: 's2', status: 'won' }));
-  await act(async () => fireEvent.click(screen.getByText('abrir etapa')));
-  expect(await screen.findByText(/no tiene un negocio abierto. Créalo en su perfil/)).toBeVisible();
+  await waitFor(() => expect(actions.onWon).toHaveBeenCalledOnce());
+  expect(updates).toBe(0);
+  expect(deal).toMatchObject({ stage_id: 's0', status: 'open' });
+});
+
+it('llevarlo a la etapa de Perdidos pide el motivo', async () => {
+  renderEs(<Chat />);
+  await act(async () => {});
+  await move('Perdido');
+  await waitFor(() => expect(actions.onLost).toHaveBeenCalledOnce());
+  expect(updates).toBe(0);
+});
+
+it('las acciones rápidas ofrecen Cotizando, Ganado y Perdido', async () => {
+  renderEs(<Chat />);
+  await act(async () => {});
+  await act(async () => fireEvent.click(screen.getByText('abrir acciones')));
+  await act(async () => fireEvent.click(await screen.findByText('Cotizando')));
+  await waitFor(() => expect(actions.onQuoting).toHaveBeenCalledOnce());
+  await act(async () => fireEvent.click(screen.getByText('abrir acciones')));
+  await act(async () => fireEvent.click(await screen.findByText('Ganado')));
+  await waitFor(() => expect(actions.onWon).toHaveBeenCalledOnce());
+  await act(async () => fireEvent.click(screen.getByText('abrir acciones')));
+  await act(async () => fireEvent.click(await screen.findByText('Perdido')));
+  await waitFor(() => expect(actions.onLost).toHaveBeenCalledOnce());
+});
+
+it('sin permiso para mover negocios las acciones rápidas no los ofrecen', async () => {
+  renderEs(<Chat canMoveDeal={false} />);
+  await act(async () => {});
+  await act(async () => fireEvent.click(screen.getByText('abrir acciones')));
+  expect(await screen.findByText('Cambiar etapa comercial')).toBeVisible();
+  expect(screen.queryByText('Cotizando')).toBeNull();
+  expect(screen.queryByText('Ganado')).toBeNull();
 });
 
 it('una etapa intermedia no pregunta nada', async () => {
@@ -79,5 +118,6 @@ it('una etapa intermedia no pregunta nada', async () => {
   await act(async () => {});
   await move('Cotizado');
   await waitFor(() => expect(deal).toMatchObject({ stage_id: 's1', status: 'open' }));
-  expect(screen.queryByRole('button', { name: 'Marcar como ganado' })).toBeNull();
+  expect(actions.onWon).not.toHaveBeenCalled();
+  expect(actions.onLost).not.toHaveBeenCalled();
 });

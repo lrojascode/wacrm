@@ -1368,14 +1368,8 @@
       "toastUpdated": "Negocio actualizado",
       "toastCreated": "Negocio creado",
       "toastFailedStatus": "No se pudo actualizar el estado del negocio",
-      "toastMarkedWon": "Marcado como ganado",
-      "toastMarkedLost": "Marcado como perdido",
-      "toastReopened": "Negocio reabierto",
       "toastFailedDelete": "No se pudo eliminar el negocio",
       "toastDeleted": "Negocio eliminado",
-      "wonPromptTitle": "¿Marcar como ganado?",
-      "wonPromptDesc": "«{title}» llegó a la última etapa, pero sigue abierto. Solo cuenta como venta si lo marcas como ganado.",
-      "leaveOpen": "Dejar abierto",
       "titleRequired": "Escribe un título",
       "contactRequired": "Elige un contacto",
       "noPhone": "Sin teléfono",
@@ -3660,7 +3654,13 @@
   "Deals": {
     "actions": {
       "noQuotingStage": "Falta elegir la etapa de Cotizando. Un administrador puede hacerlo en Embudos → Gestionar embudo.",
-      "noPipeline": "Primero crea un embudo con etapas en Embudos."
+      "noPipeline": "Primero crea un embudo con etapas en Embudos.",
+      "groupLabel": "Estado del negocio",
+      "quoting": "Cotizando",
+      "won": "Ganado",
+      "lost": "Perdido",
+      "readOnly": "Tu rol no puede cambiar negocios",
+      "summary": "{amount} · {stage}"
     },
     "toasts": {
       "quotingCreated": "Negocio creado en Cotizando",

@@ -176,8 +176,7 @@ test("the contact profile shows the sale and changes its stage by hand", async (
     await expect(profile.getByRole("button", { name: /^(Conversation|Conversación)/ })).toContainText(/Open|Abierta/);
     await profile.getByRole("button", { name: /^(Stage|Etapa)/ }).click();
     await page.getByRole("menuitemradio", { name: "Cotizado" }).click();
-    // It is the last stage: the app asks whether the sale was won.
-    await button(page, /^(Leave it open|Leave open|Dejarlo abierto|Dejar abierto)$/).click();
+    // Neither stage closes the deal: moving it asks nothing.
     await expect(profile.getByRole("button", { name: /^(Stage|Etapa)/ })).toContainText("Cotizado");
     await expect.poll(async () => (await fixture.admin.from("deals").select("stage_id").eq("id", dealId).single()).data?.stage_id).toBe(stages[1]);
     await profile.getByRole("button", { name: /^(Send message|Enviar mensaje)$/ }).click();

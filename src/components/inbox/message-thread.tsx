@@ -23,6 +23,11 @@ import { MobileContactProfile } from './mobile-contact-profile';
 import { useAiAutoReply } from '@/hooks/use-ai-auto-reply';
 import { useAiStatus } from '@/hooks/use-ai-status';
 import { useContactDeal } from '@/hooks/use-contact-deal';
+import { DealStatusBar } from '@/components/deals/deal-status-bar';
+import {
+  useDealActions,
+  type DealTarget,
+} from '@/components/deals/use-deal-actions';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { SnoozeDialog } from './snooze-dialog';
 import { useWorkspacePermissions } from '@/hooks/use-workspace-permissions';
@@ -349,7 +354,9 @@ export function MessageThread({
   const aiAvailable = useAiAutoReply(accountId);
   const presenceLabel = usePresenceLabel();
   const canReadPipeline = can('pipeline.read');
-  const contactDeal = useContactDeal(contact?.id, isMobile && canReadPipeline);
+  const contactDeal = useContactDeal(contact?.id, canReadPipeline);
+  const canMoveDeal = can('pipeline.write');
+  const dealActions = useDealActions({ onChanged: contactDeal.reload });
   const { getPresence, getRow, now } = usePresence();
   const hasSelection = !!(resolvedConversation || requestedConversationId);
   const conversation = useMemo(
@@ -1176,6 +1183,14 @@ export function MessageThread({
   );
 
   const displayName = contactName || t('loadingConversation');
+  const dealTarget: DealTarget | null = contact
+    ? {
+        contactId: contact.id,
+        contactName: displayName,
+        conversationId: conversationId ?? null,
+        openDeal: contactDeal.deal,
+      }
+    : null;
   // On phones the chat is the whole screen, and this its title.
   const Title = isMobile ? 'h1' : 'h2';
   const noPhone = Boolean(contact) && !contact?.phone;
@@ -1663,6 +1678,17 @@ export function MessageThread({
         </div>
       )}
 
+      {hasSelection && canReadPipeline && dealTarget && (
+        <DealStatusBar
+          contactDeal={contactDeal}
+          canWrite={canMoveDeal}
+          busy={dealActions.busy}
+          onQuoting={() => void dealActions.markQuoting(dealTarget)}
+          onWon={() => dealActions.askWon(dealTarget)}
+          onLost={() => dealActions.askLost(dealTarget)}
+        />
+      )}
+
       {searchOpen && hasSelection && (
         <ThreadSearchBar
           inputRef={searchInput}
@@ -1935,8 +1961,13 @@ export function MessageThread({
           canWrite={canWrite}
           canViewContact={canViewContact && Boolean(contact)}
           canReadPipeline={canReadPipeline && Boolean(contact)}
-          canMoveDeal={can('pipeline.write')}
+          canMoveDeal={canMoveDeal}
           contactDeal={contactDeal}
+          onQuoting={() =>
+            dealTarget && void dealActions.markQuoting(dealTarget)
+          }
+          onWon={() => dealTarget && dealActions.askWon(dealTarget)}
+          onLost={() => dealTarget && dealActions.askLost(dealTarget)}
           onAssign={(next) => void handleOwnerChange(next)}
           onSnooze={() => setSnoozeOpen(true)}
           onStatusChange={(next) => void handleStatusChange(next)}
@@ -1979,6 +2010,7 @@ export function MessageThread({
           }
         />
       )}
+      {dealActions.dialogs}
       <TemplatePicker
         open={templateModalOpen}
         onOpenChange={setTemplateModalOpen}
