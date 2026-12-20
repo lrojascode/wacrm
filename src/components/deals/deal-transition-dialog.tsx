@@ -22,8 +22,16 @@ import type { Deal, PipelineStage } from '@/types';
 
 export interface DealTransition {
   action: 'won' | 'lost' | 'reopen';
-  source: 'board' | 'form';
-  deal: Deal;
+  source: 'board' | 'form' | 'chat';
+  /** Null only from the chat, when the contact has no open deal: the server creates one. */
+  deal: Deal | null;
+  /** From the chat: who the deal belongs to. The server closes their latest open deal. */
+  contact?: {
+    id: string;
+    name: string;
+    conversationId: string | null;
+    currency: string;
+  };
   stageId?: string;
   preset?: string;
 }
@@ -41,10 +49,13 @@ export function DealTransitionDialog({
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const { action, source, deal, stageId } = transition;
+  const { action, source, deal, contact, stageId } = transition;
   const t = useTranslations('Deals');
+  const currency = deal?.currency || contact?.currency || 'USD';
+  const contactId = deal?.contact_id ?? contact?.id ?? null;
   const [amount, setAmount] = useState(
-    transition.preset ?? (Number(deal.value) > 0 ? String(deal.value) : '')
+    transition.preset ??
+      (deal && Number(deal.value) > 0 ? String(deal.value) : '')
   );
   const [stage, setStage] = useState(stageId ?? '');
   const [note, setNote] = useState('');
@@ -98,14 +109,22 @@ export function DealTransitionDialog({
     pending.current = true;
     setSaving(true);
     const payload = { request_id: requestId, source };
+    const target =
+      source === 'chat' && contact
+        ? {
+            contact_id: contact.id,
+            expected_deal_id: deal?.id ?? null,
+            conversation_id: contact.conversationId,
+          }
+        : { deal_id: deal?.id };
     const result = await (action === 'reopen'
-      ? postDeal(`/api/deals/${deal.id}/reopen`, {
+      ? postDeal(`/api/deals/${deal?.id}/reopen`, {
           ...payload,
           stage_id: stage || null,
         })
       : postDeal(`/api/deals/${action}`, {
           ...payload,
-          deal_id: deal.id,
+          ...target,
           ...(action === 'won'
             ? {
                 value: 'value' in parsed ? parsed.value : undefined,
@@ -136,7 +155,7 @@ export function DealTransitionDialog({
                   : 'toasts.failed'
             )
           );
-        announceDealChange(deal.contact_id ?? null);
+        announceDealChange(contactId);
         onChanged();
       };
       if (action === 'reopen') toast.success(t('toasts.reopened'));
@@ -149,7 +168,7 @@ export function DealTransitionDialog({
           }
         );
       onClose();
-      announceDealChange(deal.contact_id ?? null);
+      announceDealChange(contactId);
       onChanged();
     } else if (result.code === 'recent_sale' && result.data?.recent) {
       setRecent(result.data.recent);
@@ -191,10 +210,14 @@ export function DealTransitionDialog({
           <DialogTitle>{t(`${action}.title`)}</DialogTitle>
           <DialogDescription>
             {action === 'won'
-              ? t('won.descriptionExisting', { title: deal.title })
+              ? deal
+                ? t('won.descriptionExisting', { title: deal.title })
+                : t('won.descriptionNew', { contact: contact?.name ?? '' })
               : action === 'lost'
-                ? t('lost.description')
-                : t('reopen.body', { title: deal.title })}
+                ? deal
+                  ? t('lost.description')
+                  : `${t('lost.descriptionNew')} ${t('lost.description')}`
+                : t('reopen.body', { title: deal?.title ?? '' })}
           </DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={handleSubmit} className="space-y-3">
@@ -210,14 +233,14 @@ export function DealTransitionDialog({
                     {t('won.recentBody', {
                       amount: new Intl.NumberFormat(undefined, {
                         style: 'currency',
-                        currency: recent.currency || deal.currency || 'USD',
+                        currency: recent.currency || currency,
                       }).format(recent.value),
                     })}
                   </p>
                 </div>
               )}
               <label className="block">
-                {t('won.amount')} · {deal.currency}
+                {t('won.amount')} · {currency}
                 <Input
                   value={amount}
                   onChange={(e) => {

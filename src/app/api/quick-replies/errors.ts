@@ -19,6 +19,12 @@ export function quickReplyWriteError({
       { status: 409 }
     );
   }
+  if (code === '23514' && message.includes('attachment')) {
+    return NextResponse.json(
+      { error: 'attachment is invalid', code: 'invalid_attachment' },
+      { status: 400 }
+    );
+  }
   if (code === '23514') {
     return NextResponse.json(
       { error: 'shortcut is invalid', code: 'invalid_shortcut' },
@@ -28,5 +34,17 @@ export function quickReplyWriteError({
   return NextResponse.json(
     { error: 'Failed to save quick reply' },
     { status: 500 }
+  );
+}
+
+/** A rule the request breaks, as the 400 the settings screen reads. */
+export function quickReplyInputError(input: {
+  code: string;
+  error: string;
+  variables?: string[];
+}) {
+  return NextResponse.json(
+    { error: input.error, code: input.code, variables: input.variables },
+    { status: 400 }
   );
 }

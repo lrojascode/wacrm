@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseQuickReplyCreate, parseQuickReplyPatch } from './input';
+import {
+  checkFinalState,
+  parseQuickReplyCreate,
+  parseQuickReplyPatch,
+} from './input';
 
 const interactive = {
   kind: 'buttons',
@@ -43,7 +47,6 @@ describe('creación de respuestas rápidas', () => {
     [{ title: 'Hola', shortcut: '¡¡', content_text: 'x' }, 'invalid_shortcut'],
     [{ title: 'Hola', shortcut: 5, content_text: 'x' }, 'invalid_shortcut'],
     [{ title: 'a'.repeat(101), content_text: 'x' }, 'title_too_long'],
-    [{ title: 'Hola', content_text: '  ' }, 'text_required'],
     [{ title: 'Hola', content_text: 'a'.repeat(4097) }, 'text_too_long'],
     [
       { title: 'Hola', kind: 'interactive', interactive_payload: {} },
@@ -122,4 +125,76 @@ it('rechaza variables desconocidas al crear o editar y conserva las plantillas v
   expect(
     parseQuickReplyCreate({ ...invalid, content_text: content })
   ).toMatchObject({ row: { content_text: content } });
+});
+
+describe('adjuntos', () => {
+  const file = {
+    path: 'account-a/lista.pdf',
+    kind: 'document',
+    filename: 'Lista.pdf',
+  };
+
+  it('el texto vacío ya no lo decide el análisis, sino el estado final', () => {
+    expect(
+      parseQuickReplyCreate({ title: 'Hola', content_text: '  ' })
+    ).toMatchObject({
+      ok: true,
+      row: { content_text: '  ' },
+    });
+    expect(
+      parseQuickReplyCreate({ title: 'Hola', attachment: file })
+    ).toMatchObject({
+      ok: true,
+      row: { kind: 'text', content_text: '' },
+    });
+  });
+
+  it.each([
+    [{ kind: 'interactive', text: null, hasAttachment: false }, null],
+    [{ kind: 'text', text: '', hasAttachment: false }, 'text_required'],
+    [{ kind: 'text', text: '  ', hasAttachment: false }, 'text_required'],
+    [{ kind: 'text', text: null, hasAttachment: false }, 'text_required'],
+    [{ kind: 'text', text: '', hasAttachment: true }, null],
+    [{ kind: 'text', text: 'a'.repeat(1024), hasAttachment: true }, null],
+    [
+      { kind: 'text', text: 'a'.repeat(1025), hasAttachment: true },
+      'caption_too_long',
+    ],
+    [{ kind: 'text', text: 'a'.repeat(1025), hasAttachment: false }, null],
+  ] as const)('checkFinalState, caso %#', (state, code) => {
+    const result = checkFinalState(state);
+    if (code === null) expect(result).toBeNull();
+    else expect(result).toMatchObject({ ok: false, code });
+  });
+
+  it('una interactiva no lleva archivo', () => {
+    const body = {
+      title: 'Menú',
+      kind: 'interactive',
+      interactive_payload: interactive,
+      attachment: file,
+    };
+    expect(parseQuickReplyCreate(body)).toMatchObject({
+      ok: false,
+      code: 'invalid_attachment',
+    });
+    expect(
+      parseQuickReplyPatch({
+        kind: 'interactive',
+        interactive_payload: interactive,
+        attachment: file,
+      })
+    ).toMatchObject({
+      ok: false,
+      code: 'invalid_attachment',
+    });
+    expect(
+      parseQuickReplyCreate({
+        title: 'Menú',
+        kind: 'interactive',
+        interactive_payload: interactive,
+        attachment: null,
+      })
+    ).toMatchObject({ ok: true });
+  });
 });

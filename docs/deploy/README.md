@@ -64,6 +64,12 @@ Para actualizar una instalación existente, aplica los bundles antes de desplega
 
 Ejecuta `check-applied.sql` y confirma que las cinco migraciones figuran como aplicadas y registradas antes de fusionar el PR.
 
+## Adjuntos de respuestas rápidas (095)
+
+Aplica `quick-reply-attachments.sql` (095) antes de desplegar el código. La aplicación anterior sigue
+funcionando con ella: no escribe las columnas nuevas y su llamada a `create_quick_reply` sigue siendo
+válida. Después, `check-applied.sql` debe mostrar la 095 como `APPLIED`.
+
 ### El registro de aplicación
 
 Desde la migración 053 **cada bundle deja constancia de haberse

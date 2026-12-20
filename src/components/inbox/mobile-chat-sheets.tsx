@@ -7,14 +7,17 @@ import {
   BriefcaseBusiness,
   CircleCheck,
   Clock,
+  FileText,
   RefreshCw,
   RotateCcw,
   Search,
   Trash2,
+  Trophy,
   UserRound,
   UserRoundPlus,
   UserRoundX,
   Users,
+  XCircle,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -23,12 +26,10 @@ import {
   SheetItem,
   SheetOptions,
 } from '@/components/layout/mobile-sheet';
-import { isFinalStage } from '@/components/pipelines/stages';
-import { WonPrompt } from '@/components/pipelines/won-prompt';
 import { PresenceDot } from '@/components/presence/presence-dot';
 import type { useContactDeal } from '@/hooks/use-contact-deal';
 import type { PresenceStatus } from '@/lib/presence';
-import type { ConversationStatus, Deal, Profile } from '@/types';
+import type { ConversationStatus, Profile } from '@/types';
 
 export type ChatSheet = 'menu' | 'quick' | 'assign' | 'stage' | null;
 
@@ -57,6 +58,9 @@ interface MobileChatSheetsProps {
   canReadPipeline: boolean;
   canMoveDeal: boolean;
   contactDeal: ReturnType<typeof useContactDeal>;
+  onQuoting: () => void;
+  onWon: () => void;
+  onLost: () => void;
   onAssign: (owner: ChatOwner) => void;
   onSnooze: () => void;
   onStatusChange: (status: ConversationStatus) => void;
@@ -79,9 +83,8 @@ export function MobileChatSheets(props: MobileChatSheetsProps) {
   const t = useTranslations('Mobile');
   const search = useTranslations('Inbox.search');
   const list = useTranslations('Inbox.conversationList');
+  const deals = useTranslations('Deals.actions');
   const [moving, setMoving] = useState(false);
-  /** Moved to the last stage, and still open. */
-  const [undecided, setUndecided] = useState<Deal | null>(null);
   const control = (name: Exclude<ChatSheet, null>) => ({
     open: sheet === name,
     onOpenChange: (open: boolean) => {
@@ -93,10 +96,21 @@ export function MobileChatSheets(props: MobileChatSheetsProps) {
   // the first one's close handler win, so the next one opens after it.
   const openNext = (next: ChatSheet) =>
     requestAnimationFrame(() => onSheetChange(next));
+  /** Closes the sheet first: the dialog it opens must not fight it for focus. */
+  const closeThen = (action: () => void) => {
+    onSheetChange(null);
+    requestAnimationFrame(action);
+  };
 
   async function moveDeal(stageId: string) {
     const { deal, stages } = contactDeal;
     if (moving || !deal || stageId === deal.stage_id) return;
+    // Won and Lost close the deal on the server, with their own dialog.
+    const role = stages.find((stage) => stage.id === stageId)?.role;
+    if (role === 'won' || role === 'lost') {
+      closeThen(role === 'won' ? props.onWon : props.onLost);
+      return;
+    }
     setMoving(true);
     const moved = await contactDeal.moveTo(stageId);
     setMoving(false);
@@ -105,7 +119,6 @@ export function MobileChatSheets(props: MobileChatSheetsProps) {
       return;
     }
     toast.success(t('stageUpdated'));
-    if (isFinalStage(stageId, stages)) setUndecided(deal);
   }
 
   const teammates = [...props.profiles].sort(
@@ -175,6 +188,22 @@ export function MobileChatSheets(props: MobileChatSheetsProps) {
       </ActionSheet>
 
       <ActionSheet title={t('quickActions')} {...control('quick')}>
+        {canReadPipeline && props.canMoveDeal && (
+          <>
+            <SheetItem
+              icon={FileText}
+              onClick={() => closeThen(props.onQuoting)}
+            >
+              {deals('quoting')}
+            </SheetItem>
+            <SheetItem icon={Trophy} onClick={() => closeThen(props.onWon)}>
+              {deals('won')}
+            </SheetItem>
+            <SheetItem icon={XCircle} onClick={() => closeThen(props.onLost)}>
+              {deals('lost')}
+            </SheetItem>
+          </>
+        )}
         {canReadPipeline && (
           <SheetItem
             icon={BriefcaseBusiness}
@@ -276,11 +305,6 @@ export function MobileChatSheets(props: MobileChatSheetsProps) {
           )
         )}
       </ActionSheet>
-      <WonPrompt
-        deal={undecided}
-        onClose={() => setUndecided(null)}
-        onWon={contactDeal.reload}
-      />
     </>
   );
 }

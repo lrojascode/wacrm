@@ -6,6 +6,8 @@ import { isValidShortcut, normalizeShortcut } from './shortcut';
 export const QUICK_REPLY_LIMITS = {
   title: 100,
   text: 4096,
+  /** WhatsApp's limit for the caption of a file. */
+  caption: 1024,
   perAccount: 300,
 } as const;
 
@@ -18,9 +20,14 @@ type QuickReplyErrorCode =
   | 'text_too_long'
   | 'invalid_shortcut'
   | 'invalid_interactive'
-  | 'unknown_variable';
+  | 'unknown_variable'
+  | 'invalid_attachment'
+  | 'attachment_not_found'
+  | 'attachment_type'
+  | 'attachment_too_large'
+  | 'caption_too_long';
 
-interface QuickReplyInputError {
+export interface QuickReplyInputError {
   ok: false;
   code: QuickReplyErrorCode;
   error: string;
@@ -56,9 +63,11 @@ function parseShortcut(value: unknown) {
   return invalid('invalid_shortcut', 'shortcut is invalid');
 }
 
+/** Type, length and variables. Whether it may be empty is up to `checkFinalState`. */
 function parseText(value: unknown, required: boolean) {
   if (value === null && !required) return null;
-  if (typeof value !== 'string' || (required && !value.trim())) {
+  if (value === undefined && required) return '';
+  if (typeof value !== 'string') {
     return invalid(
       'text_required',
       'content_text is required for text quick replies'
@@ -81,6 +90,8 @@ function parseContent(
   body: Record<string, unknown>
 ) {
   if (kind === 'interactive') {
+    if (isObject(body.attachment))
+      return invalid('invalid_attachment', 'interactive replies take no file');
     const result = validateInteractivePayload(body.interactive_payload);
     return result.ok
       ? {
@@ -162,4 +173,22 @@ export function parseQuickReplyPatch(
     update.interactive_payload = (body.interactive_payload ?? null) as Json;
   }
   return { ok: true, update };
+}
+
+/** What the row must meet as it will be saved, whatever the request changed. */
+export function checkFinalState(state: {
+  kind: 'text' | 'interactive';
+  text: string | null;
+  hasAttachment: boolean;
+}): QuickReplyInputError | null {
+  if (state.kind === 'interactive') return null;
+  const text = state.text ?? '';
+  if (state.hasAttachment && text.length > QUICK_REPLY_LIMITS.caption)
+    return invalid('caption_too_long', 'caption exceeds 1024 characters');
+  if (!state.hasAttachment && !text.trim())
+    return invalid(
+      'text_required',
+      'content_text is required for text quick replies'
+    );
+  return null;
 }
