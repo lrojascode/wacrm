@@ -11,8 +11,11 @@ import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import es from '../../../messages/es.json';
 import { InboxStore } from '@/lib/inbox/store';
+import type { ChatStateRow, ChatStates } from '@/lib/inbox/user-state';
 import type { Conversation } from '@/types';
 
+const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+vi.mock('sonner', () => ({ toast: toasts }));
 const pipelinePermission = vi.hoisted(() => ({ on: true }));
 vi.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({
@@ -254,5 +257,233 @@ describe('estado del negocio en la lista', () => {
     expect(
       within(row('Propio')).queryByRole('img', { name: /^Negocio/ })
     ).toBeNull();
+  });
+});
+
+describe('chats fijados y marcados como no leídos', () => {
+  const state = (
+    id: string,
+    row: { pinned_at?: string; marked_unread_at?: string }
+  ): [string, ChatStateRow] => [
+    id,
+    {
+      conversation_id: id,
+      pinned_at: row.pinned_at ?? null,
+      marked_unread_at: row.marked_unread_at ?? null,
+      updated_at: '2026-12-16T12:00:00Z',
+    },
+  ];
+  const setStates = (entries: [string, ChatStateRow][]) =>
+    act(() =>
+      store.set({
+        chatStates: new Map(entries) as ChatStates,
+        chatStatesLoaded: true,
+      })
+    );
+  const rowOf = (id: string) =>
+    document.querySelector<HTMLElement>(
+      `button[data-conversation-id="${id}"]`
+    )!;
+  const phone = (matches: boolean) =>
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches,
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList
+    );
+  const mount = (
+    extra: { onRequestDelete?: () => void; conversations?: Conversation[] } = {}
+  ) => {
+    cleanup();
+    render(
+      <NextIntlClientProvider locale="es" messages={es} timeZone="America/Lima">
+        <ConversationList
+          store={store}
+          conversations={chats}
+          activeConversationId="Libre"
+          onSelect={onSelect}
+          {...extra}
+        />
+      </NextIntlClientProvider>
+    );
+  };
+  const openMenu = async (name: string) => {
+    fireEvent.click(
+      screen.getByRole('button', { name: `Más acciones de ${name}` })
+    );
+  };
+  let write: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    write = vi.spyOn(store, 'setChatState').mockResolvedValue('ok');
+    toasts.error.mockClear();
+    onSelect.mockClear();
+  });
+
+  it('los fijados van arriba, el último fijado primero', () => {
+    setStates([
+      state('En espera', { pinned_at: '2026-12-16T10:00:00Z' }),
+      state('De Ana', { pinned_at: '2026-12-16T11:00:00Z' }),
+    ]);
+    expect(rows().slice(0, 2)).toEqual(['De Ana', 'En espera']);
+    expect(screen.getByText('Fijados')).toBeInTheDocument();
+    expect(screen.getByRole('separator')).toBeInTheDocument();
+  });
+
+  it('sin fijados no hay grupo', () => {
+    expect(screen.queryByText('Fijados')).toBeNull();
+    expect(screen.queryByRole('separator')).toBeNull();
+    expect(rows()).toEqual(['Propio', 'De Ana', 'Libre', 'En espera']);
+  });
+
+  it('un fijado que no cumple el filtro no aparece', () => {
+    setStates([state('En espera', { pinned_at: '2026-12-16T10:00:00Z' })]);
+    act(() => store.setView({ filter: 'open' }));
+    expect(rows()).not.toContain('En espera');
+    expect(screen.queryByText('Fijados')).toBeNull();
+  });
+
+  it('al buscar no hay grupo', () => {
+    setStates([state('En espera', { pinned_at: '2026-12-16T10:00:00Z' })]);
+    act(() => store.setView({ search: 'a' }));
+    expect(screen.queryByText('Fijados')).toBeNull();
+    expect(
+      within(rowOf('En espera')).getByRole('img', { name: 'Chat fijado' })
+    ).toBeInTheDocument();
+  });
+
+  it('el menú de la fila fija y desfija', async () => {
+    await openMenu('Libre');
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Fijar chat' })
+    );
+    expect(write).toHaveBeenCalledWith('Libre', { pinned: true });
+    write.mockClear();
+    setStates([state('Libre', { pinned_at: '2026-12-16T10:00:00Z' })]);
+    await openMenu('Libre');
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Desfijar chat' })
+    );
+    expect(write).toHaveBeenCalledWith('Libre', { pinned: false });
+  });
+
+  it('el menú existe para quien no puede borrar', async () => {
+    await openMenu('Propio');
+    await screen.findByRole('menuitem', { name: 'Fijar chat' });
+    expect(
+      screen.queryByRole('menuitem', { name: 'Borrar conversación' })
+    ).toBeNull();
+    mount({ onRequestDelete: vi.fn() });
+    await openMenu('Propio');
+    expect(
+      await screen.findByRole('menuitem', { name: 'Borrar conversación' })
+    ).toBeInTheDocument();
+  });
+
+  it('marcar como no leído pinta el punto y entra en «Sin leer»', () => {
+    setStates([state('Propio', { marked_unread_at: '2026-12-16T10:00:00Z' })]);
+    expect(rowOf('Propio').querySelector('[data-unread-mark]')).not.toBeNull();
+    act(() => store.setView({ filter: 'unread' }));
+    expect(rows()).toEqual(['Propio']);
+  });
+
+  it('con mensajes reales se ve el número, no el punto', () => {
+    mount({ conversations: [chat('Libre', { unread_count: 3 })] });
+    setStates([state('Libre', { marked_unread_at: '2026-12-16T10:00:00Z' })]);
+    expect(
+      rowOf('Libre').querySelector('[data-unread-count="3"]')
+    ).not.toBeNull();
+    expect(rowOf('Libre').querySelector('[data-unread-mark]')).toBeNull();
+  });
+
+  it('marcar el chat abierto lo cierra antes', async () => {
+    const replace = vi.spyOn(window.history, 'replaceState');
+    await openMenu('Libre');
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Marcar como no leído' })
+    );
+    expect(replace).toHaveBeenCalledWith(null, '', '/inbox');
+    expect(write).toHaveBeenCalledWith('Libre', { markedUnread: true });
+    expect(replace.mock.invocationCallOrder[0]).toBeLessThan(
+      write.mock.invocationCallOrder[0]
+    );
+    replace.mockClear();
+    await openMenu('Propio');
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Marcar como no leído' })
+    );
+    expect(replace).not.toHaveBeenCalled();
+    replace.mockRestore();
+  });
+
+  it('el límite avisa', async () => {
+    write.mockResolvedValue('pin_limit');
+    await openMenu('Propio');
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Fijar chat' })
+    );
+    await vi.waitFor(() =>
+      expect(toasts.error).toHaveBeenCalledWith(
+        'Solo puedes fijar 5 chats. Desfija uno para fijar otro.'
+      )
+    );
+    write.mockResolvedValue('failed');
+    await openMenu('Propio');
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Fijar chat' })
+    );
+    await vi.waitFor(() =>
+      expect(toasts.error).toHaveBeenCalledWith(
+        'No se pudo guardar el cambio. Inténtalo de nuevo.'
+      )
+    );
+  });
+
+  const hold = (target: HTMLElement) => {
+    fireEvent.pointerDown(target, {
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: 5,
+      clientY: 5,
+    });
+    act(() => void vi.advanceTimersByTime(500));
+  };
+
+  it('en el teléfono, mantener pulsada la fila abre las acciones', async () => {
+    const media = phone(true);
+    vi.useFakeTimers();
+    try {
+      mount();
+      hold(rowOf('Propio'));
+      vi.useRealTimers();
+      expect(
+        await screen.findByRole('menuitem', { name: 'Fijar chat' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('menuitem', { name: 'Marcar como no leído' })
+      ).toBeInTheDocument();
+      fireEvent.click(rowOf('Propio'));
+      expect(onSelect).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      media.mockRestore();
+    }
+  });
+
+  it('en el ordenador, mantener pulsado no hace nada', () => {
+    const media = phone(false);
+    vi.useFakeTimers();
+    try {
+      mount();
+      hold(rowOf('Propio'));
+      expect(screen.queryByRole('menuitem', { name: 'Fijar chat' })).toBeNull();
+      fireEvent.click(rowOf('Propio'));
+      expect(onSelect).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      media.mockRestore();
+    }
   });
 });

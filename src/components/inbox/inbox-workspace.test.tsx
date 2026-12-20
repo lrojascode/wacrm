@@ -207,3 +207,44 @@ it('opens a chat without asking the server, and says when there is no connection
   vi.unstubAllGlobals();
   online.mockRestore();
 });
+
+const marked = (id: string) =>
+  new Map([
+    [
+      id,
+      {
+        conversation_id: id,
+        pinned_at: null,
+        marked_unread_at: '2026-12-16T10:00:00Z',
+        updated_at: '2026-12-16T10:00:00Z',
+      },
+    ],
+  ]);
+
+it('abrir un chat marcado quita la marca', async () => {
+  const write = vi.spyOn(store, 'setChatState').mockResolvedValue('ok');
+  store.set({ chatStates: marked('A'), chatStatesLoaded: true });
+  render(<InboxPage />);
+  await screen.findByText('message A');
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write).toHaveBeenCalledWith('A', { markedUnread: false });
+});
+
+it('una marca que llega con el chat ya abierto se queda', async () => {
+  const write = vi.spyOn(store, 'setChatState').mockResolvedValue('ok');
+  store.set({ chatStatesLoaded: true });
+  render(<InboxPage />);
+  await screen.findByText('message A');
+  act(() => store.set({ chatStates: marked('A') }));
+  expect(write).not.toHaveBeenCalled();
+});
+
+it('sin estado cargado no se toca nada', async () => {
+  const write = vi.spyOn(store, 'setChatState').mockResolvedValue('ok');
+  store.set({ chatStates: marked('A'), chatStatesLoaded: false });
+  render(<InboxPage />);
+  await screen.findByText('message A');
+  expect(write).not.toHaveBeenCalled();
+  act(() => store.set({ chatStatesLoaded: true }));
+  expect(write).toHaveBeenCalledWith('A', { markedUnread: false });
+});
