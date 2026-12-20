@@ -80,10 +80,7 @@ export function useDealActions({ onChanged }: { onChanged: () => void }) {
       }),
     [defaultCurrency]
   );
-  const askWon = useCallback(
-    (target: DealTarget) => ask('won', target),
-    [ask]
-  );
+  const askWon = useCallback((target: DealTarget) => ask('won', target), [ask]);
   const askLost = useCallback(
     (target: DealTarget) => ask('lost', target),
     [ask]

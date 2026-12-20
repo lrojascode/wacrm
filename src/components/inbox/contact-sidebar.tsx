@@ -1,24 +1,24 @@
-"use client";
+'use client';
 
-import { useState, useEffect, useCallback } from "react";
-import { createClient } from "@/lib/supabase/client";
-import dynamic from "next/dynamic";
-import { useAuth } from "@/hooks/use-auth";
-import { useContactDeal } from "@/hooks/use-contact-deal";
-import { DealStateButtons } from "@/components/deals/deal-state-buttons";
-import { useDealActions } from "@/components/deals/use-deal-actions";
-import { subscribeDealChanges } from "@/lib/deals/events";
-import { useWorkspacePermissions } from "@/hooks/use-workspace-permissions";
-import { LoadError } from "@/components/dashboard/load-error";
-import { IconButton } from "@/components/ui/icon-button";
-import { formatCurrency } from "@/lib/currency";
-import { TranscriptionConsent } from "@/components/calls/transcription-consent";
-import { useAiSummaryNote } from "@/hooks/use-ai-summary-note";
-import { CommercialMemory } from "@/components/contacts/commercial-memory";
-import { AiSummaryNoteCard } from "@/components/contacts/ai-summary-note";
-import { tagStyle } from "@/components/contacts/tag-style";
-import { cn } from "@/lib/utils";
-import type { Contact, Deal, ContactNote, Tag, ContactTask } from "@/types";
+import { useState, useEffect, useCallback } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import dynamic from 'next/dynamic';
+import { useAuth } from '@/hooks/use-auth';
+import { useContactDeal } from '@/hooks/use-contact-deal';
+import { DealStateButtons } from '@/components/deals/deal-state-buttons';
+import { useDealActions } from '@/components/deals/use-deal-actions';
+import { subscribeDealChanges } from '@/lib/deals/events';
+import { useWorkspacePermissions } from '@/hooks/use-workspace-permissions';
+import { LoadError } from '@/components/dashboard/load-error';
+import { IconButton } from '@/components/ui/icon-button';
+import { formatCurrency } from '@/lib/currency';
+import { TranscriptionConsent } from '@/components/calls/transcription-consent';
+import { useAiSummaryNote } from '@/hooks/use-ai-summary-note';
+import { CommercialMemory } from '@/components/contacts/commercial-memory';
+import { AiSummaryNoteCard } from '@/components/contacts/ai-summary-note';
+import { tagStyle } from '@/components/contacts/tag-style';
+import { cn } from '@/lib/utils';
+import type { Contact, Deal, ContactNote, Tag, ContactTask } from '@/types';
 import {
   Phone,
   Mail,
@@ -31,18 +31,20 @@ import {
   CalendarCheck,
   CheckSquare,
   Square,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { useFormatter, useTranslations } from "next-intl";
-import { DATE_AND_TIME } from "@/lib/i18n/date-locale";
-import { fromWallTime } from "@/lib/i18n/time-zone";
-import { initials } from "@/lib/initials";
-import { toast } from "sonner";
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { useFormatter, useTranslations } from 'next-intl';
+import { DATE_AND_TIME } from '@/lib/i18n/date-locale';
+import { fromWallTime } from '@/lib/i18n/time-zone';
+import { initials } from '@/lib/initials';
+import { toast } from 'sonner';
 
 // Only for who opens it: the chat does not carry the form.
 const ChatDealForm = dynamic(() =>
-  import("@/components/pipelines/chat-deal-form").then((module) => module.ChatDealForm),
+  import('@/components/pipelines/chat-deal-form').then(
+    (module) => module.ChatDealForm
+  )
 );
 
 interface ContactSidebarProps {
@@ -58,7 +60,7 @@ export function ContactSidebar(props: ContactSidebarProps) {
   return (
     <div data-testid="contact-panel" className="h-full w-70">
       <ContactSidebarContent
-        key={`${props.contact?.id ?? "pending"}:${props.conversationId ?? ""}`}
+        key={`${props.contact?.id ?? 'pending'}:${props.conversationId ?? ''}`}
         {...props}
       />
     </div>
@@ -71,19 +73,19 @@ function ContactSidebarContent({
   hideIdentity = false,
   onDealSaved,
 }: ContactSidebarProps) {
-  const tSidebar = useTranslations("Inbox.sidebar");
-  const tThread = useTranslations("Inbox.messageThread");
+  const tSidebar = useTranslations('Inbox.sidebar');
+  const tThread = useTranslations('Inbox.messageThread');
   const format = useFormatter();
 
   const { accountId, isViewer, defaultCurrency } = useAuth();
   const { can } = useWorkspacePermissions();
-  const canEditDeals = can("pipeline.write");
+  const canEditDeals = can('pipeline.write');
   const { note: aiSummary } = useAiSummaryNote(contact?.id, conversationId);
   const [dataLoaded, setDataLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   /** Goes up to read the contact's data again. */
   const [reload, setReload] = useState(0);
-  const canReadPipeline = can("pipeline.read");
+  const canReadPipeline = can('pipeline.read');
   const contactDeal = useContactDeal(contact?.id, canReadPipeline);
   const dealActions = useDealActions({
     onChanged: () => {
@@ -106,11 +108,11 @@ function ContactSidebarContent({
   const [notes, setNotes] = useState<ContactNote[]>([]);
   const [tasks, setTasks] = useState<ContactTask[]>([]);
   const [tags, setTags] = useState<(Tag & { contact_tag_id: string })[]>([]);
-  const [newNote, setNewNote] = useState("");
+  const [newNote, setNewNote] = useState('');
   const [addingNote, setAddingNote] = useState(false);
 
-  const [newTaskTitle, setNewTaskTitle] = useState("");
-  const [newTaskDueAt, setNewTaskDueAt] = useState("");
+  const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [newTaskDueAt, setNewTaskDueAt] = useState('');
   const [nowTimestamp, setNowTimestamp] = useState(() => Date.now());
   const [addingTask, setAddingTask] = useState(false);
 
@@ -129,33 +131,36 @@ function ContactSidebarContent({
       // Fetch deals, notes, tasks, and tags in parallel
       const [dealsRes, notesRes, tasksRes, tagsRes] = await Promise.all([
         supabase
-          .from("deals")
-          .select("*, stage:pipeline_stages(*)")
-          .eq("contact_id", contact.id)
+          .from('deals')
+          .select('*, stage:pipeline_stages(*)')
+          .eq('contact_id', contact.id)
           .abortSignal(controller.signal)
-          .order("created_at", { ascending: false }),
+          .order('created_at', { ascending: false }),
         supabase
-          .from("contact_notes")
-          .select("*")
-          .eq("contact_id", contact.id)
+          .from('contact_notes')
+          .select('*')
+          .eq('contact_id', contact.id)
           .abortSignal(controller.signal)
-          .order("created_at", { ascending: false }),
+          .order('created_at', { ascending: false }),
         supabase
-          .from("contact_tasks")
-          .select("*")
-          .eq("contact_id", contact.id)
+          .from('contact_tasks')
+          .select('*')
+          .eq('contact_id', contact.id)
           .abortSignal(controller.signal)
-          .order("due_at", { ascending: true }),
+          .order('due_at', { ascending: true }),
         supabase
-          .from("contact_tags")
-          .select("id, tag_id, tags(*)")
-          .eq("contact_id", contact.id)
+          .from('contact_tags')
+          .select('id, tag_id, tags(*)')
+          .eq('contact_id', contact.id)
           .abortSignal(controller.signal),
       ]);
 
       if (cancelled) return;
-      const error = [dealsRes, notesRes, tasksRes, tagsRes].find((result) => result.error)?.error;
-      if (error) console.error("Failed to load the contact's data:", error.message);
+      const error = [dealsRes, notesRes, tasksRes, tagsRes].find(
+        (result) => result.error
+      )?.error;
+      if (error)
+        console.error("Failed to load the contact's data:", error.message);
       setLoadFailed(Boolean(error));
       if (dealsRes.data) setDeals(dealsRes.data);
       if (notesRes.data) setNotes(notesRes.data);
@@ -172,7 +177,7 @@ function ContactSidebarContent({
     })()
       .catch((error) => {
         if (cancelled) return;
-        console.error("Failed to fetch contact data:", error);
+        console.error('Failed to fetch contact data:', error);
         setLoadFailed(true);
       })
       .finally(() => {
@@ -206,7 +211,7 @@ function ContactSidebarContent({
     const user = session?.user;
 
     const { data, error } = await supabase
-      .from("contact_notes")
+      .from('contact_notes')
       .insert({
         contact_id: contact.id,
         account_id: accountId,
@@ -218,9 +223,9 @@ function ContactSidebarContent({
 
     if (!error && data) {
       setNotes((prev) => [data, ...prev]);
-      setNewNote("");
+      setNewNote('');
     } else {
-      toast.error(tSidebar("noteError"));
+      toast.error(tSidebar('noteError'));
     }
     setAddingNote(false);
   }, [contact, newNote, accountId, tSidebar]);
@@ -237,13 +242,13 @@ function ContactSidebarContent({
     const user = session?.user;
 
     if (!user?.id) {
-      toast.error(tSidebar("taskCreateError"));
+      toast.error(tSidebar('taskCreateError'));
       setAddingTask(false);
       return;
     }
 
     const { data, error } = await supabase
-      .from("contact_tasks")
+      .from('contact_tasks')
       .insert({
         contact_id: contact.id,
         account_id: accountId,
@@ -256,15 +261,15 @@ function ContactSidebarContent({
       .single();
 
     if (error || !data) {
-      toast.error(tSidebar("taskCreateError"));
+      toast.error(tSidebar('taskCreateError'));
     } else {
       setTasks((prev) =>
         [...prev, data].sort(
-          (a, b) => new Date(a.due_at).getTime() - new Date(b.due_at).getTime(),
-        ),
+          (a, b) => new Date(a.due_at).getTime() - new Date(b.due_at).getTime()
+        )
       );
-      setNewTaskTitle("");
-      setNewTaskDueAt("");
+      setNewTaskTitle('');
+      setNewTaskDueAt('');
     }
     setAddingTask(false);
   }, [
@@ -293,8 +298,8 @@ function ContactSidebarContent({
                 notified_at: newNotifiedAt,
                 updated_at: now,
               }
-            : t,
-        ),
+            : t
+        )
       );
 
       const updatePayload = newCompletedAt
@@ -302,32 +307,32 @@ function ContactSidebarContent({
         : { completed_at: null, notified_at: null, updated_at: now };
 
       const { error } = await supabase
-        .from("contact_tasks")
+        .from('contact_tasks')
         .update(updatePayload)
-        .eq("id", task.id);
+        .eq('id', task.id);
 
       if (error) {
-        toast.error(tSidebar("taskUpdateError"));
+        toast.error(tSidebar('taskUpdateError'));
         // Revert optimistic update
         setTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
       }
     },
-    [tSidebar],
+    [tSidebar]
   );
 
   if (!contact) {
     return (
-      <div className="flex h-full w-70 items-center justify-center border-l border-border bg-card">
-        <p className="text-sm text-muted-foreground">
+      <div className="border-border bg-card flex h-full w-70 items-center justify-center border-l">
+        <p className="text-muted-foreground text-sm">
           {conversationId
-            ? tThread("loadingConversation")
-            : tThread("selectConversation")}
+            ? tThread('loadingConversation')
+            : tThread('selectConversation')}
         </p>
       </div>
     );
   }
 
-  const displayName = contact.name || contact.phone || tSidebar("noPhone");
+  const displayName = contact.name || contact.phone || tSidebar('noPhone');
   const dealTarget = {
     contactId: contact.id,
     contactName: displayName,
@@ -341,13 +346,20 @@ function ContactSidebarContent({
   }
 
   return (
-    <div className="flex h-full w-70 flex-col border-l border-border bg-card">
+    <div className="border-border bg-card flex h-full w-70 flex-col border-l">
       <ScrollArea className="min-h-0 flex-1">
-      <div className="px-4 pt-3"><TranscriptionConsent contactId={contact.id} /></div>
+        <div className="px-4 pt-3">
+          <TranscriptionConsent contactId={contact.id} />
+        </div>
         <div className="p-4">
           {/* Contact Info */}
-          <div className={cn("flex min-w-0 flex-col items-center text-center", hideIdentity && "hidden")}>
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-lg font-semibold text-foreground">
+          <div
+            className={cn(
+              'flex min-w-0 flex-col items-center text-center',
+              hideIdentity && 'hidden'
+            )}
+          >
+            <div className="bg-muted text-foreground flex h-16 w-16 items-center justify-center rounded-full text-lg font-semibold">
               {contact.avatar_url ? (
                 <img
                   src={contact.avatar_url}
@@ -358,48 +370,52 @@ function ContactSidebarContent({
                 initials(displayName)
               )}
             </div>
-            <h3 className="mt-3 max-w-full text-sm font-semibold text-foreground wrap-anywhere">
+            <h3 className="text-foreground mt-3 max-w-full text-sm font-semibold wrap-anywhere">
               {displayName}
             </h3>
             {contact.company && (
-              <p className="max-w-full text-xs text-muted-foreground wrap-anywhere">{contact.company}</p>
+              <p className="text-muted-foreground max-w-full text-xs wrap-anywhere">
+                {contact.company}
+              </p>
             )}
           </div>
 
           {/* Phone */}
-          <div className={cn("space-y-2", !hideIdentity && "mt-4")}>
+          <div className={cn('space-y-2', !hideIdentity && 'mt-4')}>
             {contact.phone ? (
               <button
                 type="button"
                 onClick={handleCopyPhone}
-                aria-label={tSidebar("copyPhone", { phone: contact.phone })}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted pointer-coarse:min-h-11"
+                aria-label={tSidebar('copyPhone', { phone: contact.phone })}
+                className="text-muted-foreground hover:bg-muted flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors pointer-coarse:min-h-11"
               >
-                <Phone className="h-4 w-4 text-muted-foreground" />
+                <Phone className="text-muted-foreground h-4 w-4" />
                 <span className="flex-1 text-left">{contact.phone}</span>
                 {copied ? (
-                  <Check className="h-3 w-3 text-primary" />
+                  <Check className="text-primary h-3 w-3" />
                 ) : (
-                  <Copy className="h-3 w-3 text-muted-foreground" />
+                  <Copy className="text-muted-foreground h-3 w-3" />
                 )}
               </button>
             ) : (
-              <p className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
+              <p className="text-muted-foreground flex items-center gap-2 px-3 py-2 text-sm">
                 <Phone className="h-4 w-4" />
-                {tSidebar("noPhone")}
+                {tSidebar('noPhone')}
               </p>
             )}
 
             {contact.email && (
-              <div className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground">
-                <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="truncate" title={contact.email}>{contact.email}</span>
+              <div className="text-muted-foreground flex items-center gap-2 rounded-lg px-3 py-2 text-sm">
+                <Mail className="text-muted-foreground h-4 w-4 shrink-0" />
+                <span className="truncate" title={contact.email}>
+                  {contact.email}
+                </span>
               </div>
             )}
           </div>
 
           {/* Divider */}
-          <div className="my-4 border-t border-border" />
+          <div className="border-border my-4 border-t" />
 
           {!dataLoaded ? (
             <div
@@ -415,22 +431,22 @@ function ContactSidebarContent({
             <>
               {loadFailed && (
                 <LoadError
-                  message={tSidebar("loadFailed")}
-                  retry={tSidebar("retry")}
+                  message={tSidebar('loadFailed')}
+                  retry={tSidebar('retry')}
                   onRetry={() => setReload((n) => n + 1)}
                   className="mb-4"
                 />
               )}
               {/* Tags */}
               <div>
-                <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <div className="text-muted-foreground flex items-center gap-2 px-1 text-xs font-medium tracking-wider uppercase">
                   <TagIcon className="h-3 w-3" />
-                  {tSidebar("tags")}
+                  {tSidebar('tags')}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1">
                   {tags.length === 0 && !loadFailed ? (
-                    <p className="px-1 text-xs text-muted-foreground">
-                      {tSidebar("noTags")}
+                    <p className="text-muted-foreground px-1 text-xs">
+                      {tSidebar('noTags')}
                     </p>
                   ) : (
                     tags.map((tag) => (
@@ -447,23 +463,23 @@ function ContactSidebarContent({
               </div>
 
               {/* Divider */}
-              <div className="my-4 border-t border-border" />
+              <div className="border-border my-4 border-t" />
 
               {/* Active Deals */}
               <div>
-                <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <div className="text-muted-foreground flex items-center gap-2 px-1 text-xs font-medium tracking-wider uppercase">
                   <DollarSign className="h-3 w-3" />
-                  {tSidebar("deals")}
+                  {tSidebar('deals')}
                   {canEditDeals && (
                     <Button
                       type="button"
                       variant="ghost"
                       size="xs"
                       onClick={() => openDeal(null)}
-                      className="ml-auto tracking-normal normal-case text-primary"
+                      className="text-primary ml-auto tracking-normal normal-case"
                     >
                       <Plus />
-                      {tSidebar("newDeal")}
+                      {tSidebar('newDeal')}
                     </Button>
                   )}
                 </div>
@@ -481,21 +497,26 @@ function ContactSidebarContent({
                 )}
                 <div className="mt-2 space-y-2">
                   {deals.length === 0 && !loadFailed ? (
-                    <p className="px-1 text-xs text-muted-foreground">
-                      {tSidebar("noDeals")}
+                    <p className="text-muted-foreground px-1 text-xs">
+                      {tSidebar('noDeals')}
                     </p>
                   ) : (
                     deals.map((deal) => {
                       const card = (
                         <>
-                          <span className="block text-sm font-medium text-foreground wrap-anywhere">
+                          <span className="text-foreground block text-sm font-medium wrap-anywhere">
                             {deal.title}
                           </span>
-                          <span className="mt-1 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+                          <span className="text-muted-foreground mt-1 flex flex-wrap items-center justify-between gap-1 text-xs">
                             <span>
-                              {formatCurrency(deal.value, deal.currency || defaultCurrency)}
-                              {deal.status === "won" && ` · ${tSidebar("dealWon")}`}
-                              {deal.status === "lost" && ` · ${tSidebar("dealLost")}`}
+                              {formatCurrency(
+                                deal.value,
+                                deal.currency || defaultCurrency
+                              )}
+                              {deal.status === 'won' &&
+                                ` · ${tSidebar('dealWon')}`}
+                              {deal.status === 'lost' &&
+                                ` · ${tSidebar('dealLost')}`}
                             </span>
                             {deal.stage && (
                               <span
@@ -513,12 +534,15 @@ function ContactSidebarContent({
                           key={deal.id}
                           type="button"
                           onClick={() => openDeal(deal)}
-                          className="block w-full rounded-lg bg-muted px-3 py-2 text-left outline-none hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring"
+                          className="bg-muted hover:bg-muted/70 focus-visible:ring-ring block w-full rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-3"
                         >
                           {card}
                         </button>
                       ) : (
-                        <div key={deal.id} className="rounded-lg bg-muted px-3 py-2">
+                        <div
+                          key={deal.id}
+                          className="bg-muted rounded-lg px-3 py-2"
+                        >
                           {card}
                         </div>
                       );
@@ -528,28 +552,28 @@ function ContactSidebarContent({
               </div>
 
               {/* Divider */}
-              <div className="my-4 border-t border-border" />
+              <div className="border-border my-4 border-t" />
 
               {/* Notes */}
               <div>
-                <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <div className="text-muted-foreground flex items-center gap-2 px-1 text-xs font-medium tracking-wider uppercase">
                   <StickyNote className="h-3 w-3" />
-                  {tSidebar("notes")}
+                  {tSidebar('notes')}
                 </div>
                 <div className="mt-2">
                   <div className="flex gap-2">
                     <textarea
                       value={newNote}
                       onChange={(e) => setNewNote(e.target.value)}
-                      placeholder={tSidebar("addNotePlaceholder")}
-                      aria-label={tSidebar("addNotePlaceholder")}
+                      placeholder={tSidebar('addNotePlaceholder')}
+                      aria-label={tSidebar('addNotePlaceholder')}
                       rows={2}
-                      className="min-w-0 flex-1 resize-none rounded-lg border border-input bg-muted px-3 py-2 text-xs text-foreground placeholder-muted-foreground outline-none focus:border-primary/50"
+                      className="border-input bg-muted text-foreground placeholder-muted-foreground focus:border-primary/50 min-w-0 flex-1 resize-none rounded-lg border px-3 py-2 text-xs outline-none"
                     />
                     <IconButton
-                      label={tSidebar("saveNote")}
+                      label={tSidebar('saveNote')}
                       variant="default"
-                      className="h-auto w-7 hover:bg-primary/90"
+                      className="hover:bg-primary/90 h-auto w-7"
                       onClick={handleAddNote}
                       disabled={!newNote.trim() || addingNote}
                     >
@@ -563,13 +587,16 @@ function ContactSidebarContent({
                     {notes.map((note) => (
                       <div
                         key={note.id}
-                        className="rounded-lg bg-muted px-3 py-2"
+                        className="bg-muted rounded-lg px-3 py-2"
                       >
-                        <p className="whitespace-pre-wrap text-xs text-muted-foreground wrap-anywhere">
+                        <p className="text-muted-foreground text-xs wrap-anywhere whitespace-pre-wrap">
                           {note.note_text}
                         </p>
-                        <p className="mt-1 text-[10px] text-muted-foreground">
-                          {format.dateTime(new Date(note.created_at), DATE_AND_TIME)}
+                        <p className="text-muted-foreground mt-1 text-[10px]">
+                          {format.dateTime(
+                            new Date(note.created_at),
+                            DATE_AND_TIME
+                          )}
                         </p>
                       </div>
                     ))}
@@ -578,13 +605,13 @@ function ContactSidebarContent({
               </div>
 
               {/* Divider */}
-              <div className="my-4 border-t border-border" />
+              <div className="border-border my-4 border-t" />
 
               {/* Tasks */}
               <div>
-                <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <div className="text-muted-foreground flex items-center gap-2 px-1 text-xs font-medium tracking-wider uppercase">
                   <CalendarCheck className="h-3 w-3" />
-                  {tSidebar("tasks")}
+                  {tSidebar('tasks')}
                 </div>
                 <div className="mt-2 space-y-2">
                   {!isViewer && (
@@ -593,22 +620,22 @@ function ContactSidebarContent({
                         type="text"
                         value={newTaskTitle}
                         onChange={(e) => setNewTaskTitle(e.target.value)}
-                        placeholder={tSidebar("addTaskPlaceholder")}
-                        aria-label={tSidebar("addTaskPlaceholder")}
-                        className="w-full rounded-lg border border-input bg-muted px-3 py-1.5 text-xs text-foreground placeholder-muted-foreground outline-none focus:border-primary/50"
+                        placeholder={tSidebar('addTaskPlaceholder')}
+                        aria-label={tSidebar('addTaskPlaceholder')}
+                        className="border-input bg-muted text-foreground placeholder-muted-foreground focus:border-primary/50 w-full rounded-lg border px-3 py-1.5 text-xs outline-none"
                       />
                       <div className="flex gap-2">
                         <input
                           type="datetime-local"
                           value={newTaskDueAt}
                           onChange={(e) => setNewTaskDueAt(e.target.value)}
-                          aria-label={tSidebar("dueAt")}
-                          className="min-w-0 flex-1 rounded-lg border border-input bg-muted px-2 py-1 text-[11px] text-foreground outline-none focus:border-primary/50"
+                          aria-label={tSidebar('dueAt')}
+                          className="border-input bg-muted text-foreground focus:border-primary/50 min-w-0 flex-1 rounded-lg border px-2 py-1 text-[11px] outline-none"
                         />
                         <IconButton
-                          label={tSidebar("saveTask")}
+                          label={tSidebar('saveTask')}
                           variant="default"
-                          className="h-auto w-7 hover:bg-primary/90"
+                          className="hover:bg-primary/90 h-auto w-7"
                           onClick={handleAddTask}
                           disabled={
                             !newTaskTitle.trim() || !newTaskDueAt || addingTask
@@ -622,8 +649,8 @@ function ContactSidebarContent({
 
                   <div className="mt-2 space-y-1.5">
                     {tasks.length === 0 && !loadFailed ? (
-                      <p className="px-1 text-xs text-muted-foreground">
-                        {tSidebar("noTasks")}
+                      <p className="text-muted-foreground px-1 text-xs">
+                        {tSidebar('noTasks')}
                       </p>
                     ) : (
                       tasks.map((task) => {
@@ -636,24 +663,26 @@ function ContactSidebarContent({
                           <div
                             key={task.id}
                             className={cn(
-                              "flex items-start gap-2 rounded-lg p-2 transition-colors",
+                              'flex items-start gap-2 rounded-lg p-2 transition-colors',
                               isDone
-                                ? "bg-muted/40 opacity-70"
+                                ? 'bg-muted/40 opacity-70'
                                 : isOverdue
-                                  ? "border-destructive/30 bg-destructive/5 border"
-                                  : "bg-muted",
+                                  ? 'border-destructive/30 bg-destructive/5 border'
+                                  : 'bg-muted'
                             )}
                           >
                             <button
                               type="button"
                               role="checkbox"
                               aria-checked={isDone}
-                              aria-label={tSidebar("completeTask", { title: task.title })}
+                              aria-label={tSidebar('completeTask', {
+                                title: task.title,
+                              })}
                               onClick={() => handleToggleTask(task)}
-                              className="-my-1 -ml-1 grid size-6 shrink-0 place-items-center text-muted-foreground hover:text-foreground pointer-coarse:-m-2 pointer-coarse:size-11"
+                              className="text-muted-foreground hover:text-foreground -my-1 -ml-1 grid size-6 shrink-0 place-items-center pointer-coarse:-m-2 pointer-coarse:size-11"
                             >
                               {isDone ? (
-                                <CheckSquare className="h-3.5 w-3.5 text-primary" />
+                                <CheckSquare className="text-primary h-3.5 w-3.5" />
                               ) : (
                                 <Square className="h-3.5 w-3.5" />
                               )}
@@ -661,18 +690,21 @@ function ContactSidebarContent({
                             <div className="min-w-0 flex-1">
                               <p
                                 className={cn(
-                                  "text-xs leading-snug font-medium wrap-anywhere",
+                                  'text-xs leading-snug font-medium wrap-anywhere',
                                   isDone
-                                    ? "text-muted-foreground line-through"
+                                    ? 'text-muted-foreground line-through'
                                     : isOverdue
-                                      ? "text-destructive"
-                                      : "text-foreground",
+                                      ? 'text-destructive'
+                                      : 'text-foreground'
                                 )}
                               >
                                 {task.title}
                               </p>
-                              <p className="mt-0.5 text-[10px] text-muted-foreground">
-                                {format.dateTime(new Date(task.due_at), DATE_AND_TIME)}
+                              <p className="text-muted-foreground mt-0.5 text-[10px]">
+                                {format.dateTime(
+                                  new Date(task.due_at),
+                                  DATE_AND_TIME
+                                )}
                               </p>
                             </div>
                           </div>

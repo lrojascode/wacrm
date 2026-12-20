@@ -194,12 +194,12 @@ function HoursEditor({
         {paused
           ? t('statusPaused', { when: opening(current.opensAt, now) })
           : current.open
-          ? current.closesAt
-            ? t('statusOpenUntil', { when: opening(current.closesAt, now) })
-            : t('statusOpen')
-          : current.opensAt
-            ? t('statusClosedUntil', { when: opening(current.opensAt, now) })
-            : t('statusClosed')}
+            ? current.closesAt
+              ? t('statusOpenUntil', { when: opening(current.closesAt, now) })
+              : t('statusOpen')
+            : current.opensAt
+              ? t('statusClosedUntil', { when: opening(current.opensAt, now) })
+              : t('statusClosed')}
       </p>
       <p className="text-muted-foreground text-sm">
         {t('timeZone', { zone: data.time_zone.replaceAll('_', ' ') })}{' '}

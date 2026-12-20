@@ -6,10 +6,24 @@ import { DealStateButtons } from './deal-state-buttons';
 
 const actions = () => ({ onQuoting: vi.fn(), onWon: vi.fn(), onLost: vi.fn() });
 const show = (
-  props: Partial<{ state: DealChatState; loaded: boolean; canWrite: boolean; busy: boolean }> = {},
+  props: Partial<{
+    state: DealChatState;
+    loaded: boolean;
+    canWrite: boolean;
+    busy: boolean;
+  }> = {},
   handlers = actions()
 ) => {
-  renderEs(<DealStateButtons state="none" loaded canWrite busy={false} {...props} {...handlers} />);
+  renderEs(
+    <DealStateButtons
+      state="none"
+      loaded
+      canWrite
+      busy={false}
+      {...props}
+      {...handlers}
+    />
+  );
   return handlers;
 };
 const button = (name: string) => screen.getByRole('button', { name });
@@ -17,9 +31,11 @@ const button = (name: string) => screen.getByRole('button', { name });
 it('son tres botones dentro de un grupo con nombre', () => {
   show();
   const group = screen.getByRole('group', { name: 'Estado del negocio' });
-  expect(within(group).getAllByRole('button').map((node) => node.textContent)).toEqual([
-    'Cotizando', 'Ganado', 'Perdido',
-  ]);
+  expect(
+    within(group)
+      .getAllByRole('button')
+      .map((node) => node.textContent)
+  ).toEqual(['Cotizando', 'Ganado', 'Perdido']);
 });
 
 it('el del estado actual está resaltado', () => {
@@ -37,14 +53,21 @@ it.each(['open', 'none'] as const)('con %s ninguno está resaltado', (state) => 
 
 it('sin permiso se ven y no se pueden pulsar', () => {
   show({ canWrite: false });
-  for (const name of ['Cotizando', 'Ganado', 'Perdido']) expect(button(name)).toBeDisabled();
-  expect(screen.getByTitle('Tu rol no puede cambiar negocios')).toContainElement(button('Ganado'));
+  for (const name of ['Cotizando', 'Ganado', 'Perdido'])
+    expect(button(name)).toBeDisabled();
+  expect(
+    screen.getByTitle('Tu rol no puede cambiar negocios')
+  ).toContainElement(button('Ganado'));
 });
 
-it.each([{ loaded: false }, { busy: true }])('mientras carga o guarda no se pueden pulsar (%o)', (props) => {
-  show(props);
-  for (const name of ['Cotizando', 'Ganado', 'Perdido']) expect(button(name)).toBeDisabled();
-});
+it.each([{ loaded: false }, { busy: true }])(
+  'mientras carga o guarda no se pueden pulsar (%o)',
+  (props) => {
+    show(props);
+    for (const name of ['Cotizando', 'Ganado', 'Perdido'])
+      expect(button(name)).toBeDisabled();
+  }
+);
 
 it('cada botón llama a su acción', () => {
   const handlers = show();

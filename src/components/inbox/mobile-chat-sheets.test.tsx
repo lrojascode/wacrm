@@ -9,21 +9,43 @@ import type { Contact, Conversation } from '@/types';
 const mocks = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => mocks.client }));
 vi.mock('./contact-sidebar', () => ({
-  ContactSidebar: ({ onDealSaved }: { onDealSaved?: () => void }) => <button onClick={onDealSaved}>negocio guardado</button>,
+  ContactSidebar: ({ onDealSaved }: { onDealSaved?: () => void }) => (
+    <button onClick={onDealSaved}>negocio guardado</button>
+  ),
 }));
 const { MobileChatSheets } = await import('./mobile-chat-sheets');
 const { MobileContactProfile } = await import('./mobile-contact-profile');
 
-type Row = { id: string; title: string; pipeline_id: string; stage_id: string; status: string; updated_at: string };
+type Row = {
+  id: string;
+  title: string;
+  pipeline_id: string;
+  stage_id: string;
+  status: string;
+  updated_at: string;
+};
 let deal: Row | null;
 let updates = 0;
 const roles = [null, 'quoting', 'won', 'lost'];
-const stages = ['Nuevo', 'Cotizado', 'Ganado', 'Perdido'].map((name, position) => ({
-  id: `s${position}`, pipeline_id: 'p', name, position, role: roles[position],
-}));
+const stages = ['Nuevo', 'Cotizado', 'Ganado', 'Perdido'].map(
+  (name, position) => ({
+    id: `s${position}`,
+    pipeline_id: 'p',
+    name,
+    position,
+    role: roles[position],
+  })
+);
 const actions = { onQuoting: vi.fn(), onWon: vi.fn(), onLost: vi.fn() };
 beforeEach(() => {
-  deal = { id: 'd', title: 'Pedido de Ana', pipeline_id: 'p', stage_id: 's0', status: 'open', updated_at: '2026-12-01T10:00:00Z' };
+  deal = {
+    id: 'd',
+    title: 'Pedido de Ana',
+    pipeline_id: 'p',
+    stage_id: 's0',
+    status: 'open',
+    updated_at: '2026-12-01T10:00:00Z',
+  };
   updates = 0;
   Object.values(actions).forEach((action) => action.mockClear());
   mocks.client = fakeDb((call) => {
@@ -33,11 +55,21 @@ beforeEach(() => {
       Object.assign(deal!, call.payload);
       return { data: { id: 'd' } };
     }
-    return { data: deal ? [{ ...deal, stage: stages.find(({ id }) => id === deal!.stage_id) }] : [] };
+    return {
+      data: deal
+        ? [{ ...deal, stage: stages.find(({ id }) => id === deal!.stage_id) }]
+        : [],
+    };
   }).client;
 });
 
-function Chat({ profile = false, canMoveDeal = true }: { profile?: boolean; canMoveDeal?: boolean }) {
+function Chat({
+  profile = false,
+  canMoveDeal = true,
+}: {
+  profile?: boolean;
+  canMoveDeal?: boolean;
+}) {
   const contactDeal = useContactDeal('ana', true);
   const [sheet, setSheet] = useState<'stage' | 'quick' | null>(null);
   return (
@@ -45,14 +77,35 @@ function Chat({ profile = false, canMoveDeal = true }: { profile?: boolean; canM
       <button onClick={() => setSheet('stage')}>abrir etapa</button>
       <button onClick={() => setSheet('quick')}>abrir acciones</button>
       <MobileChatSheets
-        sheet={sheet} onSheetChange={() => setSheet(null)} status="open" snoozed={false} owner={{ kind: 'none' }} profiles={[]}
-        getPresence={() => 'offline'} aiAvailable={false} canWrite canViewContact canReadPipeline canMoveDeal={canMoveDeal} contactDeal={contactDeal}
-        onAssign={vi.fn()} onSnooze={vi.fn()} onStatusChange={vi.fn()} onViewContact={vi.fn()} refreshing={false} {...actions}
+        sheet={sheet}
+        onSheetChange={() => setSheet(null)}
+        status="open"
+        snoozed={false}
+        owner={{ kind: 'none' }}
+        profiles={[]}
+        getPresence={() => 'offline'}
+        aiAvailable={false}
+        canWrite
+        canViewContact
+        canReadPipeline
+        canMoveDeal={canMoveDeal}
+        contactDeal={contactDeal}
+        onAssign={vi.fn()}
+        onSnooze={vi.fn()}
+        onStatusChange={vi.fn()}
+        onViewContact={vi.fn()}
+        refreshing={false}
+        {...actions}
       />
       {profile && (
         <MobileContactProfile
-          open onOpenChange={vi.fn()} contact={{ id: 'ana', name: 'Ana', phone: '51' } as Contact} conversation={{ id: 'A', status: 'open' } as Conversation}
-          ownerLabel="Yo" stageLabel={contactDeal.deal?.stage?.name ?? 'Sin etapa'} onDealSaved={contactDeal.reload}
+          open
+          onOpenChange={vi.fn()}
+          contact={{ id: 'ana', name: 'Ana', phone: '51' } as Contact}
+          conversation={{ id: 'A', status: 'open' } as Conversation}
+          ownerLabel="Yo"
+          stageLabel={contactDeal.deal?.stage?.name ?? 'Sin etapa'}
+          onDealSaved={contactDeal.reload}
         />
       )}
     </>
@@ -117,7 +170,9 @@ it('una etapa intermedia no pregunta nada', async () => {
   renderEs(<Chat />);
   await act(async () => {});
   await move('Cotizado');
-  await waitFor(() => expect(deal).toMatchObject({ stage_id: 's1', status: 'open' }));
+  await waitFor(() =>
+    expect(deal).toMatchObject({ stage_id: 's1', status: 'open' })
+  );
   expect(actions.onWon).not.toHaveBeenCalled();
   expect(actions.onLost).not.toHaveBeenCalled();
 });

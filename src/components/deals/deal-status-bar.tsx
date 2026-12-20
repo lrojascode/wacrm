@@ -23,7 +23,7 @@ export function DealStatusBar({ contactDeal, ...props }: DealStatusBarProps) {
   return (
     <div
       data-testid="deal-status-bar"
-      className="border-border bg-background lg:bg-card flex shrink-0 items-center gap-3 border-b px-2 py-1 lg:px-4 short:landscape:max-lg:hidden"
+      className="border-border bg-background lg:bg-card short:landscape:max-lg:hidden flex shrink-0 items-center gap-3 border-b px-2 py-1 lg:px-4"
     >
       <DealStateButtons
         className="flex-1 sm:max-w-sm"

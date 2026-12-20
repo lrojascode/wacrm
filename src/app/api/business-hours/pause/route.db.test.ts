@@ -71,8 +71,7 @@ const row = (company: Company) =>
     .maybeSingle()
     .then(({ data }) => data);
 const put = (company: Company, role: string, body: unknown) => {
-  session.client =
-    company.members[role as keyof Company['members']].client;
+  session.client = company.members[role as keyof Company['members']].client;
   return PUT(
     new Request('http://localhost/api/business-hours/pause', {
       method: 'PUT',
@@ -131,9 +130,21 @@ test('cerrar sin horario guardado pide guardarlo antes', async () => {
 
 test.each([
   ['un texto que no es fecha', { until: 'mañana' }, 'invalid_until'],
-  ['una fecha pasada', { until: new Date(Date.now() - 3_600_000).toISOString() }, 'invalid_until'],
-  ['menos de un minuto', { until: new Date(Date.now() + 30_000).toISOString() }, 'invalid_until'],
-  ['más de 60 días', { until: new Date(Date.now() + 61 * DAY).toISOString() }, 'invalid_until'],
+  [
+    'una fecha pasada',
+    { until: new Date(Date.now() - 3_600_000).toISOString() },
+    'invalid_until',
+  ],
+  [
+    'menos de un minuto',
+    { until: new Date(Date.now() + 30_000).toISOString() },
+    'invalid_until',
+  ],
+  [
+    'más de 60 días',
+    { until: new Date(Date.now() + 61 * DAY).toISOString() },
+    'invalid_until',
+  ],
   ['sin fecha', {}, 'invalid_body'],
   ['un número', { until: 5 }, 'invalid_body'],
 ])('rechaza %s', async (_name, body, code) => {
