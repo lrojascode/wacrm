@@ -44,7 +44,7 @@ para construir y probar esta entrega, igual que en CI.
 
 ### `full-install.sql` — instalación nueva
 
-Contiene las migraciones 001 a 094 en orden, en un solo archivo. Es lo
+Contiene las migraciones 001 a 096 en orden, en un solo archivo. Es lo
 que hay que correr cuando se levanta el CRM en una cuenta de Supabase nueva:
 otro cliente, otro entorno, una migración de proveedor.
 
@@ -69,6 +69,14 @@ Ejecuta `check-applied.sql` y confirma que las cinco migraciones figuran como ap
 Aplica `quick-reply-attachments.sql` (095) antes de desplegar el código. La aplicación anterior sigue
 funcionando con ella: no escribe las columnas nuevas y su llamada a `create_quick_reply` sigue siendo
 válida. Después, `check-applied.sql` debe mostrar la 095 como `APPLIED`.
+
+## Ventas a anuncios (096)
+
+Aplica `ad-conversions.sql` (096) antes de desplegar el código. Solo añade: dos tablas nuevas
+(`meta_conversion_settings` y `conversion_events`), el aviso `conversion_failed` y ocho funciones, todo
+apagado mientras no haya ajustes guardados. Necesita la 094. Después, `check-applied.sql` debe mostrar
+la 096 como `APPLIED`, y `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname =
+'notifications_type_check';` debe contener `conversion_failed` y `scheduled_message_failed`.
 
 ### El registro de aplicación
 

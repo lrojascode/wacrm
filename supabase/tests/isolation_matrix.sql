@@ -133,6 +133,8 @@ INSERT INTO casos VALUES
   ('ad_entities', 'viewer', NULL, NULL, NULL, '{"ad_id": "$n"}'),
   ('ad_metrics_daily', 'viewer', 'admin', 'admin', 'admin', '{"date": "$d", "origin": "manual"}'),
   ('tracked_links', 'viewer', 'admin', 'admin', 'admin', '{"slug": "$n", "name": "x", "source": "web", "whatsapp_number": "1"}'),
+  ('meta_conversion_settings', NULL, NULL, NULL, NULL, '{}'),
+  ('conversion_events', NULL, NULL, NULL, NULL, '{"destination": "meta", "event_name": "Purchase", "event_id": "$n", "occurred_at": "2026-01-01", "next_attempt_at": "2026-01-01", "deadline_at": "2026-01-08"}'),
   -- Asistente de IA.
   ('ai_configs', 'viewer', NULL, NULL, NULL, '{"provider": "openai", "model": "x", "api_key": "x"}'),
   ('ai_knowledge_documents', 'viewer', 'admin', 'admin', 'admin', '{"title": "$n", "content": "x"}'),

@@ -17,6 +17,7 @@
 | Cola de trabajos | 7 días los hechos, 30 los fallidos | Se borran |
 | Consumo de IA | 13 meses | Se borra. No contiene texto de clientes |
 | Registro de auditoría | 2 años | Se borra |
+| Registro de envíos de ventas a anuncios | Sin límite | No se toca. Se borra con la empresa; pierde su vínculo si se borra el negocio o el contacto |
 | Memoria comercial de la IA | La que fije cada empresa | La borra la tarea de resúmenes |
 
 ## Transcripciones privadas
