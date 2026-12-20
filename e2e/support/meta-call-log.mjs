@@ -4,3 +4,8 @@ import { tmpdir } from 'node:os';
 // The app server and the test are separate processes. The server's Meta double
 // leaves the calls it received here so the test can play the customer's phone.
 export const META_CALL_LOG = join(tmpdir(), 'wacrm-e2e-meta-calls.jsonl');
+// Eventos que el doble de la API de conversiones recibió, uno por línea.
+export const META_CONVERSIONS_LOG = join(
+  tmpdir(),
+  'wacrm-e2e-meta-conversions.jsonl'
+);

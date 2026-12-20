@@ -88,6 +88,13 @@ Cada envío puede llevar una clave de idempotencia (`Idempotency-Key`; en la ban
 
 El asistente de `src/components/broadcasts/` elige audiencia y plantilla y crea la campaña con `POST /api/whatsapp/broadcast/campaigns`; `/api/v1/broadcasts` hace lo mismo desde la API pública. Las dos pasan por `src/lib/whatsapp/broadcast-core.ts`: la campaña y sus destinatarios se guardan y un trabajo (`campaign.send`) la envía desde el servidor, a un ritmo controlado y una campaña a la vez por empresa. La base comprueba pausa y baja antes de cada envío; si Meta bloquea la línea o la plantilla deja de valer, la campaña se pausa con su motivo, y se puede reanudar o cancelar. Un envío sin respuesta queda sin confirmar y no se repite. Las bajas (`broadcast_opt_outs`) se guardan también por teléfono y se registran al recibir palabras como «baja» o «stop».
 
+### Venta enviada a Meta
+
+La fila sale del libro de cierres (`deal_transitions`): al ganar un negocio se anota en `conversion_events` si la empresa activó el envío.
+La envía la tarea programada `/api/conversions/cron`, una vez pasado el plazo de deshacer y solo si el contacto llegó por un anuncio dentro de la ventana de la empresa.
+Hay un único envío por negocio y evento (índice único): repetir la tarea o reabrir y volver a ganar no duplica.
+Si Meta no responde, la fila queda sin confirmar y no se repite sola; solo el propietario puede reenviarla.
+
 ### Llamada
 
 El webhook de llamadas crea una sesión. `src/hooks/use-incoming-calls.ts` avisa a los agentes y `src/lib/calls/peer.ts` establece el audio por WebRTC. Detalle en [docs/testing/calls.md](../testing/calls.md).
@@ -107,6 +114,7 @@ Borrar el acceso de una persona no borra datos de la empresa: su autoría pasa a
 | Bandeja | `src/components/inbox/`, `src/lib/inbox/` (almacén en memoria con páginas del servidor, un pulso cada 15 s, tiempo real con un canal por empresa y cola de lectura) |
 | Contactos | `src/app/(dashboard)/contacts/`, `src/components/contacts/`, `src/lib/contacts/` |
 | Embudos | `src/app/(dashboard)/pipelines/`, `src/components/pipelines/`, `src/lib/deals/`, `/api/deals/*` |
+| Ventas a anuncios | `src/lib/conversions/`, `/api/conversions/*` |
 | Mensajes programados | `src/lib/scheduled-messages/`, `src/lib/inbox/schedule-window.ts` |
 | Automatizaciones | `src/lib/automations/`, `src/components/automations/` |
 | Flujos visuales | `src/lib/flows/`, `src/components/flows/` |
@@ -134,6 +142,7 @@ Las llama un programador externo con el encabezado `x-cron-secret`. La lista que
 |---|---|---|
 | `GET /api/jobs/cron` | 1 minuto | Termina la cola tras un reinicio, reintentos y trabajos con fecha |
 | `GET /api/automations/cron` | 1 minuto | Esperas y chats pospuestos |
+| `GET /api/conversions/cron` | 1 minuto | Avisos de ventas a anuncios |
 | `GET /api/scheduled-messages/cron` | 1 minuto | Mensajes programados |
 | `POST /api/calls/cron` | 1 minuto | Reparto, llamadas perdidas y transcripciones |
 | `GET /api/ai/summary/cron` | 1 minuto | Resúmenes y caducidad de memoria |

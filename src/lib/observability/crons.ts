@@ -38,6 +38,12 @@ export const CRONS: readonly CronJob[] = [
     method: 'GET',
     ...everyMinute,
   },
+  {
+    name: 'conversions',
+    path: '/api/conversions/cron',
+    method: 'GET',
+    ...everyMinute,
+  },
   { name: 'calls', path: '/api/calls/cron', method: 'POST', ...everyMinute },
   {
     name: 'ai-summary',

@@ -380,6 +380,7 @@ export const ROUTES: Record<string, RouteCase> = {
   'backup/cron#GET': { access: 'cron' },
   'jobs/cron#GET': { access: 'cron' },
   'scheduled-messages/cron#GET': { access: 'cron' },
+  'conversions/cron#GET': { access: 'cron' },
   'maintenance/cron#GET': { access: 'cron' },
   'health#GET': {
     access: { open: 'Comprobación de salud: solo un estado', stranger: 200 },

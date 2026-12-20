@@ -44,7 +44,7 @@ Opciones: `--no-start` (no arranca Supabase), `--from-env` (toma las claves del 
 usa la suite E2E. Un mensaje enviado aparece como enviado y no sale nada a Internet, así que puedes
 probar a mano una respuesta de IA o un envío sin credenciales reales. También activa
 `WHATSAPP_TEMPLATES_DRY_RUN`. Se niega a correr si la base no es local o si `NODE_ENV` es
-`production`. **Nunca lo uses en un despliegue**: los mensajes reales se perderían.
+`production`. También simula la API de conversiones de Meta: los céntimos del monto de la venta eligen la respuesta (ver `e2e/support/provider-mocks.mjs`). **Nunca lo uses en un despliegue**: los mensajes reales se perderían.
 
 ### Un mensaje entrante de prueba
 
