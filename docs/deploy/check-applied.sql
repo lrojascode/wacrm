@@ -414,7 +414,17 @@ WITH checks AS (
   UNION ALL
   SELECT
     '073 tenant references',
-    (SELECT count(*) = 12 FROM pg_trigger WHERE NOT tgisinternal AND tgname = 'enforce_same_account')
+    -- Cada tabla de la 073 tiene su trigger. Se nombran porque las
+    -- migraciones posteriores lo ponen tambien en tablas suyas (091).
+    (SELECT count(*) = 12
+       FROM unnest(ARRAY['conversations', 'messages', 'message_reactions', 'contact_notes',
+              'contact_tags', 'contact_custom_values', 'deals', 'broadcast_recipients',
+              'ad_campaigns', 'ad_metrics_daily', 'tracked_links', 'ai_knowledge_chunks']) AS t(tablename)
+      WHERE EXISTS (SELECT 1 FROM pg_trigger tg
+                      JOIN pg_class c ON c.oid = tg.tgrelid
+                      JOIN pg_namespace n ON n.oid = c.relnamespace
+                     WHERE NOT tg.tgisinternal AND tg.tgname = 'enforce_same_account'
+                       AND n.nspname = 'public' AND c.relname = t.tablename))
       AND NOT EXISTS (SELECT 1 FROM pg_policies
             WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'Brand assets are publicly readable'),
     'supabase/migrations/073_tenant_references.sql'
