@@ -5,7 +5,8 @@ import { ContactForm } from '@/components/contacts/contact-form';
 import { useWorkspacePermissions } from '@/hooks/use-workspace-permissions';
 import { useAuth } from '@/hooks/use-auth';
 import { useListPosition } from '@/hooks/use-list-position';
-import type { InboxQueue, InboxStore } from '@/lib/inbox/store';
+import type { DealListState, InboxQueue, InboxStore } from '@/lib/inbox/store';
+import { DealStateDot } from '@/components/deals/deal-state-dot';
 import { inQueue, matchesView } from '@/lib/inbox/view';
 import { useInboxSlice } from './inbox-data-provider';
 import { play } from '@/lib/motion';
@@ -156,6 +157,7 @@ export const ConversationList = memo(function ConversationList({
   const serverCompanies = useInboxSlice(store, (state) => state.companies);
   const agents = useInboxSlice(store, (state) => state.agents);
   const stages = useInboxSlice(store, (state) => state.stages);
+  const dealStates = useInboxSlice(store, (state) => state.dealStates);
   const tags = useInboxSlice(store, (state) => state.tags);
   const hasAi = useInboxSlice(store, (state) => state.hasAi);
   const { setView } = store;
@@ -620,6 +622,9 @@ export const ConversationList = memo(function ConversationList({
                   stageLabel={
                     readPipeline ? stages.get(conv.contact_id) : undefined
                   }
+                  dealState={
+                    readPipeline ? dealStates.get(conv.contact_id) : undefined
+                  }
                   showAi={
                     hasAi &&
                     !conv.assigned_agent_id &&
@@ -832,6 +837,7 @@ interface ConversationItemProps {
   minute: number;
   showAi?: boolean;
   stageLabel?: string;
+  dealState?: DealListState;
   agentName?: string;
 }
 
@@ -842,6 +848,7 @@ const ConversationItem = memo(function ConversationItem({
   onSelect,
   onRequestDelete,
   stageLabel,
+  dealState,
   agentName,
   showAi,
 }: ConversationItemProps) {
@@ -983,6 +990,9 @@ const ConversationItem = memo(function ConversationItem({
             <span className="text-foreground min-w-0 flex-1 truncate text-sm font-medium max-lg:text-[14.5px] max-lg:font-semibold">
               {displayName}
             </span>
+            {dealState && (
+              <DealStateDot {...dealState} className="max-lg:hidden" />
+            )}
             <span className="text-muted-foreground shrink-0 text-[10px]">
               <span className="max-lg:hidden">{timeAgo}</span>
               {conversation.last_message_at && (
@@ -1051,7 +1061,11 @@ const ConversationItem = memo(function ConversationItem({
           <div className="mt-1.5 flex items-center justify-between lg:hidden">
             {(stageLabel || contact?.tags?.[0]) && (
               <span className="bg-muted flex max-w-[80%] items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px]">
-                <span className="bg-warning size-1.5 shrink-0 rounded-full" />
+                {dealState ? (
+                  <DealStateDot {...dealState} className="size-1.5" />
+                ) : (
+                  <span className="bg-warning size-1.5 shrink-0 rounded-full" />
+                )}
                 <span className="truncate">
                   {stageLabel || contact?.tags?.[0]?.name}
                 </span>

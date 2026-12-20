@@ -3665,6 +3665,12 @@
     }
   },
   "Deals": {
+    "dot": {
+      "open": "Open deal: {stage}",
+      "quoting": "Deal: Quoting",
+      "won": "Deal: Won",
+      "lost": "Deal: Lost"
+    },
     "actions": {
       "noQuotingStage": "No stage is set for Quoting. An admin can choose it in Pipelines → Manage pipeline.",
       "noPipeline": "Create a pipeline with stages in Pipelines first.",

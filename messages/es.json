@@ -3665,6 +3665,12 @@
     }
   },
   "Deals": {
+    "dot": {
+      "open": "Negocio abierto: {stage}",
+      "quoting": "Negocio: Cotizando",
+      "won": "Negocio: Ganado",
+      "lost": "Negocio: Perdido"
+    },
     "actions": {
       "noQuotingStage": "Falta elegir la etapa de Cotizando. Un administrador puede hacerlo en Embudos → Gestionar embudo.",
       "noPipeline": "Primero crea un embudo con etapas en Embudos.",

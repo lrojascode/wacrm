@@ -72,7 +72,9 @@ const dateOf = (row: Conversation) =>
 /** Where a row falls in the list, against the last one that was read. */
 function past(row: Conversation, edge: Cursor, oldestFirst: boolean): boolean {
   if (edge.at === null) return false;
-  const order = dateOf(row) - Date.parse(edge.at) || (row.id < edge.id ? -1 : row.id > edge.id ? 1 : 0);
+  const order =
+    dateOf(row) - Date.parse(edge.at) ||
+    (row.id < edge.id ? -1 : row.id > edge.id ? 1 : 0);
   return oldestFirst ? order > 0 : order < 0;
 }
 
@@ -100,7 +102,9 @@ const EMPTY_THREAD: InboxThread = {
  */
 function leaveForLater(thread: InboxThread, rows: Message[]): InboxThread {
   const unread = rows
-    .filter((m) => m.inbox_unread === true && !thread.olderUnread.includes(m.id))
+    .filter(
+      (m) => m.inbox_unread === true && !thread.olderUnread.includes(m.id)
+    )
     .map((m) => m.id);
   return unread.length
     ? { ...thread, olderUnread: [...thread.olderUnread, ...unread] }
@@ -118,6 +122,12 @@ export interface InboxView extends InboxFilterState {
   queue: InboxQueue;
   oldestFirst: boolean;
   unreplied: boolean;
+}
+
+/** Lo que devuelve `contact_deal_states` de cada contacto, sin el id. */
+export interface DealListState {
+  state: 'open' | 'quoting' | 'won' | 'lost';
+  stage: string;
 }
 
 export interface InboxState {
@@ -148,6 +158,8 @@ export interface InboxState {
   hasAi: boolean;
   agents: ReadonlyMap<string, string>;
   stages: ReadonlyMap<string, string>;
+  /** El negocio que manda de cada contacto, para el punto de la lista. */
+  dealStates: ReadonlyMap<string, DealListState>;
   tags: Tag[];
 }
 
@@ -267,6 +279,7 @@ export class InboxStore {
       hasAi: false,
       agents: new Map(),
       stages: new Map(),
+      dealStates: new Map(),
       tags: [],
     };
   }
@@ -375,11 +388,21 @@ export class InboxStore {
     this.commit({ ...patch, conversations, complete });
   }
 
-  private matched?: { rows: Conversation[]; view: InboxView; hasAi: boolean; result: Conversation[] };
+  private matched?: {
+    rows: Conversation[];
+    view: InboxView;
+    hasAi: boolean;
+    result: Conversation[];
+  };
   private matching() {
     const { conversations: rows, view, hasAi } = this.state;
     const last = this.matched;
-    if (!last || last.rows !== rows || last.view !== view || last.hasAi !== hasAi)
+    if (
+      !last ||
+      last.rows !== rows ||
+      last.view !== view ||
+      last.hasAi !== hasAi
+    )
       this.matched = {
         rows,
         view,
@@ -406,13 +429,13 @@ export class InboxStore {
   };
 
   addConversation = (row: Conversation) => {
-    if (!this.has(row.id))
-      this.setConversations([row, ...this.rows]);
+    if (!this.has(row.id)) this.setConversations([row, ...this.rows]);
   };
 
   /** `own`: deleted from this tab, not by someone else. */
   removeConversation = (id: string, own = false) => {
-    if (this.has(id)) this.setConversations(this.rows.filter((row) => row.id !== id));
+    if (this.has(id))
+      this.setConversations(this.rows.filter((row) => row.id !== id));
     if (this.state.threads.has(id)) {
       const threads = new Map(this.state.threads);
       threads.delete(id);
@@ -433,7 +456,8 @@ export class InboxStore {
   refresh = (kind: Refresh = 'changes'): Promise<void> => {
     if (this.aborter.signal.aborted) return Promise.resolve();
     if (this.running) {
-      if (!this.queued || WEIGHT[kind] > WEIGHT[this.queued]) this.queued = kind;
+      if (!this.queued || WEIGHT[kind] > WEIGHT[this.queued])
+        this.queued = kind;
       return this.running;
     }
     const { signal } = this.aborter;
@@ -541,12 +565,16 @@ export class InboxStore {
         // Too much happened to know what is below. Start over from here.
         this.coverage.clear();
         this.base = base;
-      } else if (!previous || (base && Date.parse(base.at ?? '') < Date.parse(previous.at ?? '')))
+      } else if (
+        !previous ||
+        (base && Date.parse(base.at ?? '') < Date.parse(previous.at ?? ''))
+      )
         this.base = base;
 
       const current = this.rows;
       const below = (row: Conversation) =>
-        !entire && (!row.last_message_at || (base !== null && past(row, base, false)));
+        !entire &&
+        (!row.last_message_at || (base !== null && past(row, base, false)));
       const merged = mergeConversationRows(
         [
           ...mergeConversationSnapshot(
@@ -580,7 +608,12 @@ export class InboxStore {
     clearTimeout(this.pageTimer);
     const { view } = this.state;
     const key = viewKey(view);
-    if (!this.settled || this.whole || key === EVERYTHING || this.coverage.has(key))
+    if (
+      !this.settled ||
+      this.whole ||
+      key === EVERYTHING ||
+      this.coverage.has(key)
+    )
       return;
     if (pause) this.pageTimer = setTimeout(this.loadMore, pause);
     else this.loadMore();
@@ -588,7 +621,8 @@ export class InboxStore {
 
   /** The next rows of the current filters, below the ones already here. */
   loadMore = () => {
-    if (!this.settled || this.whole || this.paging || this.depth === 'preview') return;
+    if (!this.settled || this.whole || this.paging || this.depth === 'preview')
+      return;
     const { view, hasAi } = this.state;
     const key = viewKey(view);
     const read = this.coverage.get(key);
@@ -830,8 +864,7 @@ export class InboxStore {
     if (this.state.moreFailed) this.loadMore();
     this.set({ resyncToken: this.state.resyncToken + 1 });
   };
-  resyncThread = () =>
-    this.set({ resyncToken: this.state.resyncToken + 1 });
+  resyncThread = () => this.set({ resyncToken: this.state.resyncToken + 1 });
 
   // --- View ----------------------------------------------------------
 
@@ -861,10 +894,7 @@ export class InboxStore {
   private setThreads(threads: Map<string, InboxThread>) {
     for (const [id, thread] of threads) {
       if (threads.size <= INBOX_CACHE_LIMIT) break;
-      if (
-        id !== this.activeId &&
-        !thread.messages.some(isUnsent)
-      )
+      if (id !== this.activeId && !thread.messages.some(isUnsent))
         threads.delete(id);
     }
     for (const id of this.readingPositions.current.keys())
@@ -873,10 +903,7 @@ export class InboxStore {
     const pending = this.unsent.rows.length > 0;
     if (pending || this.unsentRows().length) this.saveWork();
   }
-  private patchThread(
-    id: string,
-    patch: (thread: InboxThread) => InboxThread
-  ) {
+  private patchThread(id: string, patch: (thread: InboxThread) => InboxThread) {
     const thread = this.state.threads.get(id);
     if (!thread) return;
     const next = patch(thread);
