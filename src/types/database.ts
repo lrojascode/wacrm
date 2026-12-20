@@ -2457,6 +2457,82 @@ export type Database = {
           }
         ]
       }
+      contact_note_mentions: {
+        Row: {
+          id: string
+          account_id: string
+          note_id: string
+          contact_id: string
+          mentioned_user_id: string
+          mentioned_by: string | null
+          notification_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          note_id: string
+          contact_id: string
+          mentioned_user_id: string
+          mentioned_by?: string | null
+          notification_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          note_id?: string
+          contact_id?: string
+          mentioned_user_id?: string
+          mentioned_by?: string | null
+          notification_id?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_note_mentions_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contact_note_mentions_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contact_note_mentions_mentioned_by_fkey"
+            columns: ["mentioned_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contact_note_mentions_mentioned_user_id_fkey"
+            columns: ["mentioned_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contact_note_mentions_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "contact_notes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contact_note_mentions_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       contact_notes: {
         Row: {
           id: string
@@ -5233,6 +5309,10 @@ export type Database = {
         Args: { min_role?: Database["public"]["Enums"]["account_role_enum"] }
         Returns: string
       }
+      mentionable_members: {
+        Args: { p_account_id: string; p_user_ids: string[] }
+        Returns: string[]
+      }
       merge_contact_group: {
         Args: { p_ids: string[] }
         Returns: number
@@ -5348,6 +5428,10 @@ export type Database = {
       record_inbound_message_job: {
         Args: { p_account: string; p_conversation: string; p_wamid: string; p_at: string; p_content_type: string; p_content_text: string; p_preview: string; p_media_url: string; p_reply_to: string; p_interactive_reply_id: string; p_kind: string; p_turn: Json }
         Returns: boolean
+      }
+      record_note_mentions: {
+        Args: { p_account_id: string; p_note_id: string; p_author: string; p_user_ids: string[] }
+        Returns: Json
       }
       record_webhook_failure: {
         Args: { endpoint_id: string; max_failures: number }
