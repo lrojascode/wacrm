@@ -21,6 +21,7 @@ import {
   type Weekday,
   type WeeklySchedule,
 } from '@/lib/business-hours/schedule';
+import { statusErrorKey } from '@/lib/i18n/errors';
 import { fromWallTime } from '@/lib/i18n/time-zone';
 import { SettingsPanelHead } from './settings-panel-head';
 
@@ -130,6 +131,8 @@ function HoursEditor({
       : null,
   };
   const current = businessStatus(hours, now);
+  const paused =
+    !!hours.pause && now >= hours.pause.from && now < hours.pause.until;
   const at = simulated
     ? fromWallTime(simulated, data.time_zone)
     : current.open
@@ -188,7 +191,9 @@ function HoursEditor({
   return (
     <>
       <p role="status">
-        {current.open
+        {paused
+          ? t('statusPaused', { when: opening(current.opensAt, now) })
+          : current.open
           ? current.closesAt
             ? t('statusOpenUntil', { when: opening(current.closesAt, now) })
             : t('statusOpen')
@@ -443,6 +448,112 @@ function HoursEditor({
       ) : (
         <p>{t('adminOnly')}</p>
       )}
+      {data.configured && (
+        <PauseCard data={data} canEdit={canEdit} onSaved={onSaved} />
+      )}
     </>
+  );
+}
+
+function PauseCard({
+  data,
+  canEdit,
+  onSaved,
+}: {
+  data: Hours;
+  canEdit: boolean;
+  onSaved: (data: Hours) => void;
+}) {
+  const t = useTranslations('Settings.hours');
+  const errors = useTranslations('Ui.errors');
+  const locale = useLocale();
+  const [until, setUntil] = useState('');
+  const [saving, setSaving] = useState(false);
+  const disabled = !canEdit || saving;
+
+  async function change(value: string | null) {
+    setSaving(true);
+    let response: Response | null = null;
+    try {
+      response = await fetch('/api/business-hours/pause', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ until: value }),
+      });
+      if (response.ok) {
+        onSaved((await response.json()) as Hours);
+        setUntil('');
+        toast.success(t('pauseSaved'));
+        return;
+      }
+      const code = await response
+        .json()
+        .then((body: { code?: string }) => body.code)
+        .catch(() => undefined);
+      toast.error(
+        code === 'invalid_until'
+          ? t('pauseInvalid')
+          : response.status === 409
+            ? t('pauseNeedsSchedule')
+            : errors(statusErrorKey(response.status))
+      );
+    } catch {
+      toast.error(errors(statusErrorKey(response?.status)));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="border-border space-y-3 rounded-lg border p-4">
+      <h2 className="font-medium">{t('pauseTitle')}</h2>
+      <p className="text-muted-foreground text-sm">{t('pauseDescription')}</p>
+      {data.pause ? (
+        <>
+          <p role="status">
+            {t('pauseActive', {
+              when: new Intl.DateTimeFormat(locale, {
+                dateStyle: 'full',
+                timeStyle: 'short',
+                timeZone: data.time_zone,
+              }).format(new Date(data.pause.until)),
+            })}
+          </p>
+          <Button
+            variant="outline"
+            disabled={disabled}
+            onClick={() => void change(null)}
+          >
+            {t('pauseEnd')}
+          </Button>
+        </>
+      ) : (
+        <>
+          <label className="block space-y-1">
+            {t('pauseUntil')}
+            <Input
+              type="datetime-local"
+              value={until}
+              disabled={disabled}
+              onChange={(e) => setUntil(e.target.value)}
+            />
+          </label>
+          <Button
+            variant="outline"
+            disabled={disabled || !until}
+            onClick={() => {
+              const end = fromWallTime(until, data.time_zone);
+              if (Number.isNaN(end.getTime())) {
+                toast.error(t('pauseInvalid'));
+                return;
+              }
+              void change(end.toISOString());
+            }}
+          >
+            {t('pauseStart')}
+          </Button>
+        </>
+      )}
+    </div>
   );
 }

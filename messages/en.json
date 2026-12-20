@@ -2575,7 +2575,17 @@
       "ruleBots": "It is not sent if the AI or a flow already answered that message.",
       "save": "Save",
       "saved": "Business hours saved.",
-      "adminOnly": "Only the owner or an admin can change this."
+      "adminOnly": "Only the owner or an admin can change this.",
+      "statusPaused": "Temporarily closed · opens {when}",
+      "pauseTitle": "Temporary closure",
+      "pauseDescription": "For a holiday or a vacation: mark the business as closed until the date you choose.",
+      "pauseUntil": "Closed until",
+      "pauseStart": "Close starting now",
+      "pauseActive": "Temporarily closed until: {when}.",
+      "pauseEnd": "Reopen now",
+      "pauseInvalid": "Choose a future date, at most 60 days ahead.",
+      "pauseSaved": "Temporary closure saved.",
+      "pauseNeedsSchedule": "Save your schedule first."
     },
     "pageTitle": "Settings",
     "pageDesc": "Everything in one place — your account and your workspace. Pick a section to manage it.",

@@ -2575,7 +2575,17 @@
       "ruleBots": "No se envía si la IA o un flujo ya contestaron ese mensaje.",
       "save": "Guardar",
       "saved": "Horario guardado.",
-      "adminOnly": "Solo el propietario o un administrador pueden cambiarlo."
+      "adminOnly": "Solo el propietario o un administrador pueden cambiarlo.",
+      "statusPaused": "Cerrado temporalmente · abre {when}",
+      "pauseTitle": "Cierre temporal",
+      "pauseDescription": "Para un feriado o unas vacaciones: marca la empresa como cerrada hasta la fecha que elijas.",
+      "pauseUntil": "Cerrado hasta",
+      "pauseStart": "Cerrar desde ahora",
+      "pauseActive": "Cerrado temporalmente hasta: {when}.",
+      "pauseEnd": "Reabrir ahora",
+      "pauseInvalid": "Elige una fecha futura, como máximo a 60 días.",
+      "pauseSaved": "Cierre temporal guardado.",
+      "pauseNeedsSchedule": "Guarda primero tu horario."
     },
     "pageTitle": "Configuración",
     "pageDesc": "Todo en un solo lugar: tu cuenta y tu empresa. Elige una sección para gestionarla.",
