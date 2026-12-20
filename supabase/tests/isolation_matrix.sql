@@ -534,7 +534,10 @@ INSERT INTO reglas (hallazgo, rol, sin_permisos, sentencia, descripcion) VALUES
   (NULL, 'admin', '{reports.read}', $q$SELECT count(*) FROM public.ai_usage_log$q$, 'ai_usage_log respeta la lectura retirada'),
   (NULL, 'agent', '{members.read}', $q$SELECT count(*) FROM public.member_presence$q$, 'member_presence respeta la lectura retirada'),
   (NULL, 'admin', '{}', $q$SELECT 1 FROM (SELECT public.set_workspace_role_permission('{a.accounts.id}', 'admin', 'members.manage', true)) x$q$, 'solo el propietario delega members.manage'),
-  (NULL, 'admin', '{}', $q$SELECT 1 FROM (SELECT public.set_workspace_role_permission('{a.accounts.id}', 'admin', 'contacts.export', true)) x$q$, 'solo el propietario delega contacts.export');
+  (NULL, 'admin', '{}', $q$SELECT 1 FROM (SELECT public.set_workspace_role_permission('{a.accounts.id}', 'admin', 'contacts.export', true)) x$q$, 'solo el propietario delega contacts.export'),
+  (NULL, 'agent', '{}', $q$UPDATE public.deals SET status = 'won' WHERE id = '{a.deals.id}'$q$, 'un negocio se cierra por el servidor'),
+  (NULL, 'owner', '{}', $q$UPDATE public.deals SET closed_at = now() WHERE id = '{a.deals.id}'$q$, 'la fecha de cierre la pone el servidor'),
+  (NULL, 'agent', '{}', $q$UPDATE public.deals SET is_new_customer = true WHERE id = '{a.deals.id}'$q$, 'los datos del cierre los escribe el servidor');
 
 -- ---------------------------------------------------------------- resultado
 

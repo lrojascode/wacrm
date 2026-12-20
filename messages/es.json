@@ -1447,7 +1447,14 @@
       "vendorWon": "Ganados",
       "vendorConversion": "Tasa de conversión",
       "unassigned": "Sin asignar",
-      "notAvailable": "n/d"
+      "notAvailable": "n/d",
+      "lossReasons": "Motivos de pérdida",
+      "reason": "Motivo",
+      "reasonDeals": "Negocios",
+      "reasonThisMonth": "Este mes",
+      "reasonShare": "%",
+      "noReason": "Sin motivo",
+      "archived": "(archivado)"
     }
   },
   "Campaigns": {
@@ -1982,7 +1989,8 @@
         "selectStage": "Selecciona una etapa…",
         "selectPipelineFirst": "Selecciona primero un embudo…",
         "unknownPipeline": "{id} (embudo desconocido)",
-        "unknownStage": "{id} (etapa desconocida)"
+        "unknownStage": "{id} (etapa desconocida)",
+        "stageClosesDeals": "{name} (cierra negocios: elige otra etapa)"
       },
       "templates": {
         "templateLabel": "Plantilla",
@@ -3247,7 +3255,22 @@
       "save": "Guardar",
       "saving": "Guardando...",
       "saveFailed": "No se pudo guardar la moneda por defecto",
-      "saveSuccess": "Moneda por defecto actualizada"
+      "saveSuccess": "Moneda por defecto actualizada",
+      "lossTitle": "Motivos de pérdida",
+      "lossDesc": "Las opciones que se ofrecen al marcar un negocio como perdido. Solo se usan en tus informes.",
+      "lossNamePlaceholder": "Nuevo motivo",
+      "lossNameLabel": "Nombre del motivo",
+      "lossAdd": "Agregar",
+      "lossAllowsNote": "Pedir detalle",
+      "lossArchive": "Archivar {name}",
+      "lossRestore": "Restaurar {name}",
+      "lossArchivedTitle": "Archivados ({count})",
+      "lossDuplicate": "Ya existe un motivo con ese nombre",
+      "lossTooMany": "Ya tienes 30 motivos. Archiva alguno antes de agregar otro.",
+      "lossSaveFailed": "No se pudo guardar el motivo",
+      "lossLoadFailed": "No se pudieron cargar los motivos.",
+      "lossAdminOnly": "Solo los administradores pueden cambiar los motivos.",
+      "lossRetry": "Reintentar"
     },
     "ads": {
       "title": "Cuentas publicitarias",
@@ -3665,6 +3688,12 @@
     }
   },
   "Deals": {
+    "dot": {
+      "open": "Negocio abierto: {stage}",
+      "quoting": "Negocio: Cotizando",
+      "won": "Negocio: Ganado",
+      "lost": "Negocio: Perdido"
+    },
     "actions": {
       "noQuotingStage": "Falta elegir la etapa de Cotizando. Un administrador puede hacerlo en Embudos → Gestionar embudo.",
       "noPipeline": "Primero crea un embudo con etapas en Embudos.",

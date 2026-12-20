@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ChevronRight, Layers, ListFilter, Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { PipelineAnalytics } from '@/components/pipelines/pipeline-analytics';
-import { countDeals, pipelineStats, type DealGroup } from '@/components/pipelines/summary';
+import { countDeals, pipelineStats, type DealGroup, type LossRow } from '@/components/pipelines/summary';
 import { Button } from '@/components/ui/button';
 import { ActionSheet, SheetOptions } from '@/components/layout/mobile-sheet';
 import { useAuth } from '@/hooks/use-auth';
@@ -20,6 +20,8 @@ interface MobileDealsProps {
   groups: DealGroup[];
   teamGroups: DealGroup[];
   names: ReadonlyMap<string, string>;
+  losses: LossRow[];
+  lossReasons: { id: string; label: string; archived_at: string | null }[];
   /** Null: the next cards of every stage. */
   onLoadMore: (stageId: string | null) => void;
   loadingMore: boolean;
@@ -32,7 +34,7 @@ interface MobileDealsProps {
 const ALL = 'all';
 
 /** Phone version of the board: one column, with the stage chosen from a sheet instead of dragged. */
-export function MobileDeals({ stages, deals, groups, teamGroups, names, onLoadMore, loadingMore, canMove, canOpenChat, onMove, onEdit }: MobileDealsProps) {
+export function MobileDeals({ stages, deals, groups, teamGroups, names, losses, lossReasons, onLoadMore, loadingMore, canMove, canOpenChat, onMove, onEdit }: MobileDealsProps) {
   const t = useTranslations('Mobile');
   const card = useTranslations('Pipelines.card');
   const board = useTranslations('Pipelines.board');
@@ -60,7 +62,7 @@ export function MobileDeals({ stages, deals, groups, teamGroups, names, onLoadMo
         <summary className="text-primary flex min-h-9 cursor-pointer list-none items-center gap-1 text-xs font-semibold [&::-webkit-details-marker]:hidden">
           {t('moreMetrics')} <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
         </summary>
-        <PipelineAnalytics stages={stages} groups={groups} teamGroups={teamGroups} names={names} />
+        <PipelineAnalytics stages={stages} groups={groups} teamGroups={teamGroups} names={names} losses={losses} lossReasons={lossReasons} />
       </details>
       <ActionSheet
         title={t('dealStage')}

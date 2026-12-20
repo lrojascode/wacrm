@@ -1,4 +1,4 @@
-// Registro de envíos de ventas a anuncios (migración 096): anotar, reservar,
+// Registro de envíos de ventas a anuncios (migración 097): anotar, reservar,
 // terminar, recuperar, cancelar y reintentar, todo en SQL y sobre la base real.
 import { randomUUID } from 'node:crypto';
 

@@ -786,6 +786,18 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
     case 'create_deal': {
       const cfg = step.step_config as CreateDealStepConfig
       if (!cfg.pipeline_id || !cfg.stage_id) throw new Error('create_deal needs pipeline + stage')
+      // Un negocio no nace cerrado: las etapas de Ganados y Perdidos solo
+      // se alcanzan cerrándolo con deal_close. La etapa debe ser de la empresa.
+      const { data: target, error: stageErr } = await db
+        .from('pipeline_stages')
+        .select('role, pipelines!inner(account_id)')
+        .eq('id', cfg.stage_id)
+        .eq('pipelines.account_id', args.automation.account_id)
+        .maybeSingle()
+      if (stageErr) throw new Error(stageErr.message)
+      if (target?.role === 'won' || target?.role === 'lost') {
+        throw new Error('create_deal: the stage closes deals; choose another stage')
+      }
       // Match the account's configured default currency rather than
       // the static `deals.currency` DB default — keeps automation-
       // created deals consistent with the one-currency-per-account
