@@ -575,6 +575,12 @@ WITH checks AS (
     'supabase/migrations/095_quick_reply_attachments.sql'
   UNION ALL
   SELECT
+    '096 deal closing strict',
+    EXISTS (SELECT 1 FROM pg_trigger
+            WHERE tgname = 'guard_deal_writes' AND tgrelid = 'public.deals'::regclass AND NOT tgisinternal),
+    'supabase/migrations/096_deal_closing_strict.sql'
+  UNION ALL
+  SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la
     -- aplicacion anterior siga usando esta base. MISSING aqui es normal
     -- durante la transicion y no debe serlo despues. Comprueba ausencias:
