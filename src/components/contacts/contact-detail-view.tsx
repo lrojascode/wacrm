@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
 import { useAuth } from '@/hooks/use-auth';
+import { NoteText } from '@/components/inbox/note-text';
+import { plainNoteText } from '@/lib/notes/mentions';
 import { useAiSummaryNote } from '@/hooks/use-ai-summary-note';
 import { AdOrigin } from './ad-origin';
 import { CommercialMemory } from './commercial-memory';
@@ -760,10 +762,10 @@ export function ContactDetailView({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-sm text-muted-foreground min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere">
-                            {note.note_text}
+                            <NoteText text={note.note_text} />
                           </p>
                           <IconButton
-                            label={t('deleteNote', { note: note.note_text.slice(0, 40) })}
+                            label={t('deleteNote', { note: plainNoteText(note.note_text).slice(0, 40) })}
                             size="icon-xs"
                             onClick={() => deleteNote(note.id)}
                             className="text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 pointer-coarse:opacity-100"

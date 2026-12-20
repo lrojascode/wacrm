@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import dynamic from 'next/dynamic';
 import { useAuth } from '@/hooks/use-auth';
+import { useInboxStore } from './inbox-data-provider';
+import { NoteText } from './note-text';
 import { useContactDeal } from '@/hooks/use-contact-deal';
 import { DealStateButtons } from '@/components/deals/deal-state-buttons';
 import { useDealActions } from '@/components/deals/use-deal-actions';
@@ -78,7 +80,9 @@ function ContactSidebarContent({
   const tThread = useTranslations('Inbox.messageThread');
   const format = useFormatter();
 
-  const { accountId, isViewer, defaultCurrency } = useAuth();
+  const { accountId, user, isViewer, defaultCurrency } = useAuth();
+  const inbox = useInboxStore();
+  const agents = inbox?.getState().agents;
   const { can } = useWorkspacePermissions();
   const canEditDeals = can('pipeline.write');
   const { note: aiSummary } = useAiSummaryNote(contact?.id, conversationId);
@@ -593,7 +597,11 @@ function ContactSidebarContent({
                         className="bg-muted rounded-lg px-3 py-2"
                       >
                         <p className="text-muted-foreground text-xs wrap-anywhere whitespace-pre-wrap">
-                          {note.note_text}
+                          <NoteText
+                            text={note.note_text}
+                            names={agents}
+                            meId={user?.id}
+                          />
                         </p>
                         <p className="text-muted-foreground mt-1 text-[10px]">
                           {format.dateTime(

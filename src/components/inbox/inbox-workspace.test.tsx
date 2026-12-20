@@ -29,6 +29,11 @@ vi.mock('@/lib/inbox/load-conversations', () => ({
   changedConversations: async () => [],
 }));
 vi.mock('@/hooks/use-can', () => ({ useCan: () => false }));
+vi.mock('@/components/inbox/note-spotlight', () => ({
+  NoteSpotlight: ({ noteId }: { noteId: string }) => (
+    <p data-testid="spot">{noteId}</p>
+  ),
+}));
 const conversations = ['A', 'B'].map((id) => ({
   id,
   status: 'open',
@@ -110,6 +115,7 @@ vi.mock('@/components/inbox/message-thread', () => ({
 }));
 
 const { InboxWorkspace } = await import('./inbox-workspace');
+const { openNote } = await import('@/lib/inbox/navigation');
 const { InboxStore } = await import('@/lib/inbox/store');
 let store: InstanceType<typeof InboxStore>;
 const InboxPage = () => <InboxWorkspace store={store} />;
@@ -247,4 +253,35 @@ it('sin estado cargado no se toca nada', async () => {
   expect(write).not.toHaveBeenCalled();
   act(() => store.set({ chatStatesLoaded: true }));
   expect(write).toHaveBeenCalledWith('A', { markedUnread: false });
+});
+
+const NOTE = '3f2a9c10-1b2c-4d3e-8f40-5a6b7c8d9e0f';
+
+it('un enlace a una nota la destaca y limpia la dirección', async () => {
+  window.history.replaceState(null, '', `/inbox/A?note=${NOTE}`);
+  render(<InboxPage />);
+  expect(await screen.findByTestId('spot')).toHaveTextContent(NOTE);
+  expect(window.location.search).toBe('');
+});
+
+it('sin enlace no hay tarjeta', async () => {
+  render(<InboxPage />);
+  await screen.findByText('message A');
+  expect(screen.queryByTestId('spot')).toBeNull();
+});
+
+it('al cambiar de chat la tarjeta desaparece', async () => {
+  window.history.replaceState(null, '', `/inbox/A?note=${NOTE}`);
+  const view = render(<InboxPage />);
+  await screen.findByTestId('spot');
+  mocks.routeId = 'B';
+  view.rerender(<InboxPage />);
+  expect(screen.queryByTestId('spot')).toBeNull();
+});
+
+it('un enlace que llega con la bandeja abierta destaca la nota', async () => {
+  render(<InboxPage />);
+  await screen.findByText('message A');
+  act(() => openNote('A', NOTE));
+  expect(await screen.findByTestId('spot')).toHaveTextContent(NOTE);
 });

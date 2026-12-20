@@ -14,6 +14,7 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { CallActions } from '@/components/calls/call-actions';
 import { ContactAvatar } from './contact-avatar';
+import { NoteText } from './note-text';
 import {
   MobileChatSheets,
   type ChatOwner,
@@ -1221,6 +1222,10 @@ export function MessageThread({
   const OwnerIcon = owner.kind === 'ai' ? Bot : UserRound;
 
   const canReply = canWrite;
+  const agentNames = useMemo(
+    () => new Map(profiles.map((p) => [p.user_id, p.full_name])),
+    [profiles]
+  );
   // Typing renders this component: the thread must not follow.
   const timeline = useMemo(() => {
     const first = messages.find((message) => !isOutgoing(message));
@@ -1247,7 +1252,12 @@ export function MessageThread({
           {group.items.map((item) => {
             if ('note' in item)
               return (
-                <InlineNote key={`note:${item.note.id}`} note={item.note} />
+                <InlineNote
+                  key={`note:${item.note.id}`}
+                  note={item.note}
+                  names={agentNames}
+                  meId={user?.id}
+                />
               );
             const { message } = item;
             const parent = message.reply_to_message_id
@@ -1295,6 +1305,7 @@ export function MessageThread({
     format,
     quoted,
     authorOf,
+    agentNames,
     contact,
     ads,
     reactions,
@@ -2129,7 +2140,15 @@ const MessageRow = memo(function MessageRow({
 });
 
 /** A contact note in the mobile timeline. Styled apart from messages: it never left the team. */
-function InlineNote({ note }: { note: ContactNote }) {
+function InlineNote({
+  note,
+  names,
+  meId,
+}: {
+  note: ContactNote;
+  names?: ReadonlyMap<string, string>;
+  meId?: string;
+}) {
   const t = useTranslations('Mobile');
   const format = useFormatter();
   return (
@@ -2137,7 +2156,9 @@ function InlineNote({ note }: { note: ContactNote }) {
       data-testid="inline-note"
       className="border-warning/40 bg-warning/15 rounded-lg border px-3 py-2 text-sm lg:hidden"
     >
-      <p className="break-words whitespace-pre-wrap">{note.note_text}</p>
+      <p className="break-words whitespace-pre-wrap">
+        <NoteText text={note.note_text} names={names} meId={meId} />
+      </p>
       <p className="text-muted-foreground mt-1 flex items-center justify-end gap-1 text-[10px]">
         <StickyNote className="size-3" /> {t('internalNote')} ·{' '}
         {format.dateTime(new Date(note.created_at), CLOCK)}
