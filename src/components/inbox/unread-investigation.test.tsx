@@ -27,6 +27,12 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'es',
   useFormatter: () => mocks.format,
 }));
+vi.mock('@/lib/inbox/user-state', async (original) => ({
+  ...(await original<typeof import('@/lib/inbox/user-state')>()),
+  readChatStates: async () => [],
+  readPinnedConversations: async () => [],
+  subscribeChatStates: () => () => {},
+}));
 vi.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({
     user: { id: 'agent' },

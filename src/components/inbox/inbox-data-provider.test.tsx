@@ -8,6 +8,12 @@ const auth = vi.hoisted(() => ({
   accountId: 'acct' as string | null,
   loading: false,
 }));
+vi.mock('@/lib/inbox/user-state', async (original) => ({
+  ...(await original<typeof import('@/lib/inbox/user-state')>()),
+  readChatStates: async () => [],
+  readPinnedConversations: async () => [],
+  subscribeChatStates: () => () => {},
+}));
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => auth }));
 vi.mock('@/hooks/use-workspace-permissions', () => ({
   useWorkspacePermissions: () => ({ can: () => true, loading: false }),

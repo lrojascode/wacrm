@@ -18,6 +18,17 @@ vi.mock('./view-pages', async (original) => ({
   viewPage: load.view,
   undatedConversations: load.undated,
 }));
+const personal = vi.hoisted(() => ({
+  states: vi.fn<() => Promise<unknown[] | null>>(),
+  pinned: vi.fn<() => Promise<Conversation[]>>(),
+  write: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+}));
+vi.mock('./user-state', async (original) => ({
+  ...(await original<typeof import('./user-state')>()),
+  readChatStates: personal.states,
+  readPinnedConversations: personal.pinned,
+  writeChatState: personal.write,
+}));
 const { FULL_REFRESH_MS, InboxStore, REALTIME_GRACE_MS, SEARCH_PAUSE_MS } = await import('./store');
 const { forgetOtherWork } = await import('./draft-storage');
 
@@ -58,6 +69,9 @@ beforeEach(() => {
   load.changed.mockReset().mockResolvedValue([]);
   load.view.mockReset().mockResolvedValue([]);
   load.undated.mockReset().mockResolvedValue([]);
+  personal.states.mockReset().mockResolvedValue([]);
+  personal.pinned.mockReset().mockResolvedValue([]);
+  personal.write.mockReset();
   vi.useRealTimers();
 });
 
@@ -557,5 +571,155 @@ describe('a thread read by pages (PERF-003)', () => {
     store.setMessages('A', [3, 5].map((n) => message('A', n)), store.thread('A').messages, page);
     expect(thread(store)).toEqual(['m-A-1', 'm-A-2', 'm-A-3', 'm-A-5']);
     expect(store.thread('A').hasOlder).toBe(false);
+  });
+});
+
+describe('what this person pinned or marked', () => {
+  const state = (id: string, extra: Record<string, unknown> = {}) => ({
+    conversation_id: id,
+    pinned_at: null,
+    marked_unread_at: null,
+    updated_at: at(20),
+    ...extra,
+  });
+  const loaded = async (...list: Conversation[]) => {
+    pages(list);
+    const store = create();
+    await store.refresh();
+    return store;
+  };
+
+  it('reads the states and brings the pinned chats that were not here', async () => {
+    const store = await loaded(row('A', 9));
+    personal.states.mockResolvedValue([state('Z', { pinned_at: at(10) })]);
+    personal.pinned.mockResolvedValue([row('Z', 1)]);
+    await store.loadChatStates();
+    expect(store.getState().chatStatesLoaded).toBe(true);
+    expect(store.getState().chatStates.get('Z')).toBeDefined();
+    expect(ids(store)).toContain('Z');
+  });
+
+  it('a failed read changes nothing', async () => {
+    const store = await loaded(row('A', 9));
+    const before = store.getState().chatStates;
+    personal.states.mockResolvedValue(null);
+    await store.loadChatStates();
+    expect(store.getState().chatStatesLoaded).toBe(false);
+    expect(store.getState().chatStates).toBe(before);
+  });
+
+  it('pinning shows at once and is confirmed by the server', async () => {
+    const store = await loaded(row('A', 9));
+    let answer!: (value: unknown) => void;
+    personal.write.mockReturnValue(new Promise((done) => (answer = done)));
+    const result = store.setChatState('A', { pinned: true });
+    expect(store.getState().chatStates.get('A')!.pinned_at).toBeTruthy();
+    const confirmed = state('A', { pinned_at: at(11), updated_at: at(21) });
+    answer({ ok: true, row: confirmed });
+    expect(await result).toBe('ok');
+    expect(store.getState().chatStates.get('A')).toEqual(confirmed);
+  });
+
+  it('a failure is undone and read again', async () => {
+    const store = await loaded(row('A', 9));
+    personal.write.mockResolvedValue({ ok: false, reason: 'failed' });
+    expect(await store.setChatState('A', { pinned: true })).toBe('failed');
+    expect(store.getState().chatStates.has('A')).toBe(false);
+    expect(personal.states).toHaveBeenCalledTimes(1);
+  });
+
+  it('a sixth pin is not even sent', async () => {
+    const store = await loaded(row('F', 9));
+    const five = ['1', '2', '3', '4', '5'].map((id) =>
+      state(id, { pinned_at: at(10) })
+    );
+    store.set({
+      chatStates: new Map(five.map((item) => [item.conversation_id, item])),
+    });
+    expect(await store.setChatState('F', { pinned: true })).toBe('pin_limit');
+    expect(personal.write).not.toHaveBeenCalled();
+    personal.write.mockResolvedValue({
+      ok: true,
+      row: state('1', { updated_at: at(22) }),
+    });
+    await store.setChatState('1', { pinned: false });
+    expect(personal.write).toHaveBeenCalledOnce();
+  });
+
+  it('an event from another tab applies, unless a change is on its way', async () => {
+    const store = await loaded(row('A', 9), row('B', 8));
+    store.onChatStateEvent(state('B', { marked_unread_at: at(12) }));
+    expect(store.getState().chatStates.has('B')).toBe(true);
+    personal.write.mockReturnValue(new Promise(() => {}));
+    void store.setChatState('A', { markedUnread: true });
+    const mine = store.getState().chatStates;
+    store.onChatStateEvent(
+      state('A', { pinned_at: at(12), updated_at: at(23) })
+    );
+    expect(store.getState().chatStates).toBe(mine);
+  });
+
+  describe('in an account that does not fit', () => {
+    const past = (i: number) =>
+      new Date(Date.UTC(2026, 11, 16, 12) - i * 60_000).toISOString();
+    const chat = (i: number) => {
+      const id = `c${String(i).padStart(5, '0')}`;
+      return {
+        ...row(id, 0),
+        last_message_at: past(i),
+        updated_at: past(i),
+        created_at: past(i + 1000),
+      } as Conversation;
+    };
+    const range = (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, i) => chat(from + i));
+    const windowed = async () => {
+      load.pages.mockImplementation(async function* () {
+        for (const [from, to] of [
+          [0, 100],
+          [100, 500],
+        ])
+          yield range(from, to);
+      });
+      const store = create();
+      await store.refresh();
+      return store;
+    };
+    const farPinned = () => {
+      personal.states.mockResolvedValue([
+        state('c00900', { pinned_at: at(10) }),
+      ]);
+      personal.pinned.mockResolvedValue([chat(900)]);
+    };
+
+    it('delivers a pinned chat from further down, except when searching', async () => {
+      const store = await windowed();
+      farPinned();
+      await store.loadChatStates();
+      expect(ids(store)).toContain('c00900');
+      store.setView({ search: 'x' });
+      expect(ids(store)).not.toContain('c00900');
+    });
+
+    it('a full read keeps the pinned chat from further down and drops the others', async () => {
+      const store = await windowed();
+      farPinned();
+      await store.loadChatStates();
+      store.set({
+        conversations: [...store.getState().conversations, chat(901)],
+      });
+      load.changed.mockResolvedValue(null);
+      await store.refresh('full');
+      expect(ids(store)).toContain('c00900');
+      expect(ids(store)).not.toContain('c00901');
+    });
+  });
+
+  it('deleting a chat deletes its state', async () => {
+    const store = await loaded(row('A', 9));
+    store.onChatStateEvent(state('A', { pinned_at: at(10) }));
+    expect(store.getState().chatStates.has('A')).toBe(true);
+    store.removeConversation('A');
+    expect(store.getState().chatStates.has('A')).toBe(false);
   });
 });

@@ -34,6 +34,20 @@ import {
   type UnreadState,
 } from './unread';
 import { EVERYTHING, matchesView, viewKey } from './view';
+import {
+  applyChatStateRow,
+  MAX_PINNED,
+  NO_CHAT_STATES,
+  pinnedCount,
+  readChatStates,
+  readPinnedConversations,
+  replaceChatStates,
+  withChatState,
+  writeChatState,
+  type ChatStateChange,
+  type ChatStateRow,
+  type ChatStates,
+} from './user-state';
 
 export const INBOX_CACHE_LIMIT = 20;
 /** Deletions and contact edits leave no trace in a partial refresh. */
@@ -161,6 +175,10 @@ export interface InboxState {
   /** El negocio que manda de cada contacto, para el punto de la lista. */
   dealStates: ReadonlyMap<string, DealListState>;
   tags: Tag[];
+  /** Lo que esta persona fijó o marcó como no leído, por id de chat. */
+  chatStates: ChatStates;
+  /** Ya se leyó del servidor al menos una vez. */
+  chatStatesLoaded: boolean;
 }
 
 /** Where the list was left: what was on screen, and how far down. */
@@ -222,6 +240,9 @@ export class InboxStore {
   private since: number | null = null;
   private fullAt = 0;
   private hydrating = new Set<string>();
+  /** Chats con un cambio de estado personal en camino, y cuántos. */
+  private stateWrites = new Map<string, number>();
+  private stateReads = 0;
   private reported = new Set<string>();
   private activeId: string | null = null;
   /** Apart from the threads: typing must not touch the messages. */
@@ -281,6 +302,8 @@ export class InboxStore {
       stages: new Map(),
       dealStates: new Map(),
       tags: [],
+      chatStates: NO_CHAT_STATES,
+      chatStatesLoaded: false,
     };
   }
 
@@ -370,11 +393,15 @@ export class InboxStore {
     const complete = this.settled && (this.whole || !!read?.done);
     let conversations = this.rows;
     const edge = read ? read.cursor : view.oldestFirst ? null : this.base;
+    const states = patch.chatStates ?? this.state.chatStates;
+    // With a search there is no pinned group: every row keeps its place.
+    const hoist = !view.search.trim();
     if (!this.whole && !read?.done && this.base) {
       const within = this.rows.filter(
         (row) =>
-          // The open chat stays, wherever it is.
+          // The open chat stays, wherever it is. So do the pinned ones.
           row.id === this.activeId ||
+          (hoist && !!states.get(row.id)?.pinned_at) ||
           (edge !== null && !past(row, edge, view.oldestFirst))
       );
       if (within.length < this.rows.length) conversations = within;
@@ -392,23 +419,26 @@ export class InboxStore {
     rows: Conversation[];
     view: InboxView;
     hasAi: boolean;
+    chatStates: ChatStates;
     result: Conversation[];
   };
   private matching() {
-    const { conversations: rows, view, hasAi } = this.state;
+    const { conversations: rows, view, hasAi, chatStates } = this.state;
     const last = this.matched;
     if (
       !last ||
       last.rows !== rows ||
       last.view !== view ||
-      last.hasAi !== hasAi
+      last.hasAi !== hasAi ||
+      last.chatStates !== chatStates
     )
       this.matched = {
         rows,
         view,
         hasAi,
+        chatStates,
         result: rows.filter((row) =>
-          matchesView(row, view, { userId: this.userId, hasAi })
+          matchesView(row, view, { userId: this.userId, hasAi, chatStates })
         ),
       };
     return this.matched!.result;
@@ -442,6 +472,11 @@ export class InboxStore {
       this.setThreads(threads);
     }
     this.drafts.delete(id);
+    if (this.state.chatStates.has(id)) {
+      const chatStates = new Map(this.state.chatStates);
+      chatStates.delete(id);
+      this.publish({ chatStates });
+    }
     this.saveWork();
     for (const listener of [...this.deletedListeners]) listener(id, own);
   };
@@ -591,6 +626,14 @@ export class InboxStore {
       const active = current.find((row) => row.id === this.activeId);
       if (active && !merged.some((row) => row.id === active.id))
         merged.push(active);
+      // The pinned ones from further down stay too: they are read apart.
+      for (const row of current)
+        if (
+          below(row) &&
+          this.state.chatStates.get(row.id)?.pinned_at &&
+          !merged.some((kept) => kept.id === row.id)
+        )
+          merged.push(row);
       this.settled = true;
       this.setConversations(merged, { loaded: true, failed: false });
       this.ensureView();
@@ -865,6 +908,109 @@ export class InboxStore {
     this.set({ resyncToken: this.state.resyncToken + 1 });
   };
   resyncThread = () => this.set({ resyncToken: this.state.resyncToken + 1 });
+
+  // --- What this person pinned or marked as unread ---------------------
+
+  /** Read it all again: on opening, on coming back, and after a reconnection. */
+  loadChatStates = async (): Promise<void> => {
+    const { signal } = this.aborter;
+    if (signal.aborted) return;
+    const read = ++this.stateReads;
+    const baseline = this.rows;
+    try {
+      const [rows, pinned] = await Promise.all([
+        readChatStates(this.client, signal),
+        readPinnedConversations(this.client, signal),
+      ]);
+      if (signal.aborted || read !== this.stateReads || !rows) return;
+      const chatStates = replaceChatStates(
+        this.state.chatStates,
+        rows,
+        new Set(this.stateWrites.keys())
+      );
+      this.setConversations(
+        mergeConversationRows(this.rows, pinned, baseline),
+        {
+          chatStates,
+          chatStatesLoaded: true,
+        }
+      );
+    } catch (error) {
+      if (signal.aborted) return;
+      logFailure('Failed to fetch the pinned chats:', error);
+    }
+  };
+
+  /** A change made in another tab or device of this person. */
+  onChatStateEvent = (row: ChatStateRow) => {
+    // The answer to the change on its way decides.
+    if (this.stateWrites.has(row.conversation_id)) return;
+    const chatStates = applyChatStateRow(this.state.chatStates, row);
+    if (chatStates === this.state.chatStates) return;
+    this.publish({ chatStates });
+    if (row.pinned_at && !this.has(row.conversation_id))
+      void this.hydrate(row.conversation_id);
+  };
+
+  /** Pin, unpin, mark as unread or clear the mark. Shown at once; undone if it fails. */
+  setChatState = async (
+    id: string,
+    change: ChatStateChange
+  ): Promise<'ok' | 'pin_limit' | 'failed'> => {
+    const before = this.state.chatStates.get(id);
+    if (
+      change.pinned &&
+      !before?.pinned_at &&
+      pinnedCount(this.state.chatStates) >= MAX_PINNED
+    )
+      return 'pin_limit';
+    const now = new Date().toISOString();
+    const blank: ChatStateRow = {
+      conversation_id: id,
+      pinned_at: null,
+      marked_unread_at: null,
+      updated_at: now,
+    };
+    const optimistic: ChatStateRow = {
+      conversation_id: id,
+      pinned_at:
+        change.pinned === undefined
+          ? (before?.pinned_at ?? null)
+          : change.pinned
+            ? (before?.pinned_at ?? now)
+            : null,
+      marked_unread_at:
+        change.markedUnread === undefined
+          ? (before?.marked_unread_at ?? null)
+          : change.markedUnread
+            ? now
+            : null,
+      updated_at: now,
+    };
+    this.stateWrites.set(id, (this.stateWrites.get(id) ?? 0) + 1);
+    this.publish({
+      chatStates: withChatState(this.state.chatStates, optimistic),
+    });
+    const result = await writeChatState(this.client, id, change);
+    const left = (this.stateWrites.get(id) ?? 1) - 1;
+    if (left > 0) this.stateWrites.set(id, left);
+    else this.stateWrites.delete(id);
+    if (this.aborter.signal.aborted) return result.ok ? 'ok' : result.reason;
+    // Another change of the same chat is still on its way: its answer decides.
+    if (left > 0) return result.ok ? 'ok' : result.reason;
+    if (result.ok) {
+      this.publish({
+        chatStates: withChatState(this.state.chatStates, result.row),
+      });
+      return 'ok';
+    }
+    this.publish({
+      chatStates: withChatState(this.state.chatStates, before ?? blank),
+    });
+    // It may have been stored after all: ask.
+    void this.loadChatStates();
+    return result.reason;
+  };
 
   // --- View ----------------------------------------------------------
 
