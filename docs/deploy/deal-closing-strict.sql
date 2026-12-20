@@ -5,27 +5,24 @@
 -- GENERATED FILE — do not edit. Regenerate with:
 --   ./scripts/deploy/bundle-migrations.sh docs/deploy/deal-closing-strict.sql 096
 --
--- HOW TO APPLY
---   1. Supabase Cloud -> SQL Editor -> New query.
---   2. Paste this whole file and run it.
---   3. THEN deploy the new app code (merge to main + redeploy).
+-- COMO SE APLICA: DESPUES de desplegar, al reves que los demas
+--   1. Primero se une el PR y se despliega el codigo nuevo. Ese codigo no
+--      necesita esta migracion: /api/health no falla mientras falte
+--      (AFTER_DEPLOY en src/lib/observability/schema.ts).
+--   2. Cuando el codigo nuevo lleve en produccion el tiempo que pida su
+--      guia (docs/deploy/README.md), en una ventana tranquila:
+--      Supabase Cloud -> SQL Editor -> New query, pegar este archivo
+--      entero y ejecutarlo.
+--   3. Ejecutar docs/deploy/check-applied.sql: su fila debe salir APPLIED.
 --
--- Order matters, and this way round is the safe one: every change here
--- is additive (new tables, new columns with defaults), so the code
--- currently running in production keeps working against the new schema.
--- Deploying first would instead point the new code at tables that do
--- not exist yet.
+-- Aplicarlo antes de desplegar puede bloquear acciones de la version
+-- anterior de la aplicacion, que todavia no sigue la regla nueva.
 --
--- Safe to re-run: tables use CREATE TABLE IF NOT EXISTS, columns use
--- ADD COLUMN IF NOT EXISTS, constraints and policies are dropped before
--- being recreated, and functions use CREATE OR REPLACE.
+-- Reejecutable: no duplica nada ni reescribe el registro.
 --
--- IF THE EDITOR STILL REPORTS A SYNTAX ERROR
---   It is splitting the script into statements and getting it wrong, not
---   objecting to the SQL. Run the file one section at a time: each
---   `-- ####` banner below starts a migration, and they are independent
---   in that order. The apostrophes in comments that caused this once
---   already are rewritten by the generator (see sanitize-comments.py).
+-- SI EL EDITOR DA UN ERROR DE SINTAXIS SIN SENTIDO
+--   Es su separador de sentencias, no el SQL. Ejecuta el archivo por
+--   tramos: cada banner `-- ####` empieza una migracion.
 -- ============================================================
 
 

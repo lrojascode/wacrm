@@ -79,7 +79,9 @@ impide. El orden es el contrario al de las demás:
 1. Se une el PR y se despliega. El código no necesita la migración, y `/api/health` solo la avisa como
    pendiente (no retiene el despliegue).
 2. Los cierres por el servidor (partes 4 y 5) llevan desplegados al menos un día y el equipo ha recargado
-   la aplicación.
+   la aplicación. Si una instalación anterior sigue usando esta misma base (el puente de compatibilidad
+   de [wacrm-next.md](wacrm-next.md) sigue abierto), allí dejará de poder cerrarse un negocio: aplica la
+   096 cuando esa instalación esté apagada, o después de avisar a quienes la usan.
 3. En una ventana tranquila, pega `deal-closing-strict.sql` en el editor SQL.
 4. `check-applied.sql` debe mostrar «096 deal closing strict» como `APPLIED` y registrada.
 5. Prueba inmediata: marcar Ganado y Deshacer en un chat de prueba.
@@ -90,9 +92,6 @@ Vuelta atrás (una línea, en caliente; la función puede quedarse):
 DROP TRIGGER IF EXISTS guard_deal_writes ON public.deals;
 DELETE FROM public.schema_release WHERE version = '096';
 ```
-
-El encabezado generado del bundle dice «aplica y luego despliega»: para este archivo vale el orden de
-esta sección.
 
 ### El registro de aplicación
 
