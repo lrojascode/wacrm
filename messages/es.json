@@ -649,6 +649,7 @@
       "title": "Ventana de 24 horas"
     },
     "composer": {
+      "captionTooLong": "La descripción no puede pasar de {max} caracteres. Acórtala para enviar.",
       "draftHint": "Toca ✨ para redactar una respuesta con IA — puedes editarla antes de enviar",
       "sessionExpiredHint": "La sesión de 24 horas expiró. Usa una plantilla para reactivar la conversación.",
       "templates": "Plantillas",
@@ -708,6 +709,8 @@
       "quickReplyMissingData": "Faltan datos del contacto: {fields}. Revisa el mensaje antes de enviarlo."
     },
     "bubble": {
+      "awayBadgeTitle": "Aviso automático enviado fuera del horario de atención",
+      "awayBadge": "Fuera de horario",
       "ad": {
         "kicker": "Viene de este anuncio",
         "post": "Viene de esta publicación",
@@ -925,6 +928,19 @@
       }
     },
     "search": {
+      "tabsLabel": "Dónde buscar",
+      "tabChats": "Chats",
+      "tabMessages": "Mensajes",
+      "searchInMessages": "Buscar «{query}» en los mensajes",
+      "tooShortAll": "Escribe al menos 3 letras o números seguidos",
+      "noMessageResults": "Ningún mensaje contiene «{query}»",
+      "errorPlain": "No se pudo buscar.",
+      "loadMore": "Ver más resultados",
+      "moreInChat": "Ver más en este chat",
+      "resultsLabel": "Mensajes encontrados",
+      "resultCount": "{count, plural, =0 {Sin mensajes} one {# mensaje encontrado} other {# mensajes encontrados}}",
+      "fromCustomer": "Del cliente",
+      "fromTeam": "De tu equipo",
       "openInChat": "Buscar en el chat",
       "placeholderInChat": "Buscar en este chat…",
       "close": "Cerrar búsqueda",
@@ -1295,7 +1311,9 @@
         "negotiation": "Negociación",
         "won": "Ganado",
         "lost": "Perdido"
-      }
+      },
+      "closedCannotMove": "Un negocio cerrado no cambia de columna. Ábrelo y usa «Reabrir negocio».",
+      "openInWon": "{count, plural, one {# negocio está en «{stage}» pero sigue abierto} other {# negocios están en «{stage}» pero siguen abiertos}}: no cuentan como ventas. Abre cada uno y usa «Marcar como ganado», o muévelo a otra etapa."
     },
     "board": {
       "dropDealHere": "Suelta un negocio aquí",
@@ -1369,7 +1387,12 @@
       "searchContact": "Buscar contacto",
       "searchContactPlaceholder": "Nombre, teléfono o correo",
       "moreContacts": "Se muestran {count} contactos. Busca para encontrar otro.",
-      "noContactFound": "Ningún contacto coincide con la búsqueda."
+      "noContactFound": "Ningún contacto coincide con la búsqueda.",
+      "closedHint": "Negocio cerrado: el monto y la etapa no se cambian. Para corregirlos, reábrelo.",
+      "stageCloses": "{name} (se entra con Ganado o Perdido)",
+      "closedAt": "Cerrado el",
+      "productsNote": "Productos",
+      "lostReason": "Motivo de pérdida"
     },
     "settings": {
       "managePipeline": "Gestionar embudo",
@@ -2500,6 +2523,60 @@
     }
   },
   "Settings": {
+    "hours": {
+      "title": "Horario de atención",
+      "description": "Define cuándo atiende tu empresa y el mensaje que reciben los clientes que escriben fuera de ese horario.",
+      "loadFailed": "No se pudo cargar el horario.",
+      "statusOpen": "Abierto ahora",
+      "statusOpenUntil": "Abierto ahora · cierra {when}",
+      "statusClosed": "Cerrado ahora",
+      "statusClosedUntil": "Cerrado ahora · abre {when}",
+      "timeZone": "Zona horaria: {zone}.",
+      "changeTimeZone": "Cambiar",
+      "noteCalls": "Partimos de tu horario de llamadas. Cambia lo que necesites y guarda.",
+      "scheduleTitle": "Horario semanal",
+      "scheduleDescription": "Elige los días y las horas en que tu equipo responde. Un día puede tener varios tramos, por ejemplo mañana y tarde.",
+      "dayMode": "Estado del {day}",
+      "dayClosed": "Cerrado",
+      "dayOpen": "Abierto",
+      "dayAllDay": "24 horas",
+      "from": "Desde",
+      "to": "Hasta",
+      "addSlot": "Añadir tramo",
+      "removeSlot": "Quitar tramo",
+      "copyDay": "Copiar a los demás días abiertos",
+      "nextDay": "Termina al día siguiente.",
+      "errorIncomplete": "Completa las dos horas.",
+      "errorSame": "La hora de inicio y la de fin no pueden ser iguales.",
+      "errorOverlap": "Este tramo se cruza con otro. Revisa las horas.",
+      "messageTitle": "Mensaje fuera de horario",
+      "messageDescription": "Lo recibe, una sola vez, cada cliente que escribe mientras la empresa está cerrada.",
+      "enable": "Enviar el mensaje automático fuera de horario",
+      "messageLabel": "Mensaje",
+      "counter": "{count}/{max}",
+      "insert": "Insertar:",
+      "variableName": "Nombre del cliente",
+      "variableNextOpening": "Próxima apertura",
+      "defaultMessage": "¡Hola! Gracias por escribirnos. Ahora estamos fuera de nuestro horario de atención. Te responderemos {nextOpening}.",
+      "errorMessageRequired": "Escribe el mensaje que recibirán tus clientes.",
+      "errorUnknownVariable": "Esta variable no existe: {name}. Usa los botones de Insertar.",
+      "noteAi": "La respuesta automática con IA está activa: este aviso solo sale cuando la IA no responde, por ejemplo en un chat asignado a una persona.",
+      "noteAutomation": "La automatización «{name}» también responde a los mensajes: fuera de horario el cliente puede recibir las dos respuestas.",
+      "previewTitle": "Vista previa",
+      "previewHint": "Ejemplo con un cliente llamado {name}.",
+      "sampleName": "Ana",
+      "simulateLabel": "Probar con otra fecha y hora",
+      "simulateOpen": "A esa hora la empresa está abierta: no se envía ningún mensaje.",
+      "simulateClosed": "A esa hora la empresa está cerrada: el cliente recibe este mensaje.",
+      "alwaysOpen": "Con este horario la empresa siempre está abierta: el mensaje nunca se enviará.",
+      "rulesTitle": "Cuándo se envía",
+      "ruleOnce": "Una sola vez por cliente en cada cierre, aunque escriba varios mensajes.",
+      "ruleAgent": "No se envía si alguien del equipo ya le respondió durante ese cierre.",
+      "ruleBots": "No se envía si la IA o un flujo ya contestaron ese mensaje.",
+      "save": "Guardar",
+      "saved": "Horario guardado.",
+      "adminOnly": "Solo el propietario o un administrador pueden cambiarlo."
+    },
     "pageTitle": "Configuración",
     "pageDesc": "Todo en un solo lugar: tu cuenta y tu empresa. Elige una sección para gestionarla.",
     "overview": {
@@ -2951,6 +3028,7 @@
       }
     },
     "sections": {
+      "hours": "Horario de atención",
       "permissions": "Permisos por rol",
       "overview": "Resumen",
       "profile": "Tu perfil",
@@ -3567,6 +3645,67 @@
       "tooManyRows": "Una lista admite como máximo {limit} filas en total.",
       "wrongKind": "El mensaje debe ser de botones o de lista.",
       "generic": "El mensaje no cumple los límites de WhatsApp. Revisa el texto, los botones y las filas."
+    }
+  },
+  "Deals": {
+    "actions": {
+      "noQuotingStage": "Falta elegir la etapa de Cotizando. Un administrador puede hacerlo en Embudos → Gestionar embudo.",
+      "noPipeline": "Primero crea un embudo con etapas en Embudos."
+    },
+    "toasts": {
+      "quotingCreated": "Negocio creado en Cotizando",
+      "quotingDone": "Negocio movido a Cotizando",
+      "alreadyQuoting": "El negocio ya estaba en Cotizando",
+      "wonDone": "Venta registrada",
+      "lostDone": "Marcado como perdido",
+      "undo": "Deshacer",
+      "undone": "Cambio deshecho",
+      "undoExpired": "Ya pasó el tiempo para deshacer. Reabre el negocio desde Embudos.",
+      "changed": "El negocio cambió mientras tanto. Revisa su estado e inténtalo de nuevo.",
+      "failed": "No se pudo guardar. Inténtalo de nuevo.",
+      "reopened": "Negocio reabierto"
+    },
+    "won": {
+      "title": "Registrar venta",
+      "descriptionExisting": "«{title}» se cerrará como ganado.",
+      "descriptionNew": "Se registrará una venta nueva para {contact}.",
+      "amount": "Monto total",
+      "amountPlaceholder": "0.00",
+      "amountRequired": "Escribe un monto mayor que 0",
+      "amountInvalid": "Escribe solo números, con hasta dos decimales",
+      "amountTooLarge": "El monto es demasiado grande",
+      "preview": "Se guardará como {amount}",
+      "products": "Productos (opcional)",
+      "productsPlaceholder": "Qué se vendió",
+      "date": "Fecha de la venta:",
+      "seller": "Vendedor:",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar venta",
+      "saving": "Guardando…",
+      "recentTitle": "¿Registrar otra venta?",
+      "recentBody": "Hace un momento ya se registró una venta de {amount} para este contacto.",
+      "recentConfirm": "Sí, registrar otra"
+    },
+    "lost": {
+      "title": "¿Por qué se perdió?",
+      "description": "Elige un motivo o continúa sin él. Solo se usa en tus informes.",
+      "descriptionNew": "Este contacto no tiene un negocio abierto: se creará uno y quedará como perdido.",
+      "noReason": "Sin motivo",
+      "noteLabel": "Detalle (opcional)",
+      "confirmWithNote": "Marcar como perdido",
+      "loadFailed": "No se pudieron cargar los motivos.",
+      "retry": "Reintentar",
+      "reasonGone": "Ese motivo ya no está disponible. Elige otro."
+    },
+    "reopen": {
+      "title": "¿Reabrir este negocio?",
+      "body": "«{title}» volverá a estar abierto. Si era una venta, dejará de contar como ganada.",
+      "toStage": "Irá a la etapa «{stage}».",
+      "stage": "Etapa",
+      "previousStage": "Donde estaba antes de cerrarse",
+      "noStage": "No hay una etapa donde dejarlo abierto. Revisa las etapas del embudo.",
+      "cancel": "Cancelar",
+      "confirm": "Reabrir"
     }
   }
 }

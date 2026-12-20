@@ -61,6 +61,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
   uploadAccountMedia,
+  libraryMediaUrl,
   deleteAccountMedia,
   MEDIA_MAX_BYTES_BY_KIND,
 } from '@/lib/storage/upload-media';
@@ -90,6 +91,7 @@ import {
   loadQuickReplies,
   invalidateQuickReplies,
 } from '@/lib/quick-replies/store';
+import { attachmentOf, isLibraryPath } from '@/lib/quick-replies/attachment';
 import { QuickReplyPicker } from './quick-reply-picker';
 import {
   Popover,
@@ -119,7 +121,8 @@ export interface SendMediaPayload {
   /** Public chat-media URL Meta fetches at send time. */
   mediaUrl: string;
   /** Storage object path — lets the caller GC the object if the send fails. */
-  path: string;
+  /** Los archivos de biblioteca se conservan al descartar el borrador. */
+  path?: string;
   /** Optional caption (image/video/document only). */
   caption?: string;
   /** Original file name — surfaced to the recipient for documents. */
@@ -149,7 +152,8 @@ interface MediaDraft {
   kind: ComposerMediaKind;
   mediaUrl: string;
   /** Storage path — used to GC the object if the draft is discarded. */
-  path: string;
+  /** Los archivos de biblioteca se conservan al descartar el borrador. */
+  path?: string;
   filename: string;
   caption: string;
 }
@@ -726,6 +730,26 @@ export function MessageComposer({
         return;
       }
       const body = resolveQuickReplyText(qr.content_text ?? '');
+      const attachment = attachmentOf(qr);
+      if (
+        attachment &&
+        accountId &&
+        isLibraryPath(attachment.path, accountId)
+      ) {
+        if (target.mode === 'replace') {
+          setText(text.slice(0, target.start) + text.slice(target.end));
+          emojiCaretRef.current = target.start;
+          setCaret(target.start);
+        }
+        removeStaged(draftRef.current?.path);
+        setDraft({
+          kind: attachment.kind,
+          mediaUrl: libraryMediaUrl(CHAT_MEDIA_BUCKET, attachment.path),
+          filename: attachment.filename,
+          caption: body,
+        });
+        return;
+      }
       if (target.mode === 'replace') {
         const position = target.start + body.length;
         setText(text.slice(0, target.start) + body + text.slice(target.end));
@@ -748,7 +772,14 @@ export function MessageComposer({
         }
       });
     },
-    [text, setText, openInteractiveBuilder, resolveQuickReplyText]
+    [
+      accountId,
+      text,
+      setText,
+      openInteractiveBuilder,
+      resolveQuickReplyText,
+      removeStaged,
+    ]
   );
 
   const handlePickQuickReply = useCallback(
@@ -982,6 +1013,13 @@ export function MessageComposer({
 
   const sendDraft = useCallback(() => {
     if (!draft || busy || inputsDisabled) return;
+    if (
+      draft.kind !== 'audio' &&
+      draft.caption.trim().length > MEDIA_CAPTION_MAX
+    ) {
+      toast.error(t('captionTooLong', { max: MEDIA_CAPTION_MAX }));
+      return;
+    }
     onSendMedia({
       kind: draft.kind,
       mediaUrl: draft.mediaUrl,
@@ -996,7 +1034,7 @@ export function MessageComposer({
     // The object is now owned by the sent message — clear without GC.
     setDraft(null);
     onClearReply?.();
-  }, [draft, busy, inputsDisabled, onSendMedia, replyTo?.id, onClearReply]);
+  }, [draft, busy, inputsDisabled, onSendMedia, replyTo?.id, onClearReply, t]);
 
   // Discard GCs the staged object — it was uploaded but never sent.
   const discardDraft = useCallback(() => {
@@ -1719,6 +1757,13 @@ function MediaDraftPreview({
   onSend: () => void;
   t: ReturnType<typeof useTranslations>;
 }) {
+  const captionRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const field = captionRef.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = `${Math.min(field.scrollHeight + field.offsetHeight - field.clientHeight, 96)}px`;
+  }, [draft.caption]);
   return (
     <div className="border-border bg-muted/40 rounded-xl border p-3">
       <div className="flex items-start gap-3">
@@ -1760,7 +1805,9 @@ function MediaDraftPreview({
 
       <div className="mt-2 flex items-end gap-2">
         {draft.kind !== 'audio' && (
-          <input
+          <textarea
+            ref={captionRef}
+            rows={1}
             value={draft.caption}
             maxLength={MEDIA_CAPTION_MAX}
             onChange={(e) => onCaptionChange(e.target.value)}
@@ -1772,7 +1819,7 @@ function MediaDraftPreview({
             }}
             placeholder={t('addCaption')}
             aria-label={t('addCaption')}
-            className="border-input bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 min-w-0 flex-1 rounded-xl border px-4 py-2.5 text-base transition-colors outline-none focus-visible:ring-3 lg:pointer-fine:text-sm"
+            className="border-input bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 min-w-0 flex-1 resize-none rounded-xl border px-4 py-2.5 text-base leading-6 transition-colors outline-none focus-visible:ring-3 lg:pointer-fine:text-sm"
           />
         )}
         <GatedButton

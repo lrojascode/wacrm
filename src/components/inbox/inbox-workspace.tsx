@@ -37,6 +37,8 @@ import { useCan } from '@/hooks/use-can';
 import { AlertTriangle, WifiOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+import type { MessageJump } from '@/lib/inbox/message-search';
+
 // Remembers the agent's show/hide choice for the desktop contact panel
 // across reloads and sessions (device-scoped, like the theme prefs).
 const NO_SCHEDULED: ScheduledMessage[] = [];
@@ -57,6 +59,7 @@ export function InboxWorkspace({ store }: { store: InboxStore }) {
    * the URL without a navigation (see navigation.ts), and only the path
    * follows that.
    */
+  const [jump, setJump] = useState<MessageJump | null>(null);
   const routeConvId = chatIdFromPath(usePathname());
   const online = useOnline();
 
@@ -378,6 +381,11 @@ export function InboxWorkspace({ store }: { store: InboxStore }) {
           )}
         >
           <ConversationList
+            onOpenMessage={(request) => {
+              setJump(request);
+              if (request.conversationId !== routeConvId)
+                openChat(request.conversationId, !routeConvId);
+            }}
             scheduledAt={scheduled.nextPendingAt}
             store={store}
             conversations={conversations}
@@ -404,6 +412,10 @@ export function InboxWorkspace({ store }: { store: InboxStore }) {
           )}
         >
           <MessageThread
+            jumpRequest={jump?.conversationId === routeConvId ? jump : null}
+            onJumpHandled={(request) =>
+              setJump((previous) => (previous === request ? null : previous))
+            }
             scheduled={
               scheduled.byConversation.get(routeConvId ?? '') ?? NO_SCHEDULED
             }

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect } from 'react';
-import { MessageSquare, Zap } from 'lucide-react';
+import { MessageSquare, Zap, Paperclip } from 'lucide-react';
+import { attachmentOf } from '@/lib/quick-replies/attachment';
 import { useTranslations } from 'next-intl';
 import type { QuickReply } from '@/types';
 import { cn } from '@/lib/utils';
@@ -65,11 +66,13 @@ export function QuickReplyMenu({
                     index === activeIndex && 'bg-muted'
                   )}
                 >
-                  {qr.kind === 'interactive' ? (
-                    <Zap
+                  {attachmentOf(qr) ? (
+                    <Paperclip
                       aria-hidden
-                      className="text-muted-foreground size-4 shrink-0"
+                      className="text-primary size-4 shrink-0"
                     />
+                  ) : qr.kind === 'interactive' ? (
+                    <Zap aria-hidden className="text-primary size-4 shrink-0" />
                   ) : (
                     <MessageSquare
                       aria-hidden
@@ -90,7 +93,7 @@ export function QuickReplyMenu({
                     <span className="text-muted-foreground block truncate text-xs">
                       {qr.kind === 'interactive' && qr.interactive_payload
                         ? interactivePayloadPreviewText(qr.interactive_payload)
-                        : qr.content_text}
+                        : qr.content_text || attachmentOf(qr)?.filename}
                     </span>
                   </span>
                 </li>

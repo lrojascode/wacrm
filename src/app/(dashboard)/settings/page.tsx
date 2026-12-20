@@ -22,70 +22,105 @@ import {
 // the rail come with the screen.
 const loading = () => <PanelLoading />;
 const WorkspacePermissionsPanel = dynamic(
-  () => import('@/components/settings/workspace-permissions-panel').then((m) => m.WorkspacePermissionsPanel),
-  { loading },
+  () =>
+    import('@/components/settings/workspace-permissions-panel').then(
+      (m) => m.WorkspacePermissionsPanel
+    ),
+  { loading }
 );
 const ProfileForm = dynamic(
   () => import('@/components/settings/profile-form').then((m) => m.ProfileForm),
-  { loading },
+  { loading }
 );
 const SecurityPanel = dynamic(
-  () => import('@/components/settings/security-panel').then((m) => m.SecurityPanel),
-  { loading },
+  () =>
+    import('@/components/settings/security-panel').then((m) => m.SecurityPanel),
+  { loading }
 );
 const AppearancePanel = dynamic(
-  () => import('@/components/settings/appearance-panel').then((m) => m.AppearancePanel),
-  { loading },
+  () =>
+    import('@/components/settings/appearance-panel').then(
+      (m) => m.AppearancePanel
+    ),
+  { loading }
 );
 const BrandSettings = dynamic(
-  () => import('@/components/settings/brand-settings').then((m) => m.BrandSettings),
-  { loading },
+  () =>
+    import('@/components/settings/brand-settings').then((m) => m.BrandSettings),
+  { loading }
 );
 const WhatsAppConfig = dynamic(
-  () => import('@/components/settings/whatsapp-config').then((m) => m.WhatsAppConfig),
-  { loading },
+  () =>
+    import('@/components/settings/whatsapp-config').then(
+      (m) => m.WhatsAppConfig
+    ),
+  { loading }
 );
 const TemplateManager = dynamic(
-  () => import('@/components/settings/template-manager').then((m) => m.TemplateManager),
-  { loading },
+  () =>
+    import('@/components/settings/template-manager').then(
+      (m) => m.TemplateManager
+    ),
+  { loading }
+);
+const BusinessHoursSettings = dynamic(
+  () =>
+    import('@/components/settings/business-hours-settings').then(
+      (m) => m.BusinessHoursSettings
+    ),
+  { loading }
 );
 const QuickRepliesManager = dynamic(
-  () => import('@/components/settings/quick-replies-manager').then((m) => m.QuickRepliesManager),
-  { loading },
+  () =>
+    import('@/components/settings/quick-replies-manager').then(
+      (m) => m.QuickRepliesManager
+    ),
+  { loading }
 );
 const FieldsAndTagsPanel = dynamic(
-  () => import('@/components/settings/fields-and-tags-panel').then((m) => m.FieldsAndTagsPanel),
-  { loading },
+  () =>
+    import('@/components/settings/fields-and-tags-panel').then(
+      (m) => m.FieldsAndTagsPanel
+    ),
+  { loading }
 );
 const DealsSettings = dynamic(
-  () => import('@/components/settings/deals-settings').then((m) => m.DealsSettings),
-  { loading },
+  () =>
+    import('@/components/settings/deals-settings').then((m) => m.DealsSettings),
+  { loading }
 );
 const AdsSettings = dynamic(
   () => import('@/components/settings/ads-settings').then((m) => m.AdsSettings),
-  { loading },
+  { loading }
 );
 const CallsSettings = dynamic(
-  () => import('@/components/settings/calls-settings').then((m) => m.CallsSettings),
-  { loading },
+  () =>
+    import('@/components/settings/calls-settings').then((m) => m.CallsSettings),
+  { loading }
 );
 const MembersTab = dynamic(
   () => import('@/components/settings/members-tab').then((m) => m.MembersTab),
-  { loading },
+  { loading }
 );
 const ApiKeysSettings = dynamic(
-  () => import('@/components/settings/api-keys-settings').then((m) => m.ApiKeysSettings),
-  { loading },
+  () =>
+    import('@/components/settings/api-keys-settings').then(
+      (m) => m.ApiKeysSettings
+    ),
+  { loading }
 );
 const ExportSettings = dynamic(
-  () => import('@/components/settings/export-settings').then((m) => m.ExportSettings),
-  { loading },
+  () =>
+    import('@/components/settings/export-settings').then(
+      (m) => m.ExportSettings
+    ),
+  { loading }
 );
 
 function PanelLoading() {
   const t = useTranslations('Ui');
   return (
-    <p role="status" className="motion-late text-sm text-muted-foreground">
+    <p role="status" className="motion-late text-muted-foreground text-sm">
       {t('loading')}
     </p>
   );
@@ -110,7 +145,8 @@ export default function SettingsPage() {
 function SettingsPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { accountRole, defaultCurrency, isAdmin, isOwner, profileLoading } = useAuth();
+  const { accountRole, defaultCurrency, isAdmin, isOwner, profileLoading } =
+    useAuth();
   const { mode } = useTheme();
   const { can } = useWorkspacePermissions();
   const t = useTranslations('Settings');
@@ -129,11 +165,17 @@ function SettingsPageInner() {
   // and falls back to Overview rather than an error page — identical
   // to how an unknown `?tab=` value already behaves.
   const meta = SECTION_META[requestedSection];
-  const available = (!meta.ownerOnly || (!profileLoading && isOwner))
-    && (!meta.adminOnly || (!profileLoading && (isAdmin || isOwner)))
-    && (!meta.supervisorOnly || (!profileLoading && accountRole && hasMinRole(accountRole, 'supervisor')))
-    && (!meta.permissions || meta.permissions.some(can));
-  const section: SettingsSection = available ? requestedSection : DEFAULT_SECTION;
+  const available =
+    (!meta.ownerOnly || (!profileLoading && isOwner)) &&
+    (!meta.adminOnly || (!profileLoading && (isAdmin || isOwner))) &&
+    (!meta.supervisorOnly ||
+      (!profileLoading &&
+        accountRole &&
+        hasMinRole(accountRole, 'supervisor'))) &&
+    (!meta.permissions || meta.permissions.some(can));
+  const section: SettingsSection = available
+    ? requestedSection
+    : DEFAULT_SECTION;
 
   const go = (next: SettingsSection) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -149,7 +191,7 @@ function SettingsPageInner() {
       appearance: tMobile(mode),
       deals: defaultCurrency,
     }),
-    [mode, defaultCurrency, tMobile],
+    [mode, defaultCurrency, tMobile]
   );
 
   const panel: Record<SettingsSection, ReactNode> = {
@@ -161,6 +203,7 @@ function SettingsPageInner() {
     whatsapp: <WhatsAppConfig />,
     templates: <TemplateManager />,
     'quick-replies': <QuickRepliesManager />,
+    hours: <BusinessHoursSettings onOpenTimeZone={() => go('overview')} />,
     fields: <FieldsAndTagsPanel />,
     deals: <DealsSettings />,
     ads: <AdsSettings />,
@@ -174,12 +217,10 @@ function SettingsPageInner() {
   return (
     <div>
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="text-foreground text-2xl font-bold tracking-tight">
           {t('pageTitle')}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t('pageDesc')}
-        </p>
+        <p className="text-muted-foreground mt-1 text-sm">{t('pageDesc')}</p>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start">

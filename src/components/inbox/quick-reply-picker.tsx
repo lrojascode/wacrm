@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Loader2, MessageSquare, Zap } from 'lucide-react';
+import { Loader2, MessageSquare, Zap, Paperclip } from 'lucide-react';
+import { attachmentOf } from '@/lib/quick-replies/attachment';
 import { useTranslations } from 'next-intl';
 
 import {
@@ -81,10 +82,21 @@ export function QuickReplyPicker({
                     onClick={() => onPick(qr)}
                     className="border-border bg-muted/40 hover:border-primary/50 hover:bg-muted flex w-full items-start gap-2 rounded-md border p-2.5 text-left"
                   >
-                    {qr.kind === 'interactive' ? (
-                      <Zap className="text-primary mt-0.5 h-4 w-4 shrink-0" />
+                    {attachmentOf(qr) ? (
+                      <Paperclip
+                        aria-hidden
+                        className="text-primary size-4 shrink-0"
+                      />
+                    ) : qr.kind === 'interactive' ? (
+                      <Zap
+                        aria-hidden
+                        className="text-primary size-4 shrink-0"
+                      />
                     ) : (
-                      <MessageSquare className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />
+                      <MessageSquare
+                        aria-hidden
+                        className="text-muted-foreground size-4 shrink-0"
+                      />
                     )}
                     <span className="min-w-0 flex-1">
                       <span className="text-foreground block truncate text-sm font-medium">
@@ -100,7 +112,7 @@ export function QuickReplyPicker({
                           ? interactivePayloadPreviewText(
                               qr.interactive_payload
                             )
-                          : qr.content_text}
+                          : qr.content_text || attachmentOf(qr)?.filename}
                       </span>
                     </span>
                   </button>

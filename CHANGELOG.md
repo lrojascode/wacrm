@@ -11,6 +11,10 @@ and polish.
 
 ## Sin publicar
 
+- Busca mensajes en todos los chats y abre una coincidencia directamente desde los resultados.
+- Configura el horario de atención y prueba el aviso automático desde Ajustes.
+- Cierra, deshaz y reabre negocios desde el embudo.
+
 - Las respuestas rápidas admiten variables, valores de reserva y una vista previa en Ajustes.
 - Desde el chat se pueden programar, editar, cancelar o adelantar mensajes dentro de la ventana de atención de WhatsApp.
 - La búsqueda dentro del chat resalta las coincidencias y permite saltar entre ellas.
