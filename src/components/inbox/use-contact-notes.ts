@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { saveContactNote, type SaveNoteResult } from "@/lib/notes/save-note";
 import type { ContactNote } from "@/types";
 
 const NO_NOTES: ContactNote[] = [];
@@ -12,8 +13,6 @@ const NO_NOTES: ContactNote[] = [];
  */
 export function useContactNotes(
   contactId: string | undefined,
-  accountId: string | null | undefined,
-  userId: string | undefined,
   version: string,
 ) {
   const [state, setState] = useState<{ contactId?: string; rows: ContactNote[] }>({ rows: [] });
@@ -37,23 +36,19 @@ export function useContactNotes(
     };
   }, [contactId, version]);
 
-  /** Resolves false when it was not stored. */
+  /** Guarda la nota y dice qué pasó con las menciones. */
   const addNote = useCallback(
-    async (text: string): Promise<boolean> => {
-      if (!contactId || !accountId || !userId) return false;
-      const { data, error } = await createClient()
-        .from("contact_notes")
-        .insert({ contact_id: contactId, account_id: accountId, user_id: userId, note_text: text })
-        .select()
-        .single();
-      if (error || !data) return false;
-      setState((current) => ({
-        contactId,
-        rows: [...(current.contactId === contactId ? current.rows : []), data as ContactNote],
-      }));
-      return true;
+    async (text: string): Promise<SaveNoteResult> => {
+      if (!contactId) return { ok: false, reason: "failed" };
+      const result = await saveContactNote(contactId, text);
+      if (result.ok)
+        setState((current) => ({
+          contactId,
+          rows: [...(current.contactId === contactId ? current.rows : []), result.note],
+        }));
+      return result;
     },
-    [contactId, accountId, userId],
+    [contactId],
   );
 
   return { notes, addNote };

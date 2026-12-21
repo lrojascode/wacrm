@@ -1,11 +1,14 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import dynamic from 'next/dynamic';
 import { useAuth } from '@/hooks/use-auth';
 import { useInboxStore } from './inbox-data-provider';
 import { NoteText } from './note-text';
+import { useMentionPicker } from './use-mention-picker';
+import { saveContactNote } from '@/lib/notes/save-note';
+import { MAX_MENTIONS_PER_NOTE } from '@/lib/notes/mentions';
 import { useContactDeal } from '@/hooks/use-contact-deal';
 import { DealStateButtons } from '@/components/deals/deal-state-buttons';
 import { useDealActions } from '@/components/deals/use-deal-actions';
@@ -115,6 +118,16 @@ function ContactSidebarContent({
   const [tags, setTags] = useState<(Tag & { contact_tag_id: string })[]>([]);
   const [newNote, setNewNote] = useState('');
   const [addingNote, setAddingNote] = useState(false);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const tMentions = useTranslations('Inbox.mentions');
+  const mention = useMentionPicker({
+    value: newNote,
+    onChange: setNewNote,
+    textareaRef: noteRef,
+    scope: user?.id && accountId ? `${user.id}:${accountId}` : null,
+    enabled: true,
+    placement: 'below',
+  });
 
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDueAt, setNewTaskDueAt] = useState('');
@@ -204,36 +217,30 @@ function ContactSidebarContent({
     // fixes the `preserve-manual-memoization` lint error.
   }, [contact]);
 
-  const handleAddNote = useCallback(async () => {
-    if (!contact || !newNote.trim()) return;
-    if (!accountId) return;
+  const handleAddNote = async () => {
+    const written = newNote.trim();
+    if (!contact || !written || addingNote) return;
     setAddingNote(true);
-
-    const supabase = createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-
-    const { data, error } = await supabase
-      .from('contact_notes')
-      .insert({
-        contact_id: contact.id,
-        account_id: accountId,
-        user_id: user?.id,
-        note_text: newNote.trim(),
-      })
-      .select()
-      .single();
-
-    if (!error && data) {
-      setNotes((prev) => [data, ...prev]);
+    const result = await saveContactNote(
+      contact.id,
+      mention.serialize(written)
+    );
+    if (result.ok) {
+      setNotes((prev) => [result.note, ...prev]);
       setNewNote('');
+      mention.reset();
+      if (result.mentionsFailed) toast.warning(tMentions('notifyFailed'));
+      else if (result.skipped.length)
+        toast.warning(tMentions('skipped', { count: result.skipped.length }));
     } else {
-      toast.error(tSidebar('noteError'));
+      toast.error(
+        result.reason === 'too_many_mentions'
+          ? tMentions('tooMany', { count: MAX_MENTIONS_PER_NOTE })
+          : tSidebar('noteError')
+      );
     }
     setAddingNote(false);
-  }, [contact, newNote, accountId, tSidebar]);
+  };
 
   const handleAddTask = useCallback(async () => {
     if (!contact || !newTaskTitle.trim() || !newTaskDueAt) return;
@@ -569,14 +576,28 @@ function ContactSidebarContent({
                 </div>
                 <div className="mt-2">
                   <div className="flex gap-2">
-                    <textarea
-                      value={newNote}
-                      onChange={(e) => setNewNote(e.target.value)}
-                      placeholder={tSidebar('addNotePlaceholder')}
-                      aria-label={tSidebar('addNotePlaceholder')}
-                      rows={2}
-                      className="border-input bg-muted text-foreground placeholder-muted-foreground focus:border-primary/50 min-w-0 flex-1 resize-none rounded-lg border px-3 py-2 text-xs outline-none"
-                    />
+                    <div className="relative min-w-0 flex-1">
+                      {mention.menu}
+                      <textarea
+                        ref={noteRef}
+                        value={newNote}
+                        onChange={(e) => {
+                          setNewNote(e.target.value);
+                          mention.syncCaret(e.target);
+                        }}
+                        onSelect={(e) => mention.syncCaret(e.currentTarget)}
+                        onClick={(e) => mention.syncCaret(e.currentTarget)}
+                        onKeyUp={(e) => mention.syncCaret(e.currentTarget)}
+                        onKeyDown={(e) => {
+                          mention.onKeyDown(e);
+                        }}
+                        {...mention.textareaProps}
+                        placeholder={tSidebar('addNotePlaceholder')}
+                        aria-label={tSidebar('addNotePlaceholder')}
+                        rows={2}
+                        className="border-input bg-muted text-foreground placeholder-muted-foreground focus:border-primary/50 w-full resize-none rounded-lg border px-3 py-2 text-xs outline-none"
+                      />
+                    </div>
                     <IconButton
                       label={tSidebar('saveNote')}
                       variant="default"

@@ -260,3 +260,83 @@ it('inserta un archivo de biblioteca como borrador y lo conserva al descartarlo'
     vi.unstubAllGlobals();
   }
 });
+
+const mentionMembers = [
+  {
+    user_id: 'ana-id',
+    full_name: 'Ana Pérez',
+    avatar_url: null,
+    mentionable: true,
+  },
+];
+const phoneScreen = () =>
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query) =>
+      ({
+        matches: true,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }) as unknown as MediaQueryList
+  );
+const typeInto = (box: HTMLElement, value: string) => {
+  const field = box as HTMLTextAreaElement;
+  field.focus();
+  fireEvent.change(field, { target: { value } });
+  field.setSelectionRange(value.length, value.length);
+  fireEvent.change(field, { target: { value } });
+};
+
+it('en una nota, @ y Enter mencionan sin guardar, y al guardar lleva la ficha', async () => {
+  const { resetMentionMembers } = await import('@/lib/notes/mention-members');
+  resetMentionMembers();
+  const media = phoneScreen();
+  const fetchMock = vi.fn(async () =>
+    Response.json({ members: mentionMembers })
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  const onSaveNote = vi
+    .fn<(text: string) => Promise<boolean>>()
+    .mockResolvedValue(true);
+  try {
+    render(
+      <MessageComposer {...props} onSaveNote={onSaveNote} mentionScope="u:a" />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'internalNote' }));
+    const input = screen.getByRole('textbox');
+    typeInto(input, '@an');
+    await act(async () => {});
+    await act(async () => fireEvent.keyDown(input, { key: 'Enter' }));
+    expect(onSaveNote).not.toHaveBeenCalled();
+    expect(input).toHaveValue('@Ana Pérez ');
+    await act(async () => fireEvent.keyDown(input, { key: 'Enter' }));
+    expect(onSaveNote).toHaveBeenCalledOnce();
+    expect(onSaveNote.mock.calls[0][0]).toContain('@[Ana Pérez](user:');
+  } finally {
+    media.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('fuera del modo nota no hay menú @ y Enter envía el mensaje tal cual', async () => {
+  const fetchMock = vi.fn<typeof fetch>(async () =>
+    Response.json({ members: mentionMembers })
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  const onSend = vi.fn();
+  try {
+    render(<MessageComposer {...props} onSend={onSend} mentionScope="u:a" />);
+    const input = screen.getByRole('textbox');
+    typeInto(input, '@an');
+    await act(async () => {});
+    expect(
+      fetchMock.mock.calls.some(([url]) =>
+        String(url).includes('/api/mentions/members')
+      )
+    ).toBe(false);
+    await act(async () => fireEvent.keyDown(input, { key: 'Enter' }));
+    expect(onSend).toHaveBeenCalledWith('@an', undefined);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
