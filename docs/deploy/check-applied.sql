@@ -597,6 +597,18 @@ WITH checks AS (
     to_regclass('public.contact_note_mentions') IS NOT NULL
       AND to_regprocedure('public.record_note_mentions(uuid, uuid, uuid, uuid[])') IS NOT NULL,
     'supabase/migrations/099_note_mentions.sql'
+    UNION ALL
+    SELECT
+    '100 loss report',
+    to_regprocedure('public.loss_report(uuid, date, date, uuid, uuid, boolean)') IS NOT NULL
+      AND to_regprocedure('public.loss_report_list(uuid, date, date, uuid, uuid, boolean, text, text, boolean, boolean, integer, integer)') IS NOT NULL,
+    'supabase/migrations/100_loss_report.sql'
+  UNION ALL
+  SELECT
+    '101 loss analysis',
+    to_regclass('public.loss_analysis_items') IS NOT NULL
+      AND to_regprocedure('public.start_loss_analysis(uuid, uuid, uuid, date, date, uuid, text)') IS NOT NULL,
+    'supabase/migrations/101_loss_analysis.sql'
   UNION ALL
   SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la

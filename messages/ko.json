@@ -1138,6 +1138,253 @@
       "reasonShare": "%",
       "noReason": "사유 없음",
       "archived": "(보관됨)"
+    },
+    "tabs": {
+      "label": "파이프라인 보기",
+      "board": "보드",
+      "losses": "실패 분석"
+    },
+    "losses": {
+      "title": "실패 보고서",
+      "subtitle": "판매를 놓치는 이유와 개선할 부분을 보여줍니다.",
+      "ownScope": "내게 배정된 딜만 표시됩니다.",
+      "loading": "보고서를 불러오는 중…",
+      "loadFailed": "보고서를 불러오지 못했습니다.",
+      "loadTimeout": "보고서 생성이 너무 오래 걸렸습니다. 더 짧은 기간을 선택하세요.",
+      "retry": "다시 시도",
+      "export": "CSV 내보내기",
+      "exportFailed": "내보내지 못했습니다. 다시 시도하세요.",
+      "exportTruncated": "처음 10,000건만 내보냈습니다. 나머지는 기간을 줄여 내보내세요.",
+      "period": {
+        "label": "기간",
+        "days": "최근 {count}일",
+        "month": "이번 달",
+        "lastMonth": "지난달",
+        "custom": "직접 선택",
+        "from": "시작일",
+        "to": "종료일",
+        "apply": "적용",
+        "invalid": "최대 366일의 기간을 선택하세요. 종료일은 시작일과 같거나 이후여야 합니다.",
+        "compared": "이전 기간과 비교: {from} – {to}"
+      },
+      "filters": {
+        "pipeline": "파이프라인",
+        "allPipelines": "모든 파이프라인",
+        "seller": "영업 담당자",
+        "allSellers": "전체 팀",
+        "unassigned": "미배정"
+      },
+      "empty": {
+        "title": "이 기간에 마감된 딜이 없습니다",
+        "hint": "채팅이나 파이프라인에서 딜을 성사 또는 실패로 표시하면 여기에서 실패 이유를 볼 수 있습니다."
+      },
+      "noLosses": {
+        "title": "이 기간에는 실패가 없습니다",
+        "hint": "{won}건을 성사했고 실패는 없습니다."
+      },
+      "kpi": {
+        "lost": "실패",
+        "lostHelp": "기간 내에 실패로 마감된 딜입니다.",
+        "rate": "실패율",
+        "rateHelp": "기간 내 마감된 딜(성사+실패) 중 실패한 비율입니다.",
+        "value": "실패 금액",
+        "valueHelp": "실패한 딜의 금액 합계(통화별)입니다. 금액이 없는 딜은 합산되지 않습니다.",
+        "time": "실패까지 걸린 시간",
+        "timeHelp": "고객의 첫 메시지부터 실패로 표시될 때까지의 시간입니다. 첫 메시지가 있는 딜 {count}건의 평균입니다.",
+        "median": "중앙값: {value}",
+        "noReason": "사유 없음",
+        "noReasonHelp": "사유를 선택하지 않은 실패 딜입니다.",
+        "ofLost": "실패의 {percent}%",
+        "won": "성사 {count}건",
+        "previous": "이전: {value}",
+        "points": "{value}%p",
+        "notAvailable": "해당 없음"
+      },
+      "duration": {
+        "minutes": "{value}분",
+        "hours": "{value}시간",
+        "days": "{value}일"
+      },
+      "sections": {
+        "reason": "사유별",
+        "reasonHelp": "딜을 실패로 표시한 사람이 선택한 사유입니다.",
+        "seller": "영업 담당자별",
+        "sellerHelp": "딜이 배정된 담당자 기준입니다. 마감된 딜이 {min}건 이상일 때만 실패율을 표시합니다.",
+        "stage": "실패한 단계별",
+        "stageHelp": "실패로 표시되기 직전의 단계입니다.",
+        "source": "유입 경로별",
+        "sourceHelp": "연락처가 처음 유입된 경로입니다.",
+        "ad": "광고별",
+        "adHelp": "광고로 유입된 연락처입니다. 실패가 많고 성사가 적다면 구매하지 않는 사람을 데려오는 광고입니다.",
+        "entry": "유입 요일·시간별",
+        "entryHelp": "고객이 처음 메시지를 보낸 시각({zone} 기준)입니다.",
+        "response": "첫 응답 시간별",
+        "responseHelp": "팀원이 첫 메시지에 답하기까지 걸린 시간입니다. 자동 응답은 포함되지 않습니다."
+      },
+      "columns": {
+        "lost": "실패",
+        "won": "성사",
+        "rate": "실패율",
+        "share": "실패 비중",
+        "value": "실패 금액",
+        "change": "이전 기간",
+        "seeDeals": "{name}: 실패 딜 {count}건 보기"
+      },
+      "smallSample": "표본 부족",
+      "smallSampleHelp": "마감된 딜이 {min}건 미만이면 실패율을 신뢰할 수 없어 비교하지 않습니다.",
+      "teamRate": "전체 실패율: {rate}%",
+      "noRows": "이 기간에는 데이터가 없습니다",
+      "reasonNone": "사유 없음",
+      "archived": "(보관됨)",
+      "unassigned": "미배정",
+      "stageDirect": "기존 딜 없음(채팅에서 실패 처리)",
+      "stageUnknown": "알 수 없는 단계",
+      "adCampaign": "{campaign} · {ad}",
+      "adUnknown": "광고 {id}",
+      "sources": {
+        "meta_ads": "Meta 광고",
+        "google_ads": "Google Ads",
+        "organic": "직접 문의",
+        "web": "웹사이트",
+        "referral": "추천",
+        "manual": "수동 등록",
+        "other": "기타",
+        "unknown": "미분류",
+        "no_contact": "연락처 없는 딜"
+      },
+      "response": {
+        "m5": "5분 미만",
+        "m15": "5~15분",
+        "h1": "15~60분",
+        "h4": "1~4시간",
+        "h24": "4~24시간",
+        "over": "24시간 초과",
+        "never": "팀 응답 없음",
+        "na": "첫 메시지 없음"
+      },
+      "weekdays": {
+        "0": "월요일",
+        "1": "화요일",
+        "2": "수요일",
+        "3": "목요일",
+        "4": "금요일",
+        "5": "토요일",
+        "6": "일요일"
+      },
+      "hourBand": "{from}~{to}시",
+      "entry": {
+        "cell": "{weekday} {band}: 마감 {closed}건 중 실패 {lost}건",
+        "byWeekday": "요일별",
+        "byBand": "시간대별",
+        "missing": "첫 메시지가 없는 실패 딜 {count}건은 여기에 표시되지 않습니다."
+      },
+      "deals": {
+        "title": "실패 딜: {name}",
+        "all": "기간 내 모든 실패 딜",
+        "count": "딜 {count}건",
+        "closedAt": "마감:",
+        "reason": "사유:",
+        "seller": "영업 담당자:",
+        "stage": "단계:",
+        "response": "첫 응답:",
+        "openChat": "채팅 열기",
+        "openChatOf": "{name} 채팅 열기",
+        "noChat": "채팅 없음",
+        "more": "더 보기",
+        "loadFailed": "딜을 불러오지 못했습니다.",
+        "empty": "이 항목에는 실패 딜이 없습니다.",
+        "export": "이 목록 내보내기"
+      },
+      "ai": {
+        "title": "채팅에서 찾은 거절 이유",
+        "badge": "AI",
+        "intro": "AI가 실패한 채팅 일부를 읽고 고객의 실제 거절 이유를 찾습니다. 기록된 사유와 다를 수 있습니다.",
+        "privacy": "해당 채팅의 텍스트 메시지만 AI 제공업체로 전송됩니다. 사진, 문서, 음성, 통화 녹취록은 전송되지 않습니다. 분류와 짧은 인용문만 저장하며 채팅은 저장하지 않습니다.",
+        "disclaimer": "AI가 표본으로 생성한 결과입니다. 정확한 수치가 아닌 참고용으로 사용하세요.",
+        "baseStillValid": "위 수치는 AI와 무관하며 그대로 유효합니다.",
+        "loadFailed": "AI 분석을 불러오지 못했습니다.",
+        "off": {
+          "title": "AI 분석이 꺼져 있습니다",
+          "admin": "켜면 요청할 때 실패한 채팅을 읽습니다. 실행할 때만 AI 계정의 토큰을 사용합니다.",
+          "member": "관리자가 여기에서 켤 수 있습니다."
+        },
+        "enable": "켜기",
+        "notReady": {
+          "missing_key": "AI 키가 없습니다. 소유자가 AI 에이전트에서 설정합니다.",
+          "inactive": "AI 에이전트에서 AI가 꺼져 있습니다. 분석하려면 켜세요.",
+          "key_unreadable": "저장된 AI 키를 읽을 수 없습니다. AI 에이전트에서 다시 입력하세요.",
+          "link": "AI 에이전트로 이동"
+        },
+        "tooLong": "AI로 분석하려면 최대 92일의 기간을 선택하세요.",
+        "nothing": "이 기간에는 분석할 만큼 대화가 있는 실패 채팅이 없습니다.",
+        "estimate": "실패 {lost}건 중 채팅 {sample}건을 읽습니다. 예상 사용량: {provider} 계정에서 약 {tokens} 토큰(한도: {budget}).",
+        "estimateCut": "토큰 한도 때문에 표본에서 채팅 {count}건이 제외됩니다.",
+        "run": "AI로 분석",
+        "rerun": "다시 분석",
+        "progress": "채팅 읽는 중: {total}건 중 {done}건",
+        "stop": "중지",
+        "otherRunning": "분석이 이미 진행 중입니다. 끝날 때까지 기다리세요.",
+        "tooMany": "오늘 분석을 너무 많이 실행했습니다. 내일 다시 시도하세요.",
+        "startFailed": "분석을 시작하지 못했습니다. 다시 시도하세요.",
+        "failed": {
+          "invalid_key": "AI 제공업체가 키를 거부했습니다. AI 에이전트에서 확인하세요.",
+          "not_configured": "분석 중 AI가 꺼졌거나 키가 없어졌습니다.",
+          "key_unreadable": "저장된 AI 키를 읽을 수 없습니다. AI 에이전트에서 다시 입력하세요.",
+          "provider_unavailable": "AI 제공업체가 응답하지 않았습니다. 나중에 다시 시도하세요.",
+          "interrupted": "분석이 중단되었습니다. 다시 실행하세요.",
+          "no_results": "채팅을 하나도 읽지 못했습니다. 다시 시도하세요.",
+          "disabled": "실행 중에 AI 분석이 꺼졌습니다.",
+          "generic": "분석에 실패했습니다. 다시 시도하세요."
+        },
+        "partial": {
+          "budget": "토큰 한도에 도달했습니다. 채팅 {total}건 중 {done}건을 읽었습니다.",
+          "stopped": "수동으로 중지했습니다. 채팅 {total}건 중 {done}건을 읽었습니다.",
+          "failed": "채팅 {count}건을 읽지 못했습니다."
+        },
+        "result": {
+          "chats": "채팅",
+          "share": "읽은 채팅 대비 비율",
+          "quotes": "예시 인용",
+          "openChat": "이 인용의 채팅 열기",
+          "seeChats": "{name}: 채팅 {count}건 보기",
+          "footer": "{date} 분석: 실패 {lost}건 중 채팅 {done}건 확인 · {tokens} 토큰 · {model}",
+          "weekly": "주간 자동 분석.",
+          "mismatchTitle": "기록된 사유와 채팅 내용 비교",
+          "mismatch": "사유가 기록된 채팅 {total}건 중 {count}건에서 채팅 내용이 다른 거절 이유를 보여줍니다.",
+          "marked": "기록된 사유",
+          "detected": "감지된 이유"
+        },
+        "settings": {
+          "open": "AI 분석 설정",
+          "title": "AI 실패 분석",
+          "enabled": "AI 분석 허용",
+          "weekly": "매주 분석",
+          "weeklyHelp": "매주 월요일 6시에 지난주를 분석합니다.",
+          "sample": "분석당 채팅 수",
+          "budget": "분석당 토큰 한도",
+          "budgetHelp": "한도에 도달하면 분석을 멈추고 그때까지 읽은 결과를 보여줍니다.",
+          "save": "저장",
+          "cancel": "취소",
+          "saved": "설정을 저장했습니다",
+          "saveFailed": "설정을 저장하지 못했습니다"
+        },
+        "categories": {
+          "price": "가격",
+          "payment": "결제 조건",
+          "shipping": "배송",
+          "stock": "재고·옵션 없음",
+          "product_fit": "원하는 상품이 아님",
+          "competitor": "경쟁사 구매",
+          "trust": "신뢰 부족",
+          "timing": "나중으로 미룸",
+          "slow_response": "응답 지연",
+          "no_reply": "응답 중단",
+          "service": "응대 불만",
+          "not_a_lead": "구매 의사 없음",
+          "other": "기타",
+          "unclear": "불분명"
+        }
+      }
     }
   },
   "Broadcasts": {

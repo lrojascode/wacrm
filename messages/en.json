@@ -1487,6 +1487,253 @@
       "reasonShare": "%",
       "noReason": "No reason",
       "archived": "(archived)"
+    },
+    "tabs": {
+      "label": "Pipeline views",
+      "board": "Board",
+      "losses": "Losses"
+    },
+    "losses": {
+      "title": "Loss report",
+      "subtitle": "Why sales are lost and where to fix it.",
+      "ownScope": "You only see the deals assigned to you.",
+      "loading": "Loading the report…",
+      "loadFailed": "Couldn't load the report.",
+      "loadTimeout": "The report took too long. Choose a shorter period.",
+      "retry": "Retry",
+      "export": "Export CSV",
+      "exportFailed": "Couldn't export. Try again.",
+      "exportTruncated": "The first 10,000 deals were exported. Shorten the period to export the rest.",
+      "period": {
+        "label": "Period",
+        "days": "Last {count} days",
+        "month": "This month",
+        "lastMonth": "Last month",
+        "custom": "Custom",
+        "from": "From",
+        "to": "To",
+        "apply": "Apply",
+        "invalid": "Choose a period of up to 366 days, ending on or after its start.",
+        "compared": "Compared with the previous period: {from} – {to}"
+      },
+      "filters": {
+        "pipeline": "Pipeline",
+        "allPipelines": "All pipelines",
+        "seller": "Salesperson",
+        "allSellers": "Whole team",
+        "unassigned": "Unassigned"
+      },
+      "empty": {
+        "title": "No deals were closed in this period",
+        "hint": "Mark deals as Won or Lost from the chat or the pipeline and you'll see here why they're lost."
+      },
+      "noLosses": {
+        "title": "No losses in this period",
+        "hint": "{won, plural, one {# deal was won} other {# deals were won}} and none were lost."
+      },
+      "kpi": {
+        "lost": "Lost",
+        "lostHelp": "Deals marked as lost whose close date falls within the period.",
+        "rate": "Loss rate",
+        "rateHelp": "Lost deals out of all deals closed (won plus lost) in the period.",
+        "value": "Lost amount",
+        "valueHelp": "Sum of the amounts of lost deals, per currency. Lost deals with no amount add nothing.",
+        "time": "Time to loss",
+        "timeHelp": "From the customer's first message until it was marked lost. Average of {count, plural, one {# deal} other {# deals}} with an entry message.",
+        "median": "median: {value}",
+        "noReason": "No reason",
+        "noReasonHelp": "Lost deals where nobody picked a reason.",
+        "ofLost": "{percent}% of lost deals",
+        "won": "{count} won",
+        "previous": "before: {value}",
+        "points": "{value} pts",
+        "notAvailable": "n/a"
+      },
+      "duration": {
+        "minutes": "{value} min",
+        "hours": "{value} h",
+        "days": "{value} days"
+      },
+      "sections": {
+        "reason": "By reason",
+        "reasonHelp": "The reason chosen by whoever marked the deal as lost.",
+        "seller": "By salesperson",
+        "sellerHelp": "By who the deal is assigned to. The rate is only shown with {min} or more closed deals.",
+        "stage": "By stage where it was lost",
+        "stageHelp": "The stage the deal was in right before it was marked lost.",
+        "source": "By source",
+        "sourceHelp": "Where the contact first came from.",
+        "ad": "By ad",
+        "adHelp": "Contacts that came from an ad. Many losses and few wins: that ad brings people who don't buy.",
+        "entry": "By day and hour of entry",
+        "entryHelp": "When the customer first wrote, in {zone} time.",
+        "response": "By first response time",
+        "responseHelp": "How long a team member took to answer the first message. Automatic replies don't count."
+      },
+      "columns": {
+        "lost": "Lost",
+        "won": "Won",
+        "rate": "Loss rate",
+        "share": "% of losses",
+        "value": "Lost amount",
+        "change": "Previous period",
+        "seeDeals": "See {count, plural, one {# lost deal} other {# lost deals}}: {name}"
+      },
+      "smallSample": "Small sample",
+      "smallSampleHelp": "With fewer than {min} closed deals the rate isn't reliable and isn't compared.",
+      "teamRate": "Overall rate: {rate}%",
+      "noRows": "No data in this period",
+      "reasonNone": "No reason",
+      "archived": "(archived)",
+      "unassigned": "Unassigned",
+      "stageDirect": "No earlier deal (lost from the chat)",
+      "stageUnknown": "Unknown stage",
+      "adCampaign": "{campaign} · {ad}",
+      "adUnknown": "Ad {id}",
+      "sources": {
+        "meta_ads": "Meta ads",
+        "google_ads": "Google Ads",
+        "organic": "Wrote in on their own",
+        "web": "Website",
+        "referral": "Referral",
+        "manual": "Added by hand",
+        "other": "Other",
+        "unknown": "Unclassified",
+        "no_contact": "Deal with no contact"
+      },
+      "response": {
+        "m5": "Under 5 min",
+        "m15": "5 to 15 min",
+        "h1": "15 to 60 min",
+        "h4": "1 to 4 h",
+        "h24": "4 to 24 h",
+        "over": "Over 24 h",
+        "never": "Nobody on the team replied",
+        "na": "No entry message"
+      },
+      "weekdays": {
+        "0": "Monday",
+        "1": "Tuesday",
+        "2": "Wednesday",
+        "3": "Thursday",
+        "4": "Friday",
+        "5": "Saturday",
+        "6": "Sunday"
+      },
+      "hourBand": "{from}–{to} h",
+      "entry": {
+        "cell": "{weekday}, {band}: {lost} lost of {closed} closed",
+        "byWeekday": "By day",
+        "byBand": "By time band",
+        "missing": "{count, plural, one {# lost deal has} other {# lost deals have}} no entry message and aren't shown here."
+      },
+      "deals": {
+        "title": "Lost deals: {name}",
+        "all": "All lost deals in the period",
+        "count": "{count, plural, one {# deal} other {# deals}}",
+        "closedAt": "Closed:",
+        "reason": "Reason:",
+        "seller": "Salesperson:",
+        "stage": "Stage:",
+        "response": "First response:",
+        "openChat": "Open chat",
+        "openChatOf": "Open the chat for {name}",
+        "noChat": "No chat",
+        "more": "Show more",
+        "loadFailed": "Couldn't load the deals.",
+        "empty": "There are no lost deals in this row.",
+        "export": "Export this list"
+      },
+      "ai": {
+        "title": "Objections found in the chats",
+        "badge": "AI",
+        "intro": "An AI reads a sample of the lost chats and extracts the customer's real objection, which may differ from the recorded reason.",
+        "privacy": "Only the text messages of those chats are sent to your AI provider. Photos, documents, audio and call transcripts are not sent. The category and a short quote are stored, not the chat.",
+        "disclaimer": "Generated by an AI from a sample: use it as a lead, not as an exact figure.",
+        "baseStillValid": "The figures above don't depend on AI and remain valid.",
+        "loadFailed": "Couldn't load the AI analysis.",
+        "off": {
+          "title": "AI analysis is off",
+          "admin": "Turn it on to read lost chats when you ask for it. It only spends tokens from your AI account when it runs.",
+          "member": "An admin can turn it on here."
+        },
+        "enable": "Turn on",
+        "notReady": {
+          "missing_key": "The AI key is missing. The owner sets it up in AI Agents.",
+          "inactive": "AI is turned off in AI Agents. Turn it on to analyze.",
+          "key_unreadable": "The stored AI key can't be read. Enter it again in AI Agents.",
+          "link": "Go to AI Agents"
+        },
+        "tooLong": "Choose a period of up to 92 days to analyze with AI.",
+        "nothing": "There are no lost chats with enough conversation to analyze in this period.",
+        "estimate": "{sample, plural, one {# chat} other {# chats}} of {lost} lost will be read. Estimated use: about {tokens} tokens from your {provider} account (cap: {budget}).",
+        "estimateCut": "The token cap leaves {count, plural, one {# chat} other {# chats}} out of the sample.",
+        "run": "Analyze with AI",
+        "rerun": "Analyze again",
+        "progress": "Reading chats: {done} of {total}",
+        "stop": "Stop",
+        "otherRunning": "An analysis is already running. Wait for it to finish.",
+        "tooMany": "Too many analyses were run today. Try again tomorrow.",
+        "startFailed": "Couldn't start the analysis. Try again.",
+        "failed": {
+          "invalid_key": "The AI provider rejected the key. Check it in AI Agents.",
+          "not_configured": "AI was turned off or lost its key during the analysis.",
+          "key_unreadable": "The stored AI key can't be read. Enter it again in AI Agents.",
+          "provider_unavailable": "The AI provider didn't respond. Try again later.",
+          "interrupted": "The analysis was interrupted. Run it again.",
+          "no_results": "No chat could be read. Try again.",
+          "disabled": "AI analysis was turned off while it was running.",
+          "generic": "The analysis failed. Try again."
+        },
+        "partial": {
+          "budget": "The token cap was reached: {done} of {total} chats were read.",
+          "stopped": "Stopped by hand: {done} of {total} chats were read.",
+          "failed": "{count, plural, one {# chat couldn't be read} other {# chats couldn't be read}}."
+        },
+        "result": {
+          "chats": "Chats",
+          "share": "% of chats read",
+          "quotes": "Example quotes",
+          "openChat": "Open the chat for this quote",
+          "seeChats": "See {count, plural, one {# chat} other {# chats}}: {name}",
+          "footer": "Analysis from {date}: {done, plural, one {# chat} other {# chats}} read of {lost} lost · {tokens} tokens · {model}",
+          "weekly": "Automatic weekly analysis.",
+          "mismatchTitle": "Recorded reason vs. what the chat shows",
+          "mismatch": "In {count} of {total} chats with a recorded reason, the chat shows a different objection.",
+          "marked": "Recorded",
+          "detected": "Detected"
+        },
+        "settings": {
+          "open": "AI analysis settings",
+          "title": "AI loss analysis",
+          "enabled": "Allow AI analysis",
+          "weekly": "Analyze every week",
+          "weeklyHelp": "Every Monday at 6:00 the previous week is analyzed.",
+          "sample": "Chats per analysis",
+          "budget": "Token cap per analysis",
+          "budgetHelp": "When the cap is reached, the analysis stops and shows what it read so far.",
+          "save": "Save",
+          "cancel": "Cancel",
+          "saved": "Settings saved",
+          "saveFailed": "Couldn't save the settings"
+        },
+        "categories": {
+          "price": "Price",
+          "payment": "Payment terms",
+          "shipping": "Shipping",
+          "stock": "Out of stock or variant unavailable",
+          "product_fit": "Not what they were looking for",
+          "competitor": "Bought from a competitor",
+          "trust": "Lack of trust",
+          "timing": "Postponed",
+          "slow_response": "Slow response from the team",
+          "no_reply": "Stopped replying",
+          "service": "Poor service",
+          "not_a_lead": "Not a buyer",
+          "other": "Other",
+          "unclear": "Unclear"
+        }
+      }
     }
   },
   "Campaigns": {

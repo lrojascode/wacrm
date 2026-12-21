@@ -9,6 +9,7 @@ import { PipelineBoard } from '@/components/pipelines/pipeline-board';
 import { PipelineSettings } from '@/components/pipelines/pipeline-settings';
 import { DealForm } from '@/components/pipelines/deal-form';
 import { PipelineAnalytics } from '@/components/pipelines/pipeline-analytics';
+import { PipelineTabs } from '@/components/pipelines/pipeline-tabs';
 import { isOpenDeal } from '@/components/pipelines/stages';
 import {
   moveInSummary,
@@ -660,6 +661,7 @@ function PipelinesContent() {
 
   return (
     <div className="space-y-6">
+      <PipelineTabs current="board" />
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">

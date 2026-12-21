@@ -26,6 +26,8 @@ export const NOT_EXPORTED: Record<string, string> = {
   ai_summary_content_versions: 'contador interno',
   ai_summary_jobs: 'cola de trabajo',
   ai_usage_log: 'consumo, sin contenido',
+  loss_analysis_items:
+    'conclusiones de un análisis interno; el chat del que salen sí va',
   automation_logs: 'registro técnico',
   contact_note_mentions:
     'a quién se avisó de una nota; la nota va con su texto y sus menciones',

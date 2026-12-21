@@ -8,6 +8,8 @@ import { registeredHandlers } from './registry'
 const EXPECTED = [
   'attribution.image',
   'campaign.send',
+  'loss.analysis',
+  'loss.analysis.weekly',
   'message.save',
   'storage.delete',
   'webhook.deliver',

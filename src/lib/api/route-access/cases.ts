@@ -60,6 +60,8 @@ const viewer = { role: 'viewer' } as const;
 const agent = { role: 'agent' } as const;
 const admin = { role: 'admin' } as const;
 const owner = { role: 'owner' } as const;
+const reports = { role: 'viewer', permission: 'reports.read' } as const;
+const analysts = { role: 'supervisor', permission: 'reports.read' } as const;
 
 const uuid = () => crypto.randomUUID();
 const email = () => `t-route-${uuid()}@local.test`;
@@ -730,6 +732,58 @@ export const ROUTES: Record<string, RouteCase> = {
   'deals/loss-reasons/[id]#PATCH': {
     access: admin,
     call: byId((r) => r.lossReason(), { body: { allows_note: true } }),
+  },
+  // --- Informes
+  'reports/losses#GET': {
+    access: reports,
+    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+  },
+  'reports/losses/deals#GET': {
+    access: reports,
+    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+  },
+  'reports/losses/export#GET': {
+    access: reports,
+    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+  },
+  'reports/losses/analysis#GET': {
+    access: analysts,
+    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+  },
+  'reports/losses/analysis#POST': {
+    access: admin,
+    call: async (own, other) => {
+      await own.lossAnalysisReady();
+      const day = (offset: number) =>
+        new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+      return {
+        body: {
+          request_id: uuid(),
+          from: day(-2),
+          to: day(1),
+          pipeline_id: await other.pipeline(),
+        },
+      };
+    },
+  },
+  'reports/losses/analysis/[id]#GET': {
+    access: analysts,
+    call: byId((r) => r.lossRun()),
+  },
+  'reports/losses/analysis/[id]#DELETE': {
+    access: admin,
+    call: byId((r) => r.lossRun()),
+  },
+  'reports/losses/analysis/settings#PUT': {
+    access: admin,
+    call: () => ({
+      body: {
+        enabled: false,
+        weekly_enabled: false,
+        sample_size: 60,
+        token_budget: 300000,
+      },
+    }),
   },
   'quick-replies#GET': { access: viewer },
   'quick-replies#POST': {

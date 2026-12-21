@@ -46,6 +46,10 @@ vi.mock('@/components/pipelines/pipeline-board', () => ({
 vi.mock('@/components/pipelines/pipeline-settings', () => ({
   PipelineSettings: () => null,
 }));
+// Las pestañas llevan su propio texto «Tablero»: aquí solo importa el tablero.
+vi.mock('@/components/pipelines/pipeline-tabs', () => ({
+  PipelineTabs: () => null,
+}));
 
 const { default: PipelinesPage } = await import('./page');
 

@@ -153,6 +153,9 @@ INSERT INTO casos VALUES
   ('ai_summary_daily_state', NULL, NULL, NULL, NULL, '{"next_run_at": "2099-01-01"}'),
   ('ai_summary_jobs', NULL, NULL, NULL, NULL, '{}'),
   ('ai_summary_runs', NULL, NULL, NULL, NULL, '{}'),
+  ('loss_analysis_settings', NULL, NULL, NULL, NULL, '{}'),
+  ('loss_analysis_runs', NULL, NULL, NULL, NULL, '{"request_id": "00000000-0000-4000-8000-000000000013", "period_from": "2026-01-01", "period_to": "2026-01-07", "token_budget": 300000, "status": "done"}'),
+  ('loss_analysis_items', NULL, NULL, NULL, NULL, '{"seq": 1, "window_start": "2026-01-01", "window_end": "2026-01-02"}'),
   -- Llamadas.
   ('call_sessions', 'supervisor', NULL, NULL, NULL, '{"wa_call_id": "$n", "offer_sdp": "x"}'),
   ('call_workspace_settings', NULL, NULL, NULL, NULL, '{"phone_number_id": "$n"}'),

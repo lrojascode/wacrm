@@ -154,6 +154,89 @@ export function resourcesOf(company: Company) {
         ...own,
         label: `${mark}-${randomUUID().slice(0, 8)}`,
       }),
+    /** Un análisis ya terminado, para leerlo o pararlo sin efecto. */
+    lossRun: () =>
+      add('loss_analysis_runs', {
+        ...own,
+        request_id: randomUUID(),
+        period_from: '2026-01-01',
+        period_to: '2026-01-07',
+        token_budget: 300000,
+        status: 'done',
+      }),
+    /** Lo que hace falta para que un análisis pueda empezar: IA lista, análisis encendido y un chat perdido con conversación. */
+    async lossAnalysisReady() {
+      await r.aiConfig();
+      await must(
+        admin
+          .from('loss_analysis_settings')
+          .upsert({ ...own, enabled: true }, { onConflict: 'account_id' })
+          .select('account_id')
+      );
+      await must(
+        admin
+          .from('loss_analysis_runs')
+          .delete()
+          .eq('account_id', accountId)
+          .select('id')
+      );
+      const pipeline_id = await r.pipeline();
+      const stage = await must(
+        admin
+          .from('pipeline_stages')
+          .select('id')
+          .eq('pipeline_id', pipeline_id)
+          .order('position')
+          .limit(1)
+          .single()
+      );
+      const chat = await createChat(company);
+      const at = (minutes: number) =>
+        new Date(Date.now() - minutes * 60_000).toISOString();
+      await must(
+        admin
+          .from('messages')
+          .insert([
+            {
+              conversation_id: chat.conversationId,
+              sender_type: 'customer',
+              content_type: 'text',
+              content_text: '¿Precio?',
+              created_at: at(30),
+            },
+            {
+              conversation_id: chat.conversationId,
+              sender_type: 'agent',
+              content_type: 'text',
+              content_text: 'Cuesta 100.',
+              created_at: at(20),
+            },
+            {
+              conversation_id: chat.conversationId,
+              sender_type: 'customer',
+              content_type: 'text',
+              content_text: 'Muy caro, gracias.',
+              created_at: at(10),
+            },
+          ])
+          .select('id')
+      );
+      await must(
+        admin
+          .from('deals')
+          .insert({
+            ...authored,
+            pipeline_id,
+            stage_id: stage.id,
+            contact_id: chat.contactId,
+            title: mark,
+            value: 0,
+            status: 'lost',
+            closed_at: at(5),
+          })
+          .select('id')
+      );
+    },
     contact: async () => (await r.chat()).contactId,
     conversation: async () => (await r.chat()).conversationId,
     async message(fields: Row = {}) {
@@ -458,6 +541,7 @@ export async function fillCompany(r: Resources): Promise<void> {
     r.closedDeal,
     r.conversionToRetry,
     r.lossReason,
+    r.lossRun,
     r.trackedLink,
     r.template,
     r.webhook,
