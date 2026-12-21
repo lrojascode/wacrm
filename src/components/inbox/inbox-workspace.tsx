@@ -1,6 +1,12 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import {
+  useState,
+  useCallback,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { createClient } from '@/lib/supabase/client';
@@ -13,9 +19,12 @@ import type { UnreadState } from '@/lib/inbox/unread';
 import { INBOX_SNAPSHOT_EVENT } from '@/lib/inbox/read-queue';
 import {
   chatIdFromPath,
+  clearNoteFromLocation,
   closeChat,
   leaveChat,
+  noteFromLocation,
   openChat,
+  subscribeNoteLink,
 } from '@/lib/inbox/navigation';
 import { toast } from 'sonner';
 import type {
@@ -29,6 +38,7 @@ import { useInboxMessages } from '@/hooks/use-inbox-messages';
 import { ConversationList } from '@/components/inbox/conversation-list';
 import { MessageThread } from '@/components/inbox/message-thread';
 import { ContactSidebar } from '@/components/inbox/contact-sidebar';
+import { NoteSpotlight } from './note-spotlight';
 import { DeleteConversationDialog } from './delete-conversation-dialog';
 import { useOnline } from './use-online';
 import { useAuth } from '@/hooks/use-auth';
@@ -62,9 +72,28 @@ export function InboxWorkspace({ store }: { store: InboxStore }) {
   const [jump, setJump] = useState<MessageJump | null>(null);
   const routeConvId = chatIdFromPath(usePathname());
   const online = useOnline();
+  // A link to a note (`?note=`): remembered here and taken out of the address.
+  // Read after each commit too: on arriving from another screen the address
+  // changes just after this component first renders.
+  const linkedNote = useSyncExternalStore(
+    subscribeNoteLink,
+    noteFromLocation,
+    () => null
+  );
+  const [spot, setSpot] = useState<{
+    note: string;
+    chat: string | null;
+  } | null>(null);
+  if (linkedNote && (spot?.note !== linkedNote || spot.chat !== routeConvId))
+    setSpot({ note: linkedNote, chat: routeConvId });
+  useEffect(() => {
+    if (linkedNote) clearNoteFromLocation();
+  }, [linkedNote]);
+  const spotNote = spot && spot.chat === routeConvId ? spot.note : null;
 
   const conversations = useInboxSlice(store, (state) => state.conversations);
   const loaded = useInboxSlice(store, (state) => state.loaded);
+  const agentNames = useInboxSlice(store, (state) => state.agents);
   const resyncToken = useInboxSlice(store, (state) => state.resyncToken);
   const chatStatesLoaded = useInboxSlice(
     store,
@@ -419,7 +448,7 @@ export function InboxWorkspace({ store }: { store: InboxStore }) {
             on the right. Issue #165. */}
         <div
           className={cn(
-            'max-lg:motion-forward flex h-full min-w-0 flex-1 lg:flex',
+            'max-lg:motion-forward relative flex h-full min-w-0 flex-1 lg:flex',
             hasActiveConv ? 'flex' : 'hidden lg:flex'
           )}
         >
@@ -462,6 +491,14 @@ export function InboxWorkspace({ store }: { store: InboxStore }) {
             contactPanelOpen={contactPanelOpen}
             onToggleContactPanel={handleToggleContactPanel}
           />
+          {spotNote && (
+            <NoteSpotlight
+              noteId={spotNote}
+              contactId={activeContact?.id ?? null}
+              names={agentNames}
+              onClose={() => setSpot(null)}
+            />
+          )}
         </div>
 
         {/* Three panels need xl width. At lg the contact panel would leave

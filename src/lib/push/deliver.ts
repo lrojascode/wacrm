@@ -6,24 +6,31 @@ interface AccountPush {
   accountId: string;
   /** Omit to notify the subscribed team when an inbox message has no assignee. */
   userIds?: readonly string[];
-  kind: "call" | "message" | "transfer";
+  kind: "call" | "message" | "transfer" | "mention";
   conversationId?: string;
   callId?: string;
+  noteId?: string;
 }
 
-export async function sendAccountPush({ accountId, userIds, kind, conversationId, callId }: AccountPush): Promise<void> {
+/**
+ * Quién puede recibir cada tipo lo decide `web_push_recipients` (migración 068).
+ * Una mención sigue la regla de una transferencia: hay que poder leer conversaciones.
+ */
+const RECIPIENT_RULE = { call: "call", message: "message", transfer: "transfer", mention: "transfer" } as const;
+
+export async function sendAccountPush({ accountId, userIds, kind, conversationId, callId, noteId }: AccountPush): Promise<void> {
   const vapidDetails = webPushConfig();
   if (!vapidDetails || userIds?.length === 0) return;
   try {
     const db = supabaseAdmin();
     const { data: subscriptions, error } = await db.rpc("web_push_recipients", {
-      p_account_id: accountId, p_user_ids: userIds ?? null, p_kind: kind,
+      p_account_id: accountId, p_user_ids: userIds ?? null, p_kind: RECIPIENT_RULE[kind],
     });
     if (error) {
       console.warn("[push] Could not resolve recipients", error.code);
       return;
     }
-    const payload = JSON.stringify({ kind, conversationId, callId });
+    const payload = JSON.stringify({ kind, conversationId, callId, noteId });
     const rows = subscriptions as Array<{ endpoint: string; p256dh: string; auth: string }>;
     await Promise.all(rows.map(async ({ endpoint, p256dh, auth }) => {
       if (!isSupportedPushEndpoint(endpoint)) return;

@@ -597,6 +597,13 @@ export const ROUTES: Record<string, RouteCase> = {
   // --- Contactos y conversaciones
   'contacts/[id]/tags#POST': tagging,
   'contacts/[id]/tags#DELETE': tagging,
+  'contacts/[id]/notes#POST': {
+    access: { role: 'agent', permission: 'contacts.write' },
+    call: byId((r) => r.contact(), { body: { text: 'Nota de prueba' } }),
+  },
+  'mentions/members#GET': {
+    access: { role: 'agent', permission: 'contacts.write' },
+  },
   'contacts/export#GET': { access: owner },
   'conversations/[id]#DELETE': {
     access: owner,

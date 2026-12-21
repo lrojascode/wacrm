@@ -102,6 +102,24 @@ describe("WACRM service worker", () => {
     }));
   });
 
+  it("a mention opens the note", () => {
+    const { handlers, notify } = boot();
+    const note = "c3d4e5f6-a1b2-4c3d-8e4f-5a6b7c8d9e0f";
+    handlers.push({ data: { json: () => ({ kind: "mention", conversationId: chat, noteId: note }) }, waitUntil: vi.fn() });
+    expect(notify).toHaveBeenCalledWith("Te mencionaron en una nota", expect.objectContaining({
+      body: "Abre WACRM para ver los detalles.",
+      data: { target: `/inbox/${chat}?note=${note}` },
+    }));
+  });
+
+  it("a mention without a valid note opens the chat", () => {
+    const { handlers, notify } = boot();
+    handlers.push({ data: { json: () => ({ kind: "mention", conversationId: chat, noteId: "x" }) }, waitUntil: vi.fn() });
+    expect(notify).toHaveBeenCalledWith("Te mencionaron en una nota", expect.objectContaining({
+      data: { target: `/inbox/${chat}` },
+    }));
+  });
+
   it.each([
     ["the first message alerts", [], true],
     ["one in the same burst does not", [{ data: { alertedAt: Date.now() - 5_000 } }], false],

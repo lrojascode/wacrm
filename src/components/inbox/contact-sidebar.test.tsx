@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Contact } from '@/types';
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   signals: [] as AbortSignal[],
   summary: vi.fn(),
+  toast: { warning: vi.fn(), error: vi.fn() },
 }));
+vi.mock('sonner', () => ({ toast: mocks.toast }));
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
   useLocale: () => 'es',
@@ -27,7 +29,11 @@ vi.mock('@/components/ui/scroll-area', () => ({
 }));
 vi.mock('@/components/contacts/ad-origin', () => ({ AdOrigin: () => null }));
 vi.mock('@/hooks/use-auth', () => ({
-  useAuth: () => ({ accountId: 'account', isViewer: false }),
+  useAuth: () => ({
+    accountId: 'account',
+    user: { id: 'yo' },
+    isViewer: false,
+  }),
 }));
 vi.mock('@/hooks/use-ai-summary-note', () => ({
   useAiSummaryNote: mocks.summary,
@@ -74,6 +80,8 @@ function deferred() {
 beforeEach(() => {
   mocks.query.mockReset();
   mocks.signals = [];
+  mocks.toast.warning.mockReset();
+  mocks.toast.error.mockReset();
   mocks.summary.mockReset().mockReturnValue({ note: null, loading: false });
 });
 
@@ -148,4 +156,81 @@ it('deja que el panel haga scroll cuando su contenido no cabe', async () => {
   // aparece la barra: un resumen largo dejaba fuera de vista lo de abajo.
   expect(screen.getByTestId('contact-scroll')).toHaveClass('min-h-0', 'flex-1');
   await act(async () => {});
+});
+
+async function writeNote(response: Response) {
+  mocks.query.mockResolvedValue({ data: [], error: null });
+  const fetchMock = vi.fn<typeof fetch>(async () => response);
+  vi.stubGlobal('fetch', fetchMock);
+  render(<ContactSidebar contact={contact('A')} conversationId="A" />);
+  await act(async () => {});
+  const box = screen.getByLabelText('addNotePlaceholder');
+  fireEvent.change(box, { target: { value: 'Llamar mañana' } });
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'saveNote' }))
+  );
+  return { fetchMock, box };
+}
+
+it('guardar una nota llama a la ruta y la muestra la primera', async () => {
+  try {
+    const saved = {
+      id: 'n9',
+      note_text: 'Llamar mañana',
+      created_at: '2026-10-14T12:00:00Z',
+    };
+    const { fetchMock } = await writeNote(
+      Response.json({ note: saved }, { status: 201 })
+    );
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/contacts/A/notes');
+    expect(init.method).toBe('POST');
+    expect(screen.getByText('Llamar mañana')).toBeVisible();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('una mención se ve resaltada en la lista', async () => {
+  try {
+    const saved = {
+      id: 'n9',
+      note_text: 'Pregunta a @[Ana](user:11111111-1111-4111-8111-111111111111)',
+      created_at: '2026-10-14T12:00:00Z',
+    };
+    await writeNote(Response.json({ note: saved }, { status: 201 }));
+    const mark = document.querySelector('[data-mention]');
+    expect(mark?.textContent).toBe('@Ana');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('avisa si alguien quedó sin aviso', async () => {
+  try {
+    const saved = {
+      id: 'n9',
+      note_text: 'hola',
+      created_at: '2026-10-14T12:00:00Z',
+    };
+    await writeNote(
+      Response.json(
+        { note: saved, mentions: { notified: [], skipped: ['x'] } },
+        { status: 201 }
+      )
+    );
+    expect(mocks.toast.warning).toHaveBeenCalledWith('skipped');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('si falla, el texto no se pierde', async () => {
+  try {
+    const { box } = await writeNote(Response.json({}, { status: 500 }));
+    expect(mocks.toast.error).toHaveBeenCalled();
+    expect(box).toHaveValue('Llamar mañana');
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

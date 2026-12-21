@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Bell, Download, ChevronRight } from "lucide-react";
 import { getDevicePush, PUSH_DEVICE_SCOPE, revokeDevicePush, supportsPush } from "@/lib/push/device";
-import { chatIdFromPath, openChat } from "@/lib/inbox/navigation";
+import { chatIdFromPath, openChat, openNote } from "@/lib/inbox/navigation";
 import { useAuth } from "@/hooks/use-auth";
 
 interface InstallPrompt extends Event {
@@ -41,8 +41,10 @@ export function PwaServiceWorker() {
       event.ports[0]?.postMessage("ok");
       // Between chats there is nothing to ask the server for.
       const chat = chatIdFromPath(target);
+      const note = new URLSearchParams(target.split("?")[1] ?? "").get("note");
       if (chat && window.location.pathname.startsWith("/inbox")) {
-        if (chat !== chatIdFromPath(window.location.pathname)) openChat(chat, window.location.pathname === "/inbox");
+        if (note) openNote(chat, note);
+        else if (chat !== chatIdFromPath(window.location.pathname)) openChat(chat, window.location.pathname === "/inbox");
       } else router.push(target);
     };
     navigator.serviceWorker.addEventListener("message", open);

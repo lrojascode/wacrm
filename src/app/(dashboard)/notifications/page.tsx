@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import type { Notification } from '@/types';
 import {
   AlertTriangle,
+  AtSign,
   Bell,
   CalendarCheck,
   CalendarX2,
@@ -23,6 +24,7 @@ import { dateFnsLocale } from '@/lib/i18n/date-locale';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { noteLink } from '@/lib/inbox/navigation';
 
 // Icon per notification type.
 const TYPE_ICON: Record<Notification['type'] | 'missed_call', typeof Bell> = {
@@ -34,6 +36,7 @@ const TYPE_ICON: Record<Notification['type'] | 'missed_call', typeof Bell> = {
   scheduled_message_failed: CalendarX2,
   webhook_failing: Bell,
   conversion_failed: AlertTriangle,
+  note_mention: AtSign,
 };
 
 // The database writes a title and a body in one language; what is known by
@@ -62,6 +65,15 @@ function useNotificationText() {
       };
     if (n.type === 'missed_call')
       return { title: t('missedCallTitle'), body: t('missedCallBody') };
+    if (n.type === 'note_mention') {
+      return {
+        title: t('mentionTitle'),
+        body: t('mentionBody', {
+          actor: n.data?.actor_name ?? t('someone'),
+          contact: n.data?.contact_name ?? t('aContact'),
+        }),
+      };
+    }
     if (n.type === 'scheduled_message_failed') {
       const reason =
         n.data?.reason && scheduled.has(`reasons.${n.data.reason}`)
@@ -231,7 +243,11 @@ function NotificationsContent({ accountId }: { accountId: string }) {
         return;
       }
       if (n.conversation_id) {
-        router.push(`/inbox/${n.conversation_id}`);
+        router.push(
+          n.type === 'note_mention' && n.data?.note_id
+            ? noteLink(n.conversation_id, n.data.note_id)
+            : `/inbox/${n.conversation_id}`
+        );
       }
     },
     [markRead, router]

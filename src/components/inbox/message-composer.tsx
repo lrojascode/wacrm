@@ -93,6 +93,7 @@ import {
 } from '@/lib/quick-replies/store';
 import { attachmentOf, isLibraryPath } from '@/lib/quick-replies/attachment';
 import { QuickReplyPicker } from './quick-reply-picker';
+import { useMentionPicker } from './use-mention-picker';
 import {
   Popover,
   PopoverContent,
@@ -170,6 +171,8 @@ interface MessageComposerProps {
    * not stored. Omit it when the role cannot write contact notes.
    */
   onSaveNote?: (text: string) => Promise<boolean>;
+  /** `usuario:empresa` de quien escribe: activa el menú `@` en las notas. */
+  mentionScope?: string | null;
   draftText?: string;
   onDraftChange?: (text: string) => void;
   sessionExpired: boolean;
@@ -269,6 +272,7 @@ export function MessageComposer({
   loading = false,
   writeAllowed,
   onSaveNote,
+  mentionScope = null,
   draftText,
   onDraftChange,
   sessionExpired,
@@ -315,6 +319,13 @@ export function MessageComposer({
   const noteMode = composingNote && isMobile && Boolean(onSaveNote);
   const [drafting, setDrafting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const mention = useMentionPicker({
+    value: noteText,
+    onChange: setNoteText,
+    textareaRef,
+    scope: mentionScope,
+    enabled: noteMode,
+  });
   const [emojiOpen, setEmojiOpen] = useState(false);
   const emojiSelectionRef = useRef<{
     start: number;
@@ -529,18 +540,20 @@ export function MessageComposer({
   }, []);
 
   const handleSaveNote = useCallback(async () => {
-    const note = noteText.trim();
+    const written = noteText.trim();
+    const note = mention.serialize(written);
     if (!note || savingNote || !onSaveNote) return;
     setSavingNote(true);
     try {
       if (await onSaveNote(note)) {
         // Keep anything typed while the request was in flight.
-        setNoteText((current) => (current.trim() === note ? '' : current));
+        setNoteText((current) => (current.trim() === written ? '' : current));
+        mention.reset();
       }
     } finally {
       setSavingNote(false);
     }
-  }, [noteText, savingNote, onSaveNote]);
+  }, [noteText, savingNote, onSaveNote, mention]);
 
   const handleSend = useCallback(async () => {
     const trimmed = text.trim();
@@ -558,24 +571,27 @@ export function MessageComposer({
   const syncCaret = useCallback(
     (event: { currentTarget: HTMLTextAreaElement }) => {
       const field = event.currentTarget;
+      if (noteMode) mention.syncCaret(field);
       setCaret(
         field.selectionStart === field.selectionEnd
           ? field.selectionStart
           : null
       );
     },
-    []
+    [noteMode, mention]
   );
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      if (noteMode) setNoteText(e.target.value);
-      else {
+      if (noteMode) {
+        setNoteText(e.target.value);
+        mention.syncCaret(e.target);
+      } else {
         setText(e.target.value);
         syncCaret(e);
       }
     },
-    [noteMode, setText, syncCaret]
+    [noteMode, setText, syncCaret, mention]
   );
 
   // Ask the AI assistant for a suggested reply and drop it into the
@@ -791,6 +807,7 @@ export function MessageComposer({
   );
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (noteMode && mention.onKeyDown(e)) return;
     if (e.nativeEvent.isComposing) return;
     if (menuView !== 'closed') {
       // Componiendo con un IME (coreano, tildes muertas): la tecla es del IME.
@@ -1489,6 +1506,7 @@ export function MessageComposer({
 
           <div className="contents lg:col-span-2 lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:items-end lg:gap-2 lg:@min-[34.375rem]/composer:col-span-1 lg:@min-[34.375rem]/composer:col-start-2">
             <div className="relative flex min-w-0 flex-1">
+              {mention.menu}
               {menuView !== 'closed' && (
                 <QuickReplyMenu
                   id={menuId}
@@ -1514,13 +1532,25 @@ export function MessageComposer({
               </span>
               <textarea
                 ref={textareaRef}
-                aria-autocomplete={noteMode ? undefined : 'list'}
-                aria-haspopup={noteMode ? undefined : 'listbox'}
-                aria-controls={menuView === 'options' ? menuId : undefined}
+                aria-autocomplete={
+                  noteMode ? mention.textareaProps['aria-autocomplete'] : 'list'
+                }
+                aria-haspopup={
+                  noteMode ? mention.textareaProps['aria-haspopup'] : 'listbox'
+                }
+                aria-controls={
+                  noteMode
+                    ? mention.textareaProps['aria-controls']
+                    : menuView === 'options'
+                      ? menuId
+                      : undefined
+                }
                 aria-activedescendant={
-                  menuView === 'options' && ranked.items[active]
-                    ? quickReplyOptionId(menuId, ranked.items[active].id)
-                    : undefined
+                  noteMode
+                    ? mention.textareaProps['aria-activedescendant']
+                    : menuView === 'options' && ranked.items[active]
+                      ? quickReplyOptionId(menuId, ranked.items[active].id)
+                      : undefined
                 }
                 onSelect={syncCaret}
                 onClick={syncCaret}

@@ -99,6 +99,8 @@ INSERT INTO casos VALUES
   ('custom_fields', 'viewer', 'admin', 'admin', 'admin', '{"field_name": "$n"}'),
   ('contact_custom_values', 'viewer', 'agent', 'agent', 'agent', '{}'),
   ('contact_notes', 'viewer', 'agent', 'agent', 'agent', '{"note_text": "x"}'),
+  -- A quién se avisó por una nota. Solo el servidor.
+  ('contact_note_mentions', NULL, NULL, NULL, NULL, '{}'),
   ('contact_tasks', 'viewer', 'agent', 'admin', 'admin', '{"title": "$n", "due_at": "2099-01-01", "assigned_user_id": null, "call_session_id": null}'),
   -- Conversaciones.
   ('conversations', 'viewer', 'agent', 'agent', 'owner', '{"ai_paused_by": null}'),

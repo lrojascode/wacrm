@@ -27,6 +27,8 @@ export const NOT_EXPORTED: Record<string, string> = {
   ai_summary_jobs: 'cola de trabajo',
   ai_usage_log: 'consumo, sin contenido',
   automation_logs: 'registro técnico',
+  contact_note_mentions:
+    'a quién se avisó de una nota; la nota va con su texto y sus menciones',
   conversation_user_state:
     'preferencias de cada persona en su bandeja: chats fijados y marcas de no leído',
   conversation_ads: 'lo que enseña el chat de `attribution_events`, que sí va',
