@@ -7,9 +7,9 @@ import {
   paginate,
   PAD,
   HEADER_H,
-  RULE_H,
   CUSTOMER_H,
   TABLE_HEAD_H,
+  PAGE_H,
   ROW_H,
   tailHeight,
   wrapText,
@@ -221,7 +221,7 @@ describe('buildQuoteDocument', () => {
     });
   });
 
-  test('el alto de la imagen con 15 líneas y todo lo opcional es 2434', () => {
+  test('con 15 líneas y todo lo opcional la imagen crece más allá de una hoja', () => {
     const long = 'palabra '.repeat(60);
     const doc = buildQuoteDocument(
       quote({
@@ -239,31 +239,97 @@ describe('buildQuoteDocument', () => {
             '\n'
           ),
           business_details: long,
+          payment_title: 'Tienda Demo',
+          payment_blocks: [{ title: 'Banco Uno', body: 'a\nb\nc\nd' }],
         },
       }),
       manyLines(15),
       null
     );
     expect(doc.note).toHaveLength(4);
-    expect(doc.footer).toHaveLength(5);
-    expect(imageHeight(doc)).toBe(2434);
-  });
-
-  test('una cotización de 1 línea mide PAD + … + ROW_H', () => {
-    const doc = buildQuoteDocument(quote(), [line(0)], null);
-    const expected =
+    expect(doc.footer).toHaveLength(3);
+    const content =
       PAD +
       HEADER_H +
-      RULE_H +
       CUSTOMER_H +
       TABLE_HEAD_H +
-      ROW_H +
+      15 * ROW_H +
       tailHeight(doc) +
       PAD;
-    expect(imageHeight(doc)).toBe(expected);
-    // tail = TOTALS_GAP 24 + fila total 60
-    expect(tailHeight(doc)).toBe(84);
-    expect(imageHeight(doc)).toBe(48 + 232 + 20 + 84 + 48 + 96 + 84 + 48);
+    expect(content).toBeGreaterThan(PAGE_H);
+    expect(imageHeight(doc)).toBe(content);
+  });
+
+  test('una cotización corta mide una hoja: el pie queda abajo', () => {
+    const doc = buildQuoteDocument(quote(), [line(0)], null);
+    // tail = hueco 28 + caja del total 72
+    expect(tailHeight(doc)).toBe(100);
+    expect(imageHeight(doc)).toBe(PAGE_H);
+  });
+
+  test('datos de pago: título, columnas partidas a su ancho y vacías fuera', () => {
+    const doc = buildQuoteDocument(
+      quote({
+        doc_settings: {
+          ...quote().doc_settings,
+          payment_title: 'Tienda Demo 🏪',
+          payment_blocks: [
+            {
+              title: 'Banco Uno',
+              body: 'Cuenta de ahorros: 0000-1111-2222-3333',
+            },
+            { title: '', body: '' },
+            { title: 'Billetera', body: 'Número: 900 000 000\nTitular: Ana' },
+            { title: 'Banco Dos', body: 'uno\ndos\ntres\ncuatro\ncinco' },
+          ],
+        },
+      }),
+      [line(0)],
+      null
+    );
+    expect(doc.payment.title).toBe('Tienda Demo');
+    expect(doc.payment.blocks.map((b) => b.title)).toEqual([
+      'Banco Uno',
+      'Billetera',
+      'Banco Dos',
+    ]);
+    // Tres columnas: ningún renglón pasa de PAYMENT_CHARS[3].
+    expect(doc.payment.blocks[0].lines).toEqual([
+      'Cuenta de ahorros:',
+      '0000-1111-2222-3333',
+    ]);
+    expect(doc.payment.blocks[1].lines).toEqual([
+      'Número: 900 000 000',
+      'Titular: Ana',
+    ]);
+    expect(doc.payment.blocks[2].lines).toHaveLength(4);
+  });
+
+  test('sin datos de pago ni pie, el bloque final es solo el total', () => {
+    const doc = buildQuoteDocument(quote(), [line(0)], null);
+    expect(doc.payment).toEqual({ title: '', blocks: [] });
+  });
+
+  test('cabecera: oscura por defecto; el color de Ajustes manda', () => {
+    const dark = buildQuoteDocument(quote(), [line(0)], null);
+    expect(dark.headerDark).toBe(true);
+    // Violeta claro: se lee sobre fondo oscuro.
+    expect(dark.accent).toBe('#A78BFA');
+    const light = buildQuoteDocument(
+      quote({ doc_settings: { ...quote().doc_settings, doc_header: 'light' } }),
+      [line(0)],
+      null
+    );
+    expect(light.headerDark).toBe(false);
+    expect(light.accent).toBe('#6D28D9');
+    const gold = buildQuoteDocument(
+      quote({
+        doc_settings: { ...quote().doc_settings, doc_accent: '#D4A537' },
+      }),
+      [line(0)],
+      null
+    );
+    expect(gold.accent).toBe('#D4A537');
   });
 
   test('cuenta los caracteres sustituidos de todos los textos', () => {
@@ -297,6 +363,8 @@ describe('buildQuoteDocument', () => {
           business_name: 'Тест 🏪',
           business_details: 'Улица 1\n' + all.slice(0, 80),
           footer_text: 'Спасибо 🙏',
+          payment_title: 'Банк 🏦',
+          payment_blocks: [{ title: 'Банк', body: 'Счёт ₩ 1' }],
           seller_name: 'Борис',
           seller_label: 'Менеджер',
         },
@@ -333,23 +401,21 @@ describe('paginate', () => {
     expect(paginate(docWith(3, 'image'))).toEqual([[0, 1, 2]]);
   });
 
-  test('pdf: 10 en la primera y 13 en las siguientes', () => {
+  test('pdf: 9 en la primera y 13 en las siguientes', () => {
     const pages = paginate(docWith(25, 'pdf'));
-    expect(pages[0]).toHaveLength(10);
+    expect(pages[0]).toHaveLength(9);
     expect(pages[1]).toHaveLength(13);
     expect(pages.flat()).toHaveLength(25);
-  });
-
-  test('pdf: si el bloque final no cabe, añade una página sin líneas', () => {
-    const pages = paginate(docWith(10, 'pdf'));
-    expect(pages).toHaveLength(2);
-    expect(pages[1]).toEqual([]);
   });
 
   const withTail = (n: number): QuoteDocument => ({
     ...docWith(n, 'pdf'),
     note: ['a', 'b', 'c', 'd'],
-    footer: ['a', 'b', 'c', 'd', 'e'],
+    footer: ['a', 'b', 'c'],
+    payment: {
+      title: 'Tienda',
+      blocks: [{ title: 'Banco', lines: ['a', 'b', 'c', 'd'] }],
+    },
   });
   const sizes = (pages: number[][]) => pages.map((p) => p.length);
 
@@ -357,20 +423,20 @@ describe('paginate', () => {
     expect(paginate(docWith(1, 'pdf'))).toEqual([[0]]);
   });
 
-  test('reparto por páginas: con el bloque final pequeño, 9 líneas caben en una página', () => {
-    expect(paginate(docWith(9, 'pdf'))).toEqual([[0, 1, 2, 3, 4, 5, 6, 7, 8]]);
+  test('reparto por páginas: con el bloque final pequeño, 8 líneas caben en una página', () => {
+    expect(sizes(paginate(docWith(8, 'pdf')))).toEqual([8]);
   });
 
-  test('reparto por páginas: 10 líneas llenan la primera y el bloque final pasa a otra', () => {
-    expect(sizes(paginate(docWith(10, 'pdf')))).toEqual([10, 0]);
+  test('reparto por páginas: 9 líneas llenan la primera y el bloque final pasa a otra', () => {
+    expect(sizes(paginate(docWith(9, 'pdf')))).toEqual([9, 0]);
   });
 
-  test('reparto por páginas: 11 líneas → [10, 1]', () => {
-    expect(sizes(paginate(docWith(11, 'pdf')))).toEqual([10, 1]);
+  test('reparto por páginas: 10 líneas → [9, 1]', () => {
+    expect(sizes(paginate(docWith(10, 'pdf')))).toEqual([9, 1]);
   });
 
-  test('reparto por páginas: 60 líneas → [10, 13, 13, 13, 11] y una página final vacía', () => {
-    expect(sizes(paginate(withTail(60)))).toEqual([10, 13, 13, 13, 11, 0]);
+  test('reparto por páginas: 60 líneas con todo → [9, 13, 13, 13, 12] y una página final vacía', () => {
+    expect(sizes(paginate(withTail(60)))).toEqual([9, 13, 13, 13, 12, 0]);
   });
 
   test('ninguna página pasa de su capacidad (de 1 a 60 líneas)', () => {
@@ -379,7 +445,7 @@ describe('paginate', () => {
         const pages = paginate(doc);
         pages.forEach((page, i) =>
           expect(page.length, `n=${n} página ${i}`).toBeLessThanOrEqual(
-            i === 0 ? 10 : 13
+            i === 0 ? 9 : 13
           )
         );
         expect(pages.flat()).toEqual(Array.from({ length: n }, (_, k) => k));

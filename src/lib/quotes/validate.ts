@@ -6,13 +6,25 @@ import {
   MAX_NOTE,
   MAX_QUOTE_LINES,
   MAX_REPURCHASE_DAYS,
+  MAX_CUSTOMER_NAME,
+  MAX_PAYMENT_BLOCKS,
+  MAX_PAYMENT_BODY,
+  MAX_PAYMENT_LINES,
+  MAX_PAYMENT_TITLE,
+  MAX_QUOTE_NUMBER,
   MAX_SELLER_LABEL,
+  MAX_SELLER_NAME,
   MAX_SKU,
   MAX_UNIT,
   MAX_VALIDITY_DAYS,
   MAX_VALIDITY_HOURS,
 } from './limits';
-import type { DiscountType, QuoteSettings, ValidityUnit } from './types';
+import type {
+  DiscountType,
+  PaymentBlock,
+  QuoteSettings,
+  ValidityUnit,
+} from './types';
 
 export type Parsed<T> =
   { ok: true; value: T } | { ok: false; code: string; field?: string };
@@ -401,6 +413,22 @@ export function parseSettingsInput(body: unknown): Parsed<QuoteSettings> {
     seller_label = label || null;
   }
 
+  const payment_title = optionalText(b.payment_title, 80);
+  if (payment_title === undefined) return badField('payment_title');
+  const payment_blocks = paymentBlocks(b.payment_blocks);
+  if (payment_blocks === null) return badField('payment_blocks');
+  if (b.doc_header !== 'dark' && b.doc_header !== 'light')
+    return badField('doc_header');
+  let doc_accent: string | null = null;
+  if (b.doc_accent !== null && b.doc_accent !== '') {
+    if (
+      typeof b.doc_accent !== 'string' ||
+      !/^#[0-9A-Fa-f]{6}$/.test(b.doc_accent)
+    )
+      return badField('doc_accent');
+    doc_accent = b.doc_accent.toUpperCase();
+  }
+
   return {
     ok: true,
     value: {
@@ -420,6 +448,82 @@ export function parseSettingsInput(body: unknown): Parsed<QuoteSettings> {
       max_discount_percent,
       caption_template,
       seller_label,
+      payment_title,
+      payment_blocks,
+      doc_header: b.doc_header,
+      doc_accent,
     },
   };
+}
+
+/** Columnas de datos de pago; las vacías se quitan. null si alguna no vale. */
+function paymentBlocks(value: unknown): PaymentBlock[] | null {
+  if (!Array.isArray(value) || value.length > MAX_PAYMENT_BLOCKS) return null;
+  const out: PaymentBlock[] = [];
+  for (const item of value) {
+    if (!isObject(item)) return null;
+    if (typeof item.title !== 'string' || typeof item.body !== 'string')
+      return null;
+    const title = item.title.trim();
+    const body = item.body
+      .split('\n')
+      .map((line) => line.trim())
+      .join('\n')
+      .trim();
+    if (title.length > MAX_PAYMENT_TITLE || /\p{Cc}/u.test(title)) return null;
+    if (
+      body.length > MAX_PAYMENT_BODY ||
+      body.split('\n').length > MAX_PAYMENT_LINES ||
+      /\p{Cc}/u.test(body.replaceAll('\n', ''))
+    )
+      return null;
+    if (title || body) out.push({ title, body });
+  }
+  return out;
+}
+
+/** Nombre de una persona en el documento: un renglón; vacío es null. */
+export function parsePersonName(
+  value: unknown,
+  max: number
+): { ok: true; value: string | null } | { ok: false } {
+  if (value === null || value === undefined) return { ok: true, value: null };
+  if (typeof value !== 'string') return { ok: false };
+  const name = value.trim();
+  if (name.length > max || /\p{Cc}/u.test(name)) return { ok: false };
+  return { ok: true, value: name || null };
+}
+
+/** Próximo número de cotización: entero de 1 a MAX_QUOTE_NUMBER. */
+export function parseNextNumber(value: unknown): number | null {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_QUOTE_NUMBER
+    ? value
+    : null;
+}
+
+/** Nombres de cliente y asesor escritos en el cotizador. Sin clave: no se tocan. */
+export function parseIssueNames(body: unknown):
+  | {
+      ok: true;
+      value: { customer_name?: string | null; seller_name?: string | null };
+    }
+  | { ok: false } {
+  if (body === null || body === undefined) return { ok: true, value: {} };
+  if (!isObject(body)) return { ok: false };
+  const value: { customer_name?: string | null; seller_name?: string | null } =
+    {};
+  if ('customer_name' in body) {
+    const r = parsePersonName(body.customer_name, MAX_CUSTOMER_NAME);
+    if (!r.ok) return r;
+    value.customer_name = r.value;
+  }
+  if ('seller_name' in body) {
+    const r = parsePersonName(body.seller_name, MAX_SELLER_NAME);
+    if (!r.ok) return r;
+    value.seller_name = r.value;
+  }
+  return { ok: true, value };
 }

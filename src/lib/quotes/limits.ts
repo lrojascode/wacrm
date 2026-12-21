@@ -17,6 +17,16 @@ export const MAX_NOTE = 500;
 export const MAX_VALIDITY_DAYS = 365;
 export const MAX_VALIDITY_HOURS = 720;
 export const MAX_SELLER_LABEL = 20;
+/** Nombre del asesor y del cliente en el documento. */
+export const MAX_SELLER_NAME = 60;
+export const MAX_CUSTOMER_NAME = 120;
+/** Datos de pago del pie: columnas, y por columna título, texto y renglones. */
+export const MAX_PAYMENT_BLOCKS = 3;
+export const MAX_PAYMENT_TITLE = 40;
+export const MAX_PAYMENT_BODY = 200;
+export const MAX_PAYMENT_LINES = 4;
+/** Número más alto con que puede empezar la numeración. */
+export const MAX_QUOTE_NUMBER = 99_999_999;
 
 export const MAX_PRICE = '9999999999.99';
 export const MAX_QUANTITY = '999999.999';

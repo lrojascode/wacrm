@@ -4765,6 +4765,42 @@ export type Database = {
           }
         ]
       }
+      quote_sellers: {
+        Row: {
+          account_id: string
+          user_id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          user_id: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          user_id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_sellers_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_sellers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       quote_settings: {
         Row: {
           account_id: string
@@ -4785,6 +4821,10 @@ export type Database = {
           seller_label: string | null
           updated_by: string | null
           updated_at: string
+          payment_title: string | null
+          payment_blocks: Json
+          doc_header: string
+          doc_accent: string | null
         }
         Insert: {
           account_id: string
@@ -4805,6 +4845,10 @@ export type Database = {
           seller_label?: string | null
           updated_by?: string | null
           updated_at?: string
+          payment_title?: string | null
+          payment_blocks?: Json
+          doc_header?: string
+          doc_accent?: string | null
         }
         Update: {
           account_id?: string
@@ -4825,6 +4869,10 @@ export type Database = {
           seller_label?: string | null
           updated_by?: string | null
           updated_at?: string
+          payment_title?: string | null
+          payment_blocks?: Json
+          doc_header?: string
+          doc_accent?: string | null
         }
         Relationships: [
           {
@@ -4890,6 +4938,8 @@ export type Database = {
           updated_at: string
           deal_previous_value: number | null
           deal_created: boolean
+          customer_name_input: string | null
+          seller_name: string | null
         }
         Insert: {
           id?: string
@@ -4937,6 +4987,8 @@ export type Database = {
           updated_at?: string
           deal_previous_value?: number | null
           deal_created?: boolean
+          customer_name_input?: string | null
+          seller_name?: string | null
         }
         Update: {
           id?: string
@@ -4984,6 +5036,8 @@ export type Database = {
           updated_at?: string
           deal_previous_value?: number | null
           deal_created?: boolean
+          customer_name_input?: string | null
+          seller_name?: string | null
         }
         Relationships: [
           {
@@ -6256,6 +6310,10 @@ export type Database = {
       set_member_role: {
         Args: { p_user_id: string; p_new_role: Database["public"]["Enums"]["account_role_enum"] }
         Returns: undefined
+      }
+      set_quote_next_number: {
+        Args: { p_account: string; p_next: number }
+        Returns: number
       }
       set_workspace_role_permission: {
         Args: { target_account_id: string; target_role: Database["public"]["Enums"]["account_role_enum"]; target_permission: string; target_allowed: boolean }

@@ -92,12 +92,12 @@ describe('generateQuoteFile', () => {
       .removeAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
-    // Fondo gris de la fila «Total» (#F3F4F6): ningún píxel suyo en la mitad
+    // Fondo gris de la caja «Total» (#E8E8E8): ningún píxel suyo en la mitad
     // izquierda, donde quedaba si la nota se ponía a su lado.
     let left = 0;
     let right = 0;
     for (let i = 0; i < data.length; i += 3) {
-      if (data[i] === 0xf3 && data[i + 1] === 0xf4 && data[i + 2] === 0xf6) {
+      if (data[i] === 0xe8 && data[i + 1] === 0xe8 && data[i + 2] === 0xe8) {
         if ((i / 3) % info.width < info.width / 2) left += 1;
         else right += 1;
       }

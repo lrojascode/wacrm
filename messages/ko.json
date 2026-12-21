@@ -3576,7 +3576,34 @@
       "saved": "설정이 저장되었습니다",
       "saveFailed": "설정을 저장하지 못했습니다.",
       "invalidField": "표시된 항목을 확인하세요.",
-      "sellerPlaceholder": "담당자"
+      "sellerPlaceholder": "담당자",
+      "design": "문서 디자인",
+      "headerStyle": "머리글",
+      "headerDark": "어둡게",
+      "headerLight": "밝게",
+      "headerHint": "어두운 머리글은 밝은 로고에 어울립니다. 로고가 어두우면 밝게를 선택하세요.",
+      "accent": "제목 색상 (#RRGGBB)",
+      "accentPick": "색상 선택",
+      "accentHint": "\"견적서\" 제목의 색상입니다. 비워 두면 브랜드 테마 색상을 사용합니다.",
+      "payment": "결제 정보",
+      "paymentTitle": "결제 정보 제목",
+      "paymentBlockTitle": "{n}열 제목",
+      "paymentBlockBody": "{n}열 내용",
+      "paymentBlockTitlePlaceholder": "은행 또는 지갑",
+      "paymentBlockBodyPlaceholder": "계좌, 번호 또는 예금주",
+      "paymentHint": "문서 하단에 표시됩니다. 최대 3열, 열마다 4줄입니다. \"하단 문구\" 내용은 그 아래에 표시됩니다.",
+      "nextNumber": "다음 번호",
+      "nextNumberApply": "번호 적용",
+      "nextNumberPreview": "다음 견적서 번호: {example}",
+      "nextNumberHint": "큰 번호에서 시작할 수 있습니다. 번호는 올라가기만 하며 사용한 번호는 다시 쓰지 않습니다.",
+      "numberSaved": "번호가 변경되었습니다",
+      "numberFailed": "번호를 변경하지 못했습니다.",
+      "mySellerTitle": "견적서에 표시될 내 이름",
+      "mySeller": "담당자 이름",
+      "mySellerSave": "내 이름 저장",
+      "mySellerHint": "내가 만든 견적서에 표시됩니다. 비워 두면 프로필 이름을 사용합니다. 견적서 작성 중에도 바꿀 수 있습니다.",
+      "mySellerSaved": "이름이 저장되었습니다",
+      "mySellerFailed": "이름을 저장하지 못했습니다."
     }
   },
   "Calls": {
@@ -4452,7 +4479,10 @@
       "keepDraft": "임시 저장본 계속",
       "replaceDraft": "임시 저장본 바꾸기",
       "cancel": "취소",
-      "customer": "고객"
+      "customer": "고객",
+      "customerName": "고객 이름",
+      "sellerName": "담당자 이름",
+      "sellerNameHint": "다음 견적서에도 저장됩니다."
     },
     "errors": {
       "quote_invalid_validity": "유효 기간은 1~365일 또는 1~720시간이어야 합니다.",
@@ -4502,6 +4532,7 @@
     },
     "document": {
       "title": "견적서",
+      "index": "#",
       "number": "번호 {number}",
       "date": "작성일: {date}",
       "validUntil": "유효 기간: {date}",

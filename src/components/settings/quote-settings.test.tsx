@@ -3,7 +3,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { renderEs } from '@/components/contacts/testing';
 import { DEFAULT_QUOTE_SETTINGS, type QuoteSettings } from '@/lib/quotes/types';
 
-const auth = vi.hoisted(() => ({ canEditSettings: true }));
+const auth = vi.hoisted(() => ({
+  canEditSettings: true,
+  profile: { full_name: 'Luisa Perfil' } as { full_name: string | null } | null,
+}));
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => auth }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
@@ -19,19 +22,47 @@ vi.mock('@/hooks/use-quote-settings', () => ({
     reload: hook.reload,
   }),
 }));
+const seller = vi.hoisted(() => ({
+  saved: null as string | null,
+  reload: vi.fn(),
+}));
+vi.mock('@/hooks/use-seller-name', () => ({
+  useSellerName: () => ({
+    saved: seller.saved,
+    loading: false,
+    reload: seller.reload,
+  }),
+}));
 const { QuoteSettingsPanel } = await import('./quote-settings');
 
 const fetchMock = vi.fn();
+const next = { number: 1 };
 beforeEach(() => {
   vi.clearAllMocks();
   auth.canEditSettings = true;
   hook.settings = DEFAULT_QUOTE_SETTINGS;
-  fetchMock.mockResolvedValue(Response.json({ settings: {} }));
+  seller.saved = null;
+  next.number = 1;
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+    url === '/api/quotes/numbering'
+      ? Response.json({
+          next_number:
+            init?.method === 'PUT'
+              ? JSON.parse(String(init.body)).next_number
+              : next.number,
+        })
+      : Response.json({ settings: {}, name: null })
+  );
   vi.stubGlobal('fetch', fetchMock);
 });
 
+const callsTo = (url: string, method = 'PUT') =>
+  fetchMock.mock.calls.filter(
+    ([u, init]) => u === url && (init as RequestInit)?.method === method
+  );
+const settingsCalls = () => callsTo('/api/quotes/settings');
 const sent = () =>
-  JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+  JSON.parse((settingsCalls()[0][1] as RequestInit).body as string);
 
 it('sin fila muestra los valores por defecto', () => {
   renderEs(<QuoteSettingsPanel />);
@@ -89,9 +120,7 @@ it('guardar llama a PUT con todos los campos', async () => {
     }
   );
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-  expect(fetchMock.mock.calls[0][0]).toBe('/api/quotes/settings');
-  expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe('PUT');
+  await waitFor(() => expect(settingsCalls()).toHaveLength(1));
   expect(sent()).toEqual({
     format: 'image',
     validity_unit: 'hours',
@@ -108,6 +137,10 @@ it('guardar llama a PUT con todos los campos', async () => {
     max_discount_percent: 12.5,
     caption_template: null,
     seller_label: null,
+    payment_title: null,
+    payment_blocks: [],
+    doc_header: 'dark',
+    doc_accent: null,
   });
   await waitFor(() =>
     expect(toast.success).toHaveBeenCalledWith('Ajustes guardados')
@@ -128,7 +161,7 @@ it('la vigencia en horas se guarda con su unidad', async () => {
     target: { value: '48' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-  await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+  await waitFor(() => expect(settingsCalls()).toHaveLength(1));
   expect(sent()).toMatchObject({ validity_unit: 'hours', validity_amount: 48 });
 });
 
@@ -149,7 +182,7 @@ it('PUT lleva seller_label, validity_unit y validity_amount', async () => {
     target: { value: ' Ejecutivo ' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-  await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+  await waitFor(() => expect(settingsCalls()).toHaveLength(1));
   expect(sent()).toMatchObject({
     seller_label: 'Ejecutivo',
     validity_unit: 'hours',
@@ -158,11 +191,13 @@ it('PUT lleva seller_label, validity_unit y validity_amount', async () => {
 });
 
 it('un 400 con campo marca el campo y avisa', async () => {
-  fetchMock.mockResolvedValue(
-    Response.json(
-      { code: 'settings_invalid', field: 'number_prefix' },
-      { status: 400 }
-    )
+  fetchMock.mockImplementation(async (url: string) =>
+    url === '/api/quotes/settings'
+      ? Response.json(
+          { code: 'settings_invalid', field: 'number_prefix' },
+          { status: 400 }
+        )
+      : Response.json({ next_number: 1 })
   );
   renderEs(<QuoteSettingsPanel />);
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
@@ -180,7 +215,7 @@ it('se puede elegir PDF y se guarda', async () => {
   fireEvent.click(screen.getByLabelText('PDF'));
   expect(screen.getByLabelText('PDF')).toBeChecked();
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+  await waitFor(() => expect(settingsCalls()).toHaveLength(1));
   expect(sent().format).toBe('pdf');
 });
 
@@ -188,4 +223,95 @@ it('el formato queda deshabilitado sin permiso', () => {
   auth.canEditSettings = false;
   renderEs(<QuoteSettingsPanel />);
   expect(screen.getByLabelText('PDF')).toBeDisabled();
+});
+
+it('datos de pago y diseño del documento viajan en el PUT', async () => {
+  renderEs(<QuoteSettingsPanel />);
+  fireEvent.change(screen.getByLabelText('Título de los datos de pago'), {
+    target: { value: 'Tienda Ejemplo' },
+  });
+  fireEvent.change(screen.getByLabelText('Título de la columna 1'), {
+    target: { value: 'Banco Uno' },
+  });
+  fireEvent.change(screen.getByLabelText('Datos de la columna 1'), {
+    target: { value: 'Cuenta: 000-111\nCCI: 222-333' },
+  });
+  fireEvent.click(screen.getByLabelText('Clara'));
+  fireEvent.change(screen.getByLabelText('Color del título (#RRGGBB)'), {
+    target: { value: '#d4a537' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(settingsCalls()).toHaveLength(1));
+  expect(sent()).toMatchObject({
+    payment_title: 'Tienda Ejemplo',
+    payment_blocks: [
+      { title: 'Banco Uno', body: 'Cuenta: 000-111\nCCI: 222-333' },
+    ],
+    doc_header: 'light',
+    doc_accent: '#D4A537',
+  });
+});
+
+it('un color que no es #RRGGBB no deja guardar', () => {
+  renderEs(<QuoteSettingsPanel />);
+  const color = screen.getByLabelText('Color del título (#RRGGBB)');
+  fireEvent.change(color, { target: { value: 'dorado' } });
+  expect(color).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+});
+
+it('el próximo número sale del servidor y solo sube', async () => {
+  next.number = 12;
+  renderEs(<QuoteSettingsPanel />);
+  const field = await screen.findByLabelText('Próximo número');
+  await waitFor(() => expect(field).toHaveValue('12'));
+  const apply = screen.getByRole('button', { name: 'Aplicar número' });
+  fireEvent.change(field, { target: { value: '5' } });
+  expect(field).toHaveAttribute('aria-invalid', 'true');
+  expect(apply).toBeDisabled();
+  fireEvent.change(field, { target: { value: '145' } });
+  expect(screen.getByText('La próxima será: 0145')).toBeTruthy();
+  fireEvent.click(apply);
+  await waitFor(() => expect(callsTo('/api/quotes/numbering')).toHaveLength(1));
+  expect(
+    JSON.parse(
+      String((callsTo('/api/quotes/numbering')[0][1] as RequestInit).body)
+    )
+  ).toEqual({ next_number: 145 });
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith('Numeración actualizada')
+  );
+});
+
+it('un agente no cambia la numeración', async () => {
+  auth.canEditSettings = false;
+  renderEs(<QuoteSettingsPanel />);
+  expect(await screen.findByLabelText('Próximo número')).toBeDisabled();
+});
+
+it('mi nombre de asesor: por defecto el del perfil y lo guarda cualquiera', async () => {
+  auth.canEditSettings = false;
+  renderEs(<QuoteSettingsPanel />);
+  const field = screen.getByLabelText('Tu nombre como asesor');
+  expect(field).toHaveValue('Luisa Perfil');
+  expect(field).toBeEnabled();
+  fireEvent.change(field, { target: { value: ' Luisa P. ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar mi nombre' }));
+  await waitFor(() =>
+    expect(callsTo('/api/quotes/seller-name')).toHaveLength(1)
+  );
+  expect(
+    JSON.parse(
+      String((callsTo('/api/quotes/seller-name')[0][1] as RequestInit).body)
+    )
+  ).toEqual({ name: 'Luisa P.' });
+  await waitFor(() => expect(seller.reload).toHaveBeenCalled());
+});
+
+it('mi nombre de asesor guardado manda sobre el del perfil', () => {
+  seller.saved = 'Luisa Guardada';
+  renderEs(<QuoteSettingsPanel />);
+  expect(screen.getByLabelText('Tu nombre como asesor')).toHaveValue(
+    'Luisa Guardada'
+  );
 });

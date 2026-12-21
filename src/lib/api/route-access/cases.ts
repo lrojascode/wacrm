@@ -764,6 +764,15 @@ export const ROUTES: Record<string, RouteCase> = {
     access: admin,
     call: () => ({ body: QUOTE_SETTINGS }),
   },
+  'quotes/numbering#GET': { access: viewer },
+  'quotes/numbering#PUT': {
+    access: admin,
+    call: () => ({ body: { next_number: 500 } }),
+  },
+  'quotes/seller-name#PUT': {
+    access: { role: 'agent' },
+    call: () => ({ body: { name: 'Luisa' } }),
+  },
   'quotes#POST': {
     access: { role: 'agent', permission: 'conversations.write' },
     call: async (_own, other) => ({

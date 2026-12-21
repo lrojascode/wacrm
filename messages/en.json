@@ -4219,7 +4219,34 @@
       "saved": "Settings saved",
       "saveFailed": "The settings could not be saved.",
       "invalidField": "Check the highlighted field.",
-      "sellerPlaceholder": "Advisor"
+      "sellerPlaceholder": "Advisor",
+      "design": "Document design",
+      "headerStyle": "Header",
+      "headerDark": "Dark",
+      "headerLight": "Light",
+      "headerHint": "Dark suits a light logo. If your logo is dark, choose light.",
+      "accent": "Title color (#RRGGBB)",
+      "accentPick": "Pick a color",
+      "accentHint": "Colors the \"Quote\" title. Empty: your brand theme color.",
+      "payment": "Payment details",
+      "paymentTitle": "Payment details title",
+      "paymentBlockTitle": "Column {n} title",
+      "paymentBlockBody": "Column {n} details",
+      "paymentBlockTitlePlaceholder": "Bank or wallet",
+      "paymentBlockBodyPlaceholder": "Account, number or holder",
+      "paymentHint": "Shown at the bottom of the document: up to three columns of four lines. \"Footer text\" goes below.",
+      "nextNumber": "Next number",
+      "nextNumberApply": "Apply number",
+      "nextNumberPreview": "The next one will be: {example}",
+      "nextNumberHint": "You can start at a high number. It only goes up: a used number is never repeated.",
+      "numberSaved": "Numbering updated",
+      "numberFailed": "Could not change the numbering.",
+      "mySellerTitle": "Your name on quotes",
+      "mySeller": "Your advisor name",
+      "mySellerSave": "Save my name",
+      "mySellerHint": "Shown on the quotes you create. Empty: your profile name. You can also change it while quoting.",
+      "mySellerSaved": "Name saved",
+      "mySellerFailed": "Could not save the name."
     }
   },
   "Interactive": {
@@ -4452,7 +4479,10 @@
       "keepDraft": "Keep the draft",
       "replaceDraft": "Replace the draft",
       "cancel": "Cancel",
-      "customer": "the customer"
+      "customer": "the customer",
+      "customerName": "Customer name",
+      "sellerName": "Advisor name",
+      "sellerNameHint": "Saved for your next quotes."
     },
     "errors": {
       "quote_invalid_validity": "Validity must be between 1 and 365 days or between 1 and 720 hours.",
@@ -4502,6 +4532,7 @@
     },
     "document": {
       "title": "Quote",
+      "index": "#",
       "number": "No. {number}",
       "date": "Date: {date}",
       "validUntil": "Valid until: {date}",
