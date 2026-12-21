@@ -4561,6 +4561,21 @@
       "doneCurrencyMismatch": "Cotización aceptada. El negocio abierto está en otra moneda: corrige su monto a mano.",
       "doneNoPipeline": "Cotización aceptada. No hay ningún embudo donde crear el negocio.",
       "doneNoContact": "Cotización aceptada. Su contacto ya no existe, así que no se enlazó a ningún negocio."
+    },
+    "report": {
+      "title": "Cotizaciones por vendedor",
+      "range7": "Últimos 7 días",
+      "range30": "Últimos 30 días",
+      "range90": "Últimos 90 días",
+      "seller": "Vendedor",
+      "sent": "Enviadas",
+      "accepted": "Aceptadas",
+      "rate": "Aceptación",
+      "sentAmount": "Monto enviado",
+      "acceptedAmount": "Monto aceptado",
+      "noSeller": "Sin vendedor",
+      "empty": "No hay cotizaciones enviadas en este periodo.",
+      "loadFailed": "No se pudo cargar el informe."
     }
   }
 }

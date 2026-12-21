@@ -4561,6 +4561,21 @@
       "doneCurrencyMismatch": "Quote accepted. The open deal uses another currency: fix its amount by hand.",
       "doneNoPipeline": "Quote accepted. There is no pipeline to create the deal in.",
       "doneNoContact": "Quote accepted. Its contact no longer exists, so it was not linked to a deal."
+    },
+    "report": {
+      "title": "Quotes by agent",
+      "range7": "Last 7 days",
+      "range30": "Last 30 days",
+      "range90": "Last 90 days",
+      "seller": "Agent",
+      "sent": "Sent",
+      "accepted": "Accepted",
+      "rate": "Acceptance",
+      "sentAmount": "Amount sent",
+      "acceptedAmount": "Amount accepted",
+      "noSeller": "No agent",
+      "empty": "No quotes were sent in this period.",
+      "loadFailed": "The report could not be loaded."
     }
   }
 }

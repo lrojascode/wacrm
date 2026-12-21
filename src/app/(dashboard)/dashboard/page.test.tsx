@@ -5,6 +5,8 @@ import { fakeDb, renderEs } from '@/components/contacts/testing'
 const mocks = vi.hoisted(() => ({ client: null as unknown }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => mocks.client }))
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ accountId: 'account', accountRole: 'owner', defaultCurrency: 'PEN' }) }))
+// La tarjeta de cotizaciones tiene su propia prueba y pide su propio informe.
+vi.mock('@/components/quotes/quote-report-card', () => ({ QuoteReportCard: () => null }))
 vi.mock('@/components/auth/require-workspace-permission', () => ({
   RequireWorkspacePermission: ({ children }: { children: React.ReactNode }) => children,
 }))

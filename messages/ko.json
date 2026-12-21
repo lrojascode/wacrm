@@ -4561,6 +4561,21 @@
       "doneCurrencyMismatch": "견적서를 수락했습니다. 진행 중인 거래의 통화가 달라 금액을 직접 수정해야 합니다.",
       "doneNoPipeline": "견적서를 수락했습니다. 거래를 만들 파이프라인이 없습니다.",
       "doneNoContact": "견적서를 수락했습니다. 연락처가 더 이상 없어 거래와 연결되지 않았습니다."
+    },
+    "report": {
+      "title": "상담원별 견적서",
+      "range7": "최근 7일",
+      "range30": "최근 30일",
+      "range90": "최근 90일",
+      "seller": "상담원",
+      "sent": "전송",
+      "accepted": "수락",
+      "rate": "수락률",
+      "sentAmount": "전송 금액",
+      "acceptedAmount": "수락 금액",
+      "noSeller": "상담원 없음",
+      "empty": "이 기간에 전송된 견적서가 없습니다.",
+      "loadFailed": "보고서를 불러오지 못했습니다."
     }
   }
 }

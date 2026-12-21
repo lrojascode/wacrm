@@ -6105,6 +6105,10 @@ export type Database = {
         Args: { p_deal: string }
         Returns: string
       }
+      quote_report: {
+        Args: { p_from: string; p_to: string }
+        Returns: Json
+      }
       recalculate_quote: {
         Args: { p_quote: string }
         Returns: undefined
