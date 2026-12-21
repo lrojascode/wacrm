@@ -9,6 +9,7 @@ import {
 } from './document';
 import { generateQuoteFile } from './generate';
 import { MAX_PDF_BYTES } from './limits';
+import { loadFonts, renderQuotePages } from './render';
 import * as render from './render';
 import type { Quote, QuoteLine } from './types';
 
@@ -274,4 +275,56 @@ describe('generateQuoteFile', () => {
     expect(file.format).toBe('pdf');
     expect(fetchSpy).not.toHaveBeenCalled();
   }, 60_000);
+
+  test('con Inter tampoco sale a Internet', async () => {
+    const fetchSpy = noNetwork();
+    const all = String.fromCodePoint(...allowedCodePoints());
+    const chunks = all.match(/[\s\S]{1,30}/gu) ?? [];
+    const base = buildQuoteDocument(quote(), lines(1), null);
+    const doc: QuoteDocument = {
+      ...base,
+      lines: chunks.slice(0, 40).map((chunk, i) => ({
+        ...base.lines[0],
+        index: String(i + 1),
+        nameLines: [chunk],
+        detail: chunk,
+      })),
+      totals: [
+        { kind: 'total', label: chunks[0] ?? '', value: chunks[1] ?? '' },
+      ],
+    };
+    await generateQuoteFile(doc);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  }, 120_000);
+
+  test('la negrita se dibuja', async () => {
+    const doc = buildQuoteDocument(quote(), lines(2), null);
+    const [bold] = await renderQuotePages(doc);
+    // Mismo documento, pero sin tipografía de 700: el total sale en regular.
+    const fonts = await loadFonts();
+    const [plain] = await renderQuotePages(doc, {
+      fonts: fonts.filter((f) => f.weight !== 700),
+    });
+    expect(bold.equals(plain)).toBe(false);
+  }, 60_000);
+
+  test('el peso sigue por debajo del límite con Inter', async () => {
+    const image = await generateQuoteFile(
+      buildQuoteDocument(
+        quote({ note: 'Entrega en 48 horas' }),
+        lines(15),
+        null
+      )
+    );
+    const meta = await sharp(image.bytes).metadata();
+    expect(image.bytes.length).toBeLessThan(5 * 1024 * 1024);
+    expect(meta.height).toBeLessThanOrEqual(4096);
+    const pdf = await generateQuoteFile(
+      buildQuoteDocument(quote({ file_format: 'pdf' }), lines(60), null)
+    );
+    expect(pdf.bytes.length).toBeLessThan(MAX_PDF_BYTES);
+    console.info(
+      `tamaños: imagen ${image.bytes.length} B, PDF ${pdf.bytes.length} B`
+    );
+  }, 180_000);
 });

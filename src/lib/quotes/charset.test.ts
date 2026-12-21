@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { allowedCodePoints, sanitizeForDocument } from './charset';
+import { fontCodePoints } from './font-cmap';
 
 describe('sanitizeForDocument', () => {
   test('deja intacto el español', () => {
@@ -39,15 +40,8 @@ describe('sanitizeForDocument', () => {
     );
   });
 
-  test('con hangul deja el coreano; sin él lo sustituye', () => {
-    expect(sanitizeForDocument('견적서', { hangul: true })).toEqual({
-      text: '견적서',
-      replaced: 0,
-    });
-    expect(sanitizeForDocument('견적서')).toEqual({
-      text: '???',
-      replaced: 3,
-    });
+  test('el coreano se sustituye por ?', () => {
+    expect(sanitizeForDocument('견적서')).toEqual({ text: '???', replaced: 3 });
   });
 
   test('el signo menos y la flecha no están admitidos', () => {
@@ -59,6 +53,14 @@ describe('sanitizeForDocument', () => {
       const ch = String.fromCodePoint(cp);
       if (ch === ' ') continue;
       expect(sanitizeForDocument(`x${ch}x`).text).toBe(`x${ch}x`);
+    }
+  });
+
+  test('las dos tipografías de Inter tienen todo lo admitido', () => {
+    for (const file of ['Inter-Regular.ttf', 'Inter-SemiBold.ttf']) {
+      const have = fontCodePoints(`public/fonts/quotes/${file}`);
+      const missing = allowedCodePoints().filter((cp) => !have.has(cp));
+      expect(missing.map((cp) => cp.toString(16))).toEqual([]);
     }
   });
 });

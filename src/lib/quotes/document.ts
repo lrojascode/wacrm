@@ -138,8 +138,7 @@ function clip(text: string, max: number): string {
 export function buildQuoteDocument(
   quote: Quote,
   lines: QuoteLine[],
-  logo: QuoteDocument['logo'],
-  options?: { hangul?: boolean }
+  logo: QuoteDocument['logo']
 ): QuoteDocument {
   const settings = quote.doc_settings ?? {};
   const locale = settings.locale ?? 'en';
@@ -147,7 +146,7 @@ export function buildQuoteDocument(
   let replacedChars = 0;
   /** Texto de un solo renglón: sin saltos de línea. */
   const clean = (value: string | null | undefined, keepBreaks = false) => {
-    const { text, replaced } = sanitizeForDocument(value ?? '', options);
+    const { text, replaced } = sanitizeForDocument(value ?? '');
     replacedChars += replaced;
     return keepBreaks ? text : text.replace(/\n+/g, ' ').trim();
   };
@@ -226,7 +225,7 @@ export function buildQuoteDocument(
       const lineUnit = clean(l.unit);
       return {
         index: String(i + 1),
-        nameLines: wrapText(clean(l.name), 34, 2),
+        nameLines: wrapText(clean(l.name), 31, 2),
         detail: clip(
           [clean(l.sku), clean(l.description)].filter(Boolean).join(' · '),
           46

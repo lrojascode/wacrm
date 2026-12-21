@@ -1,4 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- Satori dibuja <img> con data URI. */
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { ImageResponse } from 'next/og';
 import type { CSSProperties, ReactNode } from 'react';
 
@@ -28,6 +31,31 @@ import {
 } from './document';
 import { PDF_PAGE_PX } from './limits';
 
+type FontOptions = NonNullable<
+  ConstructorParameters<typeof ImageResponse>[1]
+>['fonts'];
+
+let fontsPromise: Promise<NonNullable<FontOptions>> | null = null;
+
+/** Inter en regular (400) y semibold (declarada 700). Se lee una vez por proceso. */
+export function loadFonts(): Promise<NonNullable<FontOptions>> {
+  fontsPromise ??= (async () => {
+    const dir = join(process.cwd(), 'public/fonts/quotes');
+    const [regular, semibold] = await Promise.all([
+      readFile(join(dir, 'Inter-Regular.ttf')),
+      readFile(join(dir, 'Inter-SemiBold.ttf')),
+    ]);
+    return [
+      { name: 'Inter', data: regular, weight: 400, style: 'normal' },
+      { name: 'Inter', data: semibold, weight: 700, style: 'normal' },
+    ] as NonNullable<FontOptions>;
+  })().catch((error) => {
+    fontsPromise = null;
+    throw error;
+  });
+  return fontsPromise;
+}
+
 const INK = '#111827';
 const MUTED = '#6B7280';
 const BORDER = '#E5E7EB';
@@ -40,7 +68,7 @@ interface TextProps {
   size: number;
   children: string;
   width?: number;
-  weight?: 400 | 600 | 700;
+  weight?: 400 | 700;
   color?: string;
   align?: 'left' | 'right' | 'center';
   upper?: boolean;
@@ -73,6 +101,7 @@ function Text({
               : 'flex-start',
         fontSize: u(size),
         lineHeight: line ? `${u(line)}px` : undefined,
+        fontFamily: 'Inter',
         fontWeight: weight,
         color,
         whiteSpace: 'nowrap',
@@ -317,7 +346,7 @@ function Customer({ doc, u }: { doc: QuoteDocument; u: Scale }) {
           <Text u={u} size={18} color={MUTED} upper width={360} align="right">
             {doc.sellerLabel}
           </Text>
-          <Text u={u} size={22} weight={600} width={360} align="right">
+          <Text u={u} size={22} weight={700} width={360} align="right">
             {doc.sellerName}
           </Text>
         </div>
@@ -572,7 +601,11 @@ function QuotePage({
 }
 
 /** Un PNG por página. En formato image, exactamente uno. */
-export async function renderQuotePages(doc: QuoteDocument): Promise<Buffer[]> {
+export async function renderQuotePages(
+  doc: QuoteDocument,
+  options?: { fonts?: NonNullable<FontOptions> }
+): Promise<Buffer[]> {
+  const fonts = options?.fonts ?? (await loadFonts());
   const isPdf = doc.format === 'pdf';
   const scale = isPdf ? PDF_PAGE_PX.width / W : 1;
   const width = isPdf ? PDF_PAGE_PX.width : W;
@@ -591,7 +624,7 @@ export async function renderQuotePages(doc: QuoteDocument): Promise<Buffer[]> {
         width={width}
         height={height}
       />,
-      { width, height }
+      { width, height, fonts }
     );
     out.push(Buffer.from(await response.arrayBuffer()));
   }

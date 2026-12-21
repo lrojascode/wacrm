@@ -24,35 +24,19 @@ function range(from: number, to: number): number[] {
 }
 
 /** Puntos de código admitidos (sin el salto de línea). */
-export function allowedCodePoints(options?: { hangul?: boolean }): number[] {
-  const points = [
+export function allowedCodePoints(): number[] {
+  return [
     ...range(0x20, 0x7e),
     ...range(0xa1, 0xac),
     ...range(0xae, 0xff),
     ...range(0x100, 0x17f).filter((cp) => !LATIN_A_EXCLUDED.has(cp)),
     ...PUNCTUATION,
   ];
-  if (options?.hangul) {
-    points.push(...range(0xac00, 0xd7a3), ...range(0x3131, 0x318e), 0x20a9);
-  }
-  return points;
 }
 
-const cache = new Map<boolean, Set<number>>();
-function allowedSet(hangul: boolean): Set<number> {
-  let set = cache.get(hangul);
-  if (!set) {
-    set = new Set(allowedCodePoints({ hangul }));
-    cache.set(hangul, set);
-  }
-  return set;
-}
+const allowed = new Set(allowedCodePoints());
 
-export function sanitizeForDocument(
-  input: string,
-  options?: { hangul?: boolean }
-): Sanitized {
-  const allowed = allowedSet(options?.hangul === true);
+export function sanitizeForDocument(input: string): Sanitized {
   let replaced = 0;
   let text = input
     .normalize('NFC')
