@@ -60,6 +60,7 @@ const viewer = { role: 'viewer' } as const;
 const agent = { role: 'agent' } as const;
 const admin = { role: 'admin' } as const;
 const owner = { role: 'owner' } as const;
+const reports = { role: 'viewer', permission: 'reports.read' } as const;
 
 const uuid = () => crypto.randomUUID();
 const email = () => `t-route-${uuid()}@local.test`;
@@ -730,6 +731,19 @@ export const ROUTES: Record<string, RouteCase> = {
   'deals/loss-reasons/[id]#PATCH': {
     access: admin,
     call: byId((r) => r.lossReason(), { body: { allows_note: true } }),
+  },
+  // --- Informes
+  'reports/losses#GET': {
+    access: reports,
+    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+  },
+  'reports/losses/deals#GET': {
+    access: reports,
+    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+  },
+  'reports/losses/export#GET': {
+    access: reports,
+    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
   },
   'quick-replies#GET': { access: viewer },
   'quick-replies#POST': {
