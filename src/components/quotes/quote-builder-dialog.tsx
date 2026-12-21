@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink, Loader2, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -46,6 +46,9 @@ import type {
   Quote,
   QuoteLine,
 } from '@/lib/quotes/types';
+import { CLOCK } from '@/lib/i18n/date-locale';
+import { customerRun } from '@/lib/quotes/customer-run';
+import { matchProductsFromText } from '@/lib/quotes/match-products';
 import { createClient } from '@/lib/supabase/client';
 import type { Message } from '@/types';
 import {
@@ -61,6 +64,7 @@ import {
 import { QuoteFooter } from './quote-footer';
 import { QuoteLines } from './quote-lines';
 import { QuoteProductPicker } from './quote-product-picker';
+import { QuoteSourceStrip, type QuoteProposal } from './quote-source-strip';
 import { QuoteStepper } from './quote-stepper';
 import {
   QuoteValidityField,
@@ -87,6 +91,20 @@ export interface QuoteBuilderProps {
   onChanged?: () => void;
   /** Móvil: alto en px que la hoja tapa por abajo (0 cerrada o completa). */
   onCoverChange?: (px: number) => void;
+  /** Mensajes ya cargados en el hilo, para la franja y la propuesta. Sin ellos no hay franja. */
+  sourceMessages?: Message[];
+  /** «Cotizar desde este mensaje»: id del mensaje del cliente. */
+  fromMessageId?: string | null;
+  /** Ids de los mensajes que aportaron la propuesta, para resaltarlos; [] al quitarla o cerrar. */
+  onSourceChange?: (messageIds: string[]) => void;
+}
+
+/** Lo que se propuso desde un mensaje y todavía espera la respuesta sobre el borrador. */
+interface PendingProposal {
+  lines: BuilderLine[];
+  proposal: QuoteProposal;
+  /** Hora del mensaje elegido. */
+  time: string;
 }
 
 function PdfLoading() {
@@ -146,6 +164,9 @@ export function QuoteBuilderDialog({
   onSent,
   onChanged,
   onCoverChange,
+  sourceMessages,
+  fromMessageId,
+  onSourceChange,
 }: QuoteBuilderProps) {
   const t = useTranslations('Quotes.builder');
   const tErrors = useTranslations('Quotes.errors');
@@ -153,6 +174,7 @@ export function QuoteBuilderDialog({
   const tStatus = useTranslations('Quotes.status');
   const tList = useTranslations('Quotes.list');
   const locale = useLocale();
+  const format = useFormatter();
   const { user, accountRole, defaultCurrency, canEditSettings } = useAuth();
   const mobile = useMediaQuery(MOBILE_QUERY);
   const { products, loading: productsLoading } = useProducts({
@@ -163,6 +185,7 @@ export function QuoteBuilderDialog({
   });
   const titleId = useId();
   const bodyId = useId();
+  const bodyRef = useRef<HTMLDivElement>(null);
   const unitId = useId();
 
   const canEditPrices =
@@ -199,6 +222,11 @@ export function QuoteBuilderDialog({
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [sheet, setSheet] = useState<SnapHeight>('half');
+  const [proposal, setProposal] = useState<QuoteProposal | null>(null);
+  const [proposalNone, setProposalNone] = useState(false);
+  const [proposalCleared, setProposalCleared] = useState(false);
+  const [asking, setAsking] = useState<PendingProposal | null>(null);
+  const [stripExpanded, setStripExpanded] = useState(false);
   const [caption, setCaption] = useState('');
   const captionTouched = useRef(false);
   const idempotencyKey = useRef('');
@@ -310,6 +338,17 @@ export function QuoteBuilderDialog({
     };
   }, [open, sessionExpired, conversationId]);
 
+  // La racha del cliente: sale solo de los mensajes que el hilo ya tiene.
+  const run = useMemo(
+    () => customerRun(sourceMessages ?? [], fromMessageId ?? undefined),
+    [sourceMessages, fromMessageId]
+  );
+
+  const closeDialog = () => {
+    onSourceChange?.([]);
+    onOpenChange(false);
+  };
+
   const applyQuote = useCallback(
     (found: Quote, saved: QuoteLine[], catalog: Product[]) => {
       setQuote(found);
@@ -331,9 +370,48 @@ export function QuoteBuilderDialog({
     if (!fetched || applied.current || productsLoading || settingsLoading)
       return;
     applied.current = true;
+    // «Cotizar desde este mensaje»: solo al abrir sin una cotización pedida.
+    let proposed: PendingProposal | null = null;
+    if (quoteId === null && fromMessageId && run.length > 0) {
+      const currencyOfQuote = fetched.quote?.currency ?? defaultCurrency;
+      const matches = matchProductsFromText(
+        run.map((m) => ({ id: m.id, text: m.content_text ?? '' })),
+        products.filter((p) => p.is_active && p.currency === currencyOfQuote)
+      );
+      const proposedLines = matches.flatMap((match) => {
+        const product = products.find((p) => p.id === match.productId);
+        return product
+          ? [
+              {
+                ...lineFromProduct(product),
+                quantity: String(match.quantity),
+                proposed: true,
+              },
+            ]
+          : [];
+      });
+      if (proposedLines.length === 0) setProposalNone(true);
+      else {
+        const used = new Set(matches.flatMap((match) => match.messageIds));
+        const sources = run.filter((m) => used.has(m.id));
+        const anchor =
+          run.find((m) => m.id === fromMessageId) ?? run[run.length - 1];
+        proposed = {
+          lines: proposedLines,
+          proposal: {
+            messageIds: sources.map((m) => m.id),
+            count: sources.length,
+            from: sources[0].created_at,
+            to: sources[sources.length - 1].created_at,
+          },
+          time: format.dateTime(new Date(anchor.created_at), CLOCK),
+        };
+      }
+    }
     if (fetched.quote) {
       applyQuote(fetched.quote, fetched.lines, products);
       setContinuing(quoteId === null);
+      if (proposed) setAsking(proposed);
       // Una enviada, aceptada o anulada solo tiene el paso 3; una emitida,
       // si quien abre lo pide. El archivo que ya hay se ve sin llamar al servidor.
       const found = fetched.quote;
@@ -358,6 +436,12 @@ export function QuoteBuilderDialog({
     } else {
       setValidityUnit(settings.validity_unit);
       setValidityAmount(String(settings.validity_amount));
+      if (proposed) {
+        setLines(proposed.lines);
+        setProposal(proposed.proposal);
+        setDirty(true);
+        onSourceChange?.(proposed.proposal.messageIds);
+      }
     }
     setReady(true);
   }, [
@@ -370,6 +454,11 @@ export function QuoteBuilderDialog({
     startAt,
     applyQuote,
     buildCaption,
+    run,
+    fromMessageId,
+    defaultCurrency,
+    format,
+    onSourceChange,
   ]);
 
   const currency = quote?.currency ?? defaultCurrency;
@@ -428,6 +517,7 @@ export function QuoteBuilderDialog({
   );
 
   const edit = () => {
+    setProposalCleared(false);
     setDirty(true);
     setError(null);
   };
@@ -451,8 +541,11 @@ export function QuoteBuilderDialog({
 
   const changeLine = (key: string, patch: Partial<BuilderLine>) => {
     edit();
+    // Tocar una línea la quita de lo propuesto.
     setLines((current) =>
-      current.map((line) => (line.key === key ? { ...line, ...patch } : line))
+      current.map((line) =>
+        line.key === key ? { ...line, ...patch, proposed: false } : line
+      )
     );
   };
 
@@ -470,6 +563,9 @@ export function QuoteBuilderDialog({
     setValidityUnit(settings.validity_unit);
     setValidityAmount(String(settings.validity_amount));
     setContinuing(false);
+    setProposal(null);
+    setProposalNone(false);
+    onSourceChange?.([]);
     setDirty(false);
     setError(null);
     setFileUrl(null);
@@ -480,7 +576,29 @@ export function QuoteBuilderDialog({
     setStep(1);
   };
 
+  const keepDraft = () => setAsking(null);
+
+  const replaceDraft = () => {
+    if (!asking) return;
+    // El borrador conserva su id: el próximo guardado es un PUT sobre él.
+    setLines(asking.lines);
+    setProposal(asking.proposal);
+    setContinuing(false);
+    setDirty(true);
+    setAsking(null);
+    onSourceChange?.(asking.proposal.messageIds);
+  };
+
+  const clearProposal = () => {
+    setLines((current) => current.filter((line) => !line.proposed));
+    setProposal(null);
+    setProposalCleared(true);
+    onSourceChange?.([]);
+    bodyRef.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+  };
+
   const goTo = (target: number) => {
+    if (asking) return;
     if (target === 3) {
       void preview();
       return;
@@ -493,7 +611,7 @@ export function QuoteBuilderDialog({
   const requestClose = () => {
     if (busy) return;
     if (dirty) setConfirmDiscard(true);
-    else onOpenChange(false);
+    else closeDialog();
   };
 
   const errorText = (code: string | null | undefined, detail = '') =>
@@ -653,7 +771,7 @@ export function QuoteBuilderDialog({
         toast.success(t('sent'));
         if (result?.message) onSent?.(result.message as Message);
         onChanged?.();
-        onOpenChange(false);
+        closeDialog();
         return;
       }
       const code = failureCode(response, result);
@@ -722,6 +840,8 @@ export function QuoteBuilderDialog({
             }
           : undefined
         : previewButton;
+  const asked = <T extends { disabled: boolean }>(button: T): T =>
+    asking ? { ...button, disabled: true } : button;
   const secondary =
     step === 3 &&
     quote &&
@@ -801,67 +921,89 @@ export function QuoteBuilderDialog({
     </div>
   );
 
+  const contactName =
+    (contact.name ?? '').trim().split(/\s+/)[0] || t('customer');
+  // A media altura solo queda el aviso de propuesta.
+  const showStrip = !compact || proposal !== null;
+
   const productsBlock = (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <div className="min-w-0 space-y-3">
-        {continuing && (
-          <div
-            role="status"
-            className="bg-muted/60 flex flex-wrap items-center justify-between gap-2 rounded-lg p-2 text-sm"
-          >
-            <span>{t('continuing')}</span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={startOver}
-            >
-              {t('startOver')}
-            </Button>
-          </div>
-        )}
-        <QuoteProductPicker
-          products={products}
-          currency={currency}
-          lines={lines}
-          disabled={busy || locked || atLineLimit}
-          loading={productsLoading}
-          autoFocus={!mobile}
-          canAddCustom={canEditPrices}
-          canEditSettings={canEditSettings}
-          onPick={pick}
-          onAddCustom={() => {
-            edit();
-            setLines((current) => [...current, customLine()]);
-          }}
+    <div className="space-y-3">
+      {showStrip && (
+        <QuoteSourceStrip
+          run={run}
+          contactName={contactName}
+          proposal={proposal}
+          expanded={stripExpanded}
+          onToggle={() => setStripExpanded((open) => !open)}
+          onClear={clearProposal}
         />
-      </div>
-      <div className="min-w-0 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-medium">{t('lines')}</h3>
-          {!showDiscount && (
-            <button
-              type="button"
-              onClick={() => goTo(2)}
-              className="text-primary text-sm underline underline-offset-2 pointer-coarse:min-h-11"
+      )}
+      {proposalNone && lines.length === 0 && (
+        <p role="status" className="bg-muted/60 rounded-lg p-2 text-sm">
+          {t('proposalNone')}
+        </p>
+      )}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="min-w-0 space-y-3">
+          {continuing && (
+            <div
+              role="status"
+              className="bg-muted/60 flex flex-wrap items-center justify-between gap-2 rounded-lg p-2 text-sm"
             >
-              {t('adjustLink')}
-            </button>
+              <span>{t('continuing')}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={startOver}
+              >
+                {t('startOver')}
+              </Button>
+            </div>
           )}
+          <QuoteProductPicker
+            products={products}
+            currency={currency}
+            lines={lines}
+            disabled={busy || locked || atLineLimit}
+            loading={productsLoading}
+            autoFocus={!mobile}
+            canAddCustom={canEditPrices}
+            canEditSettings={canEditSettings}
+            onPick={pick}
+            onAddCustom={() => {
+              edit();
+              setLines((current) => [...current, customLine()]);
+            }}
+          />
         </div>
-        {settings.format === 'image' && lines.length > MAX_IMAGE_LINES && (
-          <p role="status" className="text-warning text-sm">
-            {t('tooManyForImage')}
-          </p>
-        )}
-        <QuoteLines
-          lines={lines}
-          canEditPrices={canEditPrices}
-          currency={currency}
-          lineTotals={totals.lineTotals}
-          onChange={changeLine}
-          onRemove={removeLine}
-        />
+        <div className="min-w-0 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-medium">{t('lines')}</h3>
+            {!showDiscount && (
+              <button
+                type="button"
+                onClick={() => goTo(2)}
+                className="text-primary text-sm underline underline-offset-2 pointer-coarse:min-h-11"
+              >
+                {t('adjustLink')}
+              </button>
+            )}
+          </div>
+          {settings.format === 'image' && lines.length > MAX_IMAGE_LINES && (
+            <p role="status" className="text-warning text-sm">
+              {t('tooManyForImage')}
+            </p>
+          )}
+          <QuoteLines
+            lines={lines}
+            canEditPrices={canEditPrices}
+            currency={currency}
+            lineTotals={totals.lineTotals}
+            onChange={changeLine}
+            onRemove={removeLine}
+          />
+        </div>
       </div>
     </div>
   );
@@ -1095,7 +1237,7 @@ export function QuoteBuilderDialog({
               variant="outline"
               size="sm"
               onClick={() => {
-                onOpenChange(false);
+                closeDialog();
                 onOpenTemplates();
               }}
               className="pointer-coarse:min-h-11"
@@ -1105,6 +1247,46 @@ export function QuoteBuilderDialog({
           )}
         </div>
       )}
+    </div>
+  );
+
+  const askingBlock = asking && (
+    <div className="space-y-3">
+      <p className="font-medium">{t('replaceDraftTitle')}</p>
+      <p className="text-muted-foreground text-sm">
+        {t('replaceDraftBody', { time: asking.time })}
+      </p>
+      <div
+        className={cn(
+          'flex gap-2',
+          mobile ? 'flex-col' : 'flex-row flex-wrap justify-end'
+        )}
+      >
+        <Button
+          type="button"
+          variant="outline"
+          onClick={closeDialog}
+          className="pointer-coarse:min-h-11"
+        >
+          {t('cancel')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          autoFocus
+          onClick={keepDraft}
+          className="pointer-coarse:min-h-11"
+        >
+          {t('keepDraft')}
+        </Button>
+        <Button
+          type="button"
+          onClick={replaceDraft}
+          className="pointer-coarse:min-h-11"
+        >
+          {t('replaceDraft')}
+        </Button>
+      </div>
     </div>
   );
 
@@ -1123,7 +1305,13 @@ export function QuoteBuilderDialog({
           {error}
         </p>
       )}
-      {step === 1 ? productsBlock : step === 2 ? adjustBlock : reviewBlock}
+      {asking
+        ? askingBlock
+        : step === 1
+          ? productsBlock
+          : step === 2
+            ? adjustBlock
+            : reviewBlock}
     </>
   );
 
@@ -1149,7 +1337,7 @@ export function QuoteBuilderDialog({
           variant="destructive"
           onClick={() => {
             setConfirmDiscard(false);
-            onOpenChange(false);
+            closeDialog();
           }}
         >
           {t('discard')}
@@ -1170,11 +1358,14 @@ export function QuoteBuilderDialog({
       className="flex min-h-0 flex-1 flex-col gap-3"
     >
       {header}
-      <div id={bodyId} className="min-h-0 flex-1 overflow-y-auto">
+      <div id={bodyId} ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto">
         {body}
       </div>
       <p aria-live="polite" className="sr-only">
         {announce}
+      </p>
+      <p aria-live="polite" className="sr-only">
+        {proposalCleared ? t('proposalCleared') : ''}
       </p>
       <p
         aria-live="polite"
@@ -1204,9 +1395,9 @@ export function QuoteBuilderDialog({
         compact={compact}
         iconSave={mobile}
         busy={busy}
-        saveDisabled={invalid || locked || !ready || step === 3}
+        saveDisabled={invalid || locked || !ready || step === 3 || !!asking}
         onSaveDraft={() => void saveDraft()}
-        primary={primary}
+        primary={primary && asked(primary)}
         secondary={secondary}
         replacement={discardBlock}
       />

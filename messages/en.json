@@ -795,7 +795,8 @@
       "copyFailed": "Copy failed",
       "toolbar": "Message actions",
       "reactionWait": "Wait for the message to finish sending.",
-      "reactionFailed": "The reaction could not be saved."
+      "reactionFailed": "The reaction could not be saved.",
+      "quoteFromMessage": "Quote from this message"
     },
     "replyQuote": {
       "photo": "[Photo]",
@@ -4434,7 +4435,24 @@
       "send": "Send",
       "sending": "Sending…",
       "retry": "Retry",
-      "sent": "Quote sent"
+      "sent": "Quote sent",
+      "customerAsked": "What {name} asked at {time}",
+      "customerAskedMany": "What {name} asked ({count} messages)",
+      "showMore": "Show more",
+      "showLess": "Show less",
+      "proposedFromOne": "Proposed from {name}'s message ({time}).",
+      "proposedFromMany": "Proposed from {count} messages from {name} ({from}–{to}).",
+      "proposedReview": "Check products and quantities before the preview.",
+      "clearProposal": "Remove proposal",
+      "proposedBadge": "Proposed",
+      "proposalNone": "No products found in this message. Search for them below.",
+      "proposalCleared": "Proposal removed.",
+      "replaceDraftTitle": "You already have a draft in this chat",
+      "replaceDraftBody": "Replace it with what the customer asked at {time}?",
+      "keepDraft": "Keep the draft",
+      "replaceDraft": "Replace the draft",
+      "cancel": "Cancel",
+      "customer": "the customer"
     },
     "errors": {
       "quote_invalid_validity": "Validity must be between 1 and 365 days or between 1 and 720 hours.",

@@ -795,7 +795,8 @@
       "copyFailed": "Error al copiar",
       "toolbar": "Acciones del mensaje",
       "reactionWait": "Espera a que el mensaje termine de enviarse.",
-      "reactionFailed": "No se pudo guardar la reacción."
+      "reactionFailed": "No se pudo guardar la reacción.",
+      "quoteFromMessage": "Cotizar desde este mensaje"
     },
     "replyQuote": {
       "photo": "[Foto]",
@@ -4434,7 +4435,24 @@
       "send": "Enviar",
       "sending": "Enviando…",
       "retry": "Reintentar",
-      "sent": "Cotización enviada"
+      "sent": "Cotización enviada",
+      "customerAsked": "Lo que pidió {name} a las {time}",
+      "customerAskedMany": "Lo que pidió {name} ({count} mensajes)",
+      "showMore": "Ver más",
+      "showLess": "Ver menos",
+      "proposedFromOne": "Propuesto desde el mensaje de {name} ({time}).",
+      "proposedFromMany": "Propuesto desde {count} mensajes de {name} ({from}–{to}).",
+      "proposedReview": "Revisa productos y cantidades antes de la vista previa.",
+      "clearProposal": "Quitar propuesta",
+      "proposedBadge": "Propuesto",
+      "proposalNone": "No encontré productos en este mensaje. Búscalos abajo.",
+      "proposalCleared": "Propuesta quitada.",
+      "replaceDraftTitle": "Ya tienes un borrador en este chat",
+      "replaceDraftBody": "¿Lo sustituyes por lo que pidió el cliente a las {time}?",
+      "keepDraft": "Seguir con el borrador",
+      "replaceDraft": "Sustituir el borrador",
+      "cancel": "Cancelar",
+      "customer": "el cliente"
     },
     "errors": {
       "quote_invalid_validity": "La vigencia debe estar entre 1 y 365 días o entre 1 y 720 horas.",

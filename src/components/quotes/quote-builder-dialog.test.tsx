@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderEs, type DbCall } from '@/components/contacts/testing';
+import type { Message } from '@/types';
 import {
   DEFAULT_QUOTE_SETTINGS,
   type Product,
@@ -1088,4 +1089,234 @@ it('una emitida sí deja editar la vigencia y volver al paso 1', async () => {
   openReview();
   expect(await screen.findByLabelText('Cantidad de la vigencia')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Editar' })).toBeTruthy();
+});
+
+// ── PR 5b: franja y propuesta ────────────────────────────────────────────
+const said = (id: string, text: string, at: string): Message =>
+  ({
+    id,
+    conversation_id: 'c1',
+    sender_type: 'customer',
+    content_type: 'text',
+    content_text: text,
+    created_at: at,
+    status: 'delivered',
+  }) as Message;
+// Lima es UTC-5: 15:05Z son las 10:05.
+const asked = [
+  said('m1', 'quiero 2 polos basicos M', '2026-12-21T15:05:00Z'),
+  said('m2', 'y una gorra', '2026-12-21T15:09:00Z'),
+];
+const onSourceChange = vi.fn();
+const fromMessage = (
+  props: Partial<React.ComponentProps<typeof QuoteBuilderDialog>> = {}
+) =>
+  open({
+    sourceMessages: asked,
+    fromMessageId: 'm2',
+    onSourceChange,
+    ...props,
+  });
+const badges = () => screen.queryAllByText('Propuesto');
+const savedDraft = (call: DbCall) => {
+  if (call.table === 'quotes')
+    return {
+      data: [
+        {
+          id: 'q9',
+          status: 'draft',
+          currency: 'PEN',
+          note: null,
+          discount_type: 'none',
+          discount_value: 0,
+          validity_unit: 'days',
+          validity_amount: 7,
+        },
+      ],
+    };
+  if (call.table === 'quote_lines')
+    return {
+      data: [
+        {
+          id: 'l1',
+          quote_id: 'q9',
+          position: 1,
+          product_id: 'p2',
+          name: 'Gorra',
+          sku: null,
+          description: null,
+          unit: '',
+          quantity: 3,
+          list_price: 15,
+          unit_price: 15,
+          line_total: 45,
+        },
+      ],
+    };
+  return undefined;
+};
+
+it('desde un mensaje propone la racha y marca las líneas', async () => {
+  fromMessage();
+  expect(
+    await screen.findByText('Propuesto desde 2 mensajes de Ana (10:05–10:09).')
+  ).toBeTruthy();
+  expect(qty('Polo básico M')).toHaveValue('2');
+  expect(qty('Gorra')).toHaveValue('1');
+  expect(badges()).toHaveLength(2);
+  expect(onSourceChange).toHaveBeenCalledWith(['m1', 'm2']);
+  // Todo salió de lo que ya estaba cargado: ninguna petición nueva.
+  expect(fetchMock).not.toHaveBeenCalled();
+  // Una propuesta sin tocar cuenta como cambio.
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  expect(screen.getByText('¿Descartar los cambios?')).toBeTruthy();
+});
+
+it('tocar una línea le quita la marca', async () => {
+  fromMessage();
+  await screen.findByText(/Propuesto desde 2 mensajes/);
+  fireEvent.change(qty('Gorra'), { target: { value: '2' } });
+  expect(badges()).toHaveLength(1);
+  fireEvent.click(screen.getByLabelText('Añadir uno de Polo básico M'));
+  expect(badges()).toHaveLength(0);
+});
+
+it('Quitar propuesta deja solo lo tocado o añadido y devuelve el foco al buscador', async () => {
+  fromMessage();
+  await screen.findByText(/Propuesto desde 2 mensajes/);
+  fireEvent.change(qty('Polo básico M'), { target: { value: '5' } });
+  onSourceChange.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar propuesta' }));
+  expect(qty('Polo básico M')).toHaveValue('5');
+  expect(screen.queryByLabelText('Cantidad Gorra')).toBeNull();
+  expect(screen.queryByText(/Propuesto desde/)).toBeNull();
+  expect(screen.getByText('Propuesta quitada.')).toBeTruthy();
+  expect(screen.getByRole('combobox')).toHaveFocus();
+  expect(onSourceChange).toHaveBeenCalledWith([]);
+});
+
+it('un mensaje sin productos avisa y deja el formulario vacío', async () => {
+  fromMessage({
+    sourceMessages: [said('m3', 'hola, buenas tardes', '2026-12-21T15:11:00Z')],
+    fromMessageId: 'm3',
+  });
+  expect(
+    await screen.findByText(
+      'No encontré productos en este mensaje. Búscalos abajo.'
+    )
+  ).toBeTruthy();
+  expect(screen.queryByLabelText(/^Cantidad /)).toBeNull();
+  expect(onSourceChange).not.toHaveBeenCalledWith(
+    expect.arrayContaining(['m3'])
+  );
+});
+
+it('con borrador previo pregunta y Cancelar cierra', async () => {
+  db.answer = savedDraft;
+  fromMessage();
+  expect(
+    await screen.findByText('Ya tienes un borrador en este chat')
+  ).toBeTruthy();
+  expect(
+    screen.getByText('¿Lo sustituyes por lo que pidió el cliente a las 10:09?')
+  ).toBeTruthy();
+  // Solo se ve la pregunta, no el formulario.
+  expect(screen.queryByRole('combobox')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(onOpenChange).toHaveBeenCalledWith(false);
+});
+
+it('con borrador previo, Seguir con el borrador lo carga sin propuesta', async () => {
+  db.answer = savedDraft;
+  fromMessage();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Seguir con el borrador' })
+  );
+  expect(qty('Gorra')).toHaveValue('3');
+  expect(screen.queryByLabelText('Cantidad Polo básico M')).toBeNull();
+  expect(badges()).toHaveLength(0);
+  expect(screen.queryByText(/Propuesto desde/)).toBeNull();
+  expect(onSourceChange).not.toHaveBeenCalledWith(['m1', 'm2']);
+});
+
+it('con borrador previo, Sustituir conserva el id y guarda con PUT sin la marca', async () => {
+  db.answer = savedDraft;
+  fromMessage();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Sustituir el borrador' })
+  );
+  expect(qty('Polo básico M')).toHaveValue('2');
+  expect(screen.queryByLabelText('Cantidad Gorra')).toBeTruthy();
+  expect(qty('Gorra')).toHaveValue('1');
+  expect(onSourceChange).toHaveBeenCalledWith(['m1', 'm2']);
+  fetchMock.mockResolvedValue(
+    Response.json({ quote: { id: 'q9', status: 'draft' }, lines: [] })
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/quotes/q9');
+  const init = fetchMock.mock.calls[0][1] as RequestInit;
+  expect(init.method).toBe('PUT');
+  // La marca vive solo en el navegador.
+  expect(init.body as string).not.toContain('proposed');
+  expect(JSON.parse(init.body as string).lines).toEqual([
+    { product_id: 'p1', quantity: '2', unit_price: null },
+    { product_id: 'p2', quantity: '1', unit_price: null },
+  ]);
+});
+
+it('la propuesta no viaja al servidor al crear', async () => {
+  fromMessage();
+  await screen.findByText(/Propuesto desde 2 mensajes/);
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/quotes');
+  expect((fetchMock.mock.calls[0][1] as RequestInit).body).not.toContain(
+    'proposed'
+  );
+});
+
+it('cerrar llama a onSourceChange([])', async () => {
+  fromMessage();
+  await screen.findByText(/Propuesto desde 2 mensajes/);
+  onSourceChange.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+  expect(onOpenChange).toHaveBeenCalledWith(false);
+  expect(onSourceChange).toHaveBeenLastCalledWith([]);
+});
+
+it('sin mensaje elegido muestra la franja pero no propone', async () => {
+  open({ sourceMessages: asked, onSourceChange });
+  const group = await screen.findByRole('group', {
+    name: 'Lo que pidió Ana (2 mensajes)',
+  });
+  expect(group).toHaveTextContent('quiero 2 polos basicos M');
+  expect(screen.queryByLabelText(/^Cantidad /)).toBeNull();
+  expect(badges()).toHaveLength(0);
+});
+
+it('sin sourceMessages no hay franja ni propuesta', async () => {
+  open({ fromMessageId: 'm2' });
+  await option(/Gorra/);
+  expect(screen.queryByText(/Lo que pidió/)).toBeNull();
+  expect(screen.queryByText(/Propuesto desde/)).toBeNull();
+  expect(screen.queryByLabelText(/^Cantidad /)).toBeNull();
+});
+
+it('a media altura no hay franja, pero sí el aviso de propuesta', async () => {
+  media.mobile = true;
+  fromMessage();
+  expect(
+    await screen.findByText(/Propuesto desde 2 mensajes de Ana/)
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Quitar propuesta' })).toBeTruthy();
+  expect(screen.queryByText(/Lo que pidió/)).toBeNull();
+});
+
+it('a media altura sin propuesta no se pinta la franja', async () => {
+  media.mobile = true;
+  open({ sourceMessages: asked, onSourceChange });
+  await option(/Gorra/);
+  expect(screen.queryByText(/Lo que pidió/)).toBeNull();
 });

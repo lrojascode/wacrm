@@ -452,7 +452,15 @@ export function MessageThread({
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [quoteBuilder, setQuoteBuilder] = useState<{
     quoteId: string | null;
+    fromMessageId: string | null;
   } | null>(null);
+  // Messages that gave the open quote its proposed lines: ringed in the thread.
+  const [quoteSourceIds, setQuoteSourceIds] = useState<string[]>([]);
+  const openQuoteFromMessage = useCallback(
+    (message: Message) =>
+      setQuoteBuilder({ quoteId: null, fromMessageId: message.id }),
+    []
+  );
   // Mobile: pixels the half-height quote sheet covers at the bottom.
   const [sheetCover, setSheetCover] = useState(0);
   const hadCover = useRef(false);
@@ -1313,6 +1321,8 @@ export function MessageThread({
                 reactions={reactions.get(message.id)}
                 userId={user?.id}
                 tabStop={message.id === tabStop}
+                onQuote={contact && canWrite ? openQuoteFromMessage : undefined}
+                highlighted={quoteSourceIds.includes(message.id)}
                 onReply={handleStartReply}
                 onReact={react}
                 onRetry={canReply ? retrySend : undefined}
@@ -1347,6 +1357,9 @@ export function MessageThread({
     retrySend,
     editSend,
     discardSend,
+    canWrite,
+    openQuoteFromMessage,
+    quoteSourceIds,
   ]);
 
   /** One Tab stop for the thread: up and down between messages, sideways
@@ -1950,7 +1963,7 @@ export function MessageThread({
           onOpenTemplates={handleOpenTemplates}
           onOpenQuote={
             contact && canWrite
-              ? () => setQuoteBuilder({ quoteId: null })
+              ? () => setQuoteBuilder({ quoteId: null, fromMessageId: null })
               : undefined
           }
           onSchedule={
@@ -2075,6 +2088,9 @@ export function MessageThread({
           conversationId={conversationId}
           contact={contact}
           quoteId={quoteBuilder.quoteId}
+          sourceMessages={messages}
+          fromMessageId={quoteBuilder.fromMessageId}
+          onSourceChange={setQuoteSourceIds}
           sessionExpired={sessionExpired}
           onOpenTemplates={handleOpenTemplates}
           onSent={handleOwnMessage}
@@ -2083,6 +2099,7 @@ export function MessageThread({
             if (!open) {
               setQuoteBuilder(null);
               setSheetCover(0);
+              setQuoteSourceIds([]);
             }
           }}
         />
@@ -2103,6 +2120,9 @@ interface MessageRowProps {
   reactions?: MessageReaction[];
   userId?: string;
   tabStop: boolean;
+  /** Only given when this person can write: quotes from a customer's text. */
+  onQuote?: (message: Message) => void;
+  highlighted?: boolean;
   onReply: (message: Message) => void;
   onReact: (messageId: string, emoji: string) => void;
   onRetry?: (message: OutgoingMessage) => void;
@@ -2123,6 +2143,8 @@ const MessageRow = memo(function MessageRow({
   reactions,
   userId,
   tabStop,
+  onQuote,
+  highlighted,
   onReply,
   onReact,
   onRetry,
@@ -2160,6 +2182,14 @@ const MessageRow = memo(function MessageRow({
       tabStop={tabStop}
       labelledBy={`${ad ? `ad-${message.id} ` : ''}author-${message.id} content-${message.id}`}
       onReply={() => onReply(message)}
+      onQuote={
+        onQuote &&
+        message.sender_type === 'customer' &&
+        message.content_text?.trim()
+          ? () => onQuote(message)
+          : undefined
+      }
+      highlighted={highlighted}
       onReact={(emoji) => {
         if (emoji) onReact(message.id, emoji);
       }}

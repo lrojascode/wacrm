@@ -511,7 +511,8 @@
       "copyFailed": "복사 실패",
       "toolbar": "메시지 작업",
       "reactionWait": "메시지 전송이 끝날 때까지 기다리세요.",
-      "reactionFailed": "반응을 저장하지 못했습니다."
+      "reactionFailed": "반응을 저장하지 못했습니다.",
+      "quoteFromMessage": "이 메시지로 견적 작성"
     },
     "replyQuote": {
       "photo": "[사진]",
@@ -4434,7 +4435,24 @@
       "send": "전송",
       "sending": "전송 중…",
       "retry": "다시 시도",
-      "sent": "견적서를 전송했습니다"
+      "sent": "견적서를 전송했습니다",
+      "customerAsked": "{name}님이 {time}에 요청한 내용",
+      "customerAskedMany": "{name}님이 요청한 내용(메시지 {count}개)",
+      "showMore": "더 보기",
+      "showLess": "접기",
+      "proposedFromOne": "{name}님의 메시지({time})에서 제안했습니다.",
+      "proposedFromMany": "{name}님의 메시지 {count}개({from}–{to})에서 제안했습니다.",
+      "proposedReview": "미리 보기 전에 상품과 수량을 확인하세요.",
+      "clearProposal": "제안 지우기",
+      "proposedBadge": "제안됨",
+      "proposalNone": "이 메시지에서 상품을 찾지 못했습니다. 아래에서 검색하세요.",
+      "proposalCleared": "제안을 지웠습니다.",
+      "replaceDraftTitle": "이 채팅에 이미 임시 저장본이 있습니다",
+      "replaceDraftBody": "고객이 {time}에 요청한 내용으로 바꿀까요?",
+      "keepDraft": "임시 저장본 계속",
+      "replaceDraft": "임시 저장본 바꾸기",
+      "cancel": "취소",
+      "customer": "고객"
     },
     "errors": {
       "quote_invalid_validity": "유효 기간은 1~365일 또는 1~720시간이어야 합니다.",

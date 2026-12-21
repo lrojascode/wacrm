@@ -1,15 +1,27 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Message } from '@/types';
 import { MessageActions } from './message-actions';
 
 vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: { emoji?: string }) => values?.emoji ?? key,
+  useTranslations: () => (key: string, values?: { emoji?: string }) =>
+    values?.emoji ?? key,
 }));
 
 const message = {
-  id: 'm', conversation_id: 'A', sender_type: 'customer', content_type: 'text',
-  content_text: 'hola', status: 'delivered', created_at: '2026-12-16T12:00:00Z',
+  id: 'm',
+  conversation_id: 'A',
+  sender_type: 'customer',
+  content_type: 'text',
+  content_text: 'hola',
+  status: 'delivered',
+  created_at: '2026-12-16T12:00:00Z',
 } as Message;
 const onReply = vi.fn();
 const onReact = vi.fn();
@@ -18,7 +30,12 @@ const onOpen = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   render(
-    <MessageActions message={message} onReply={onReply} onReact={onReact} tabStop>
+    <MessageActions
+      message={message}
+      onReply={onReply}
+      onReact={onReact}
+      tabStop
+    >
       <button onClick={onOpen}>burbuja</button>
       <img alt="foto" />
     </MessageActions>
@@ -26,8 +43,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const finger = { pointerType: 'touch', isPrimary: true, clientX: 50, clientY: 50 };
-const hold = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const finger = {
+  pointerType: 'touch',
+  isPrimary: true,
+  clientX: 50,
+  clientY: 50,
+};
+const hold = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
 const sheet = () => screen.queryByRole('menu');
 
 it('the toolbar takes no taps while it cannot be seen (MOB-001)', () => {
@@ -36,7 +61,9 @@ it('the toolbar takes no taps while it cannot be seen (MOB-001)', () => {
   // Every state that shows it gives the taps back.
   for (const name of toolbar.classList)
     if (name.endsWith(':opacity-100'))
-      expect(toolbar).toHaveClass(name.replace('opacity-100', 'pointer-events-auto'));
+      expect(toolbar).toHaveClass(
+        name.replace('opacity-100', 'pointer-events-auto')
+      );
 });
 
 it('touch and hold opens reply, react and copy', async () => {
@@ -63,11 +90,20 @@ it('reacts from the sheet', async () => {
 });
 
 it.each([
-  ['scrolling', 'burbuja', (node: Element) => fireEvent.pointerMove(node, { ...finger, clientY: 80 })],
-  ['a short tap', 'burbuja', (node: Element) => fireEvent.pointerUp(node, finger)],
+  [
+    'scrolling',
+    'burbuja',
+    (node: Element) => fireEvent.pointerMove(node, { ...finger, clientY: 80 }),
+  ],
+  [
+    'a short tap',
+    'burbuja',
+    (node: Element) => fireEvent.pointerUp(node, finger),
+  ],
   ['holding a photo, which has the system menu', 'foto', () => {}],
 ])('%s opens nothing', async (_name, target, move) => {
-  const node = target === 'foto' ? screen.getByAltText('foto') : screen.getByText(target);
+  const node =
+    target === 'foto' ? screen.getByAltText('foto') : screen.getByText(target);
   fireEvent.pointerDown(node, finger);
   move(node);
   await hold(1000);
@@ -76,6 +112,68 @@ it.each([
 
 it('is one stop for Tab: its buttons are reached with the arrows (A11Y-014)', () => {
   expect(screen.getByRole('article')).toHaveAttribute('tabindex', '0');
-  for (const button of document.querySelectorAll('[data-message-toolbar] button'))
+  for (const button of document.querySelectorAll(
+    '[data-message-toolbar] button'
+  ))
     expect(button).toHaveAttribute('tabindex', '-1');
+});
+
+function renderQuotable(props: {
+  onQuote?: () => void;
+  highlighted?: boolean;
+}) {
+  cleanup();
+  return render(
+    <MessageActions
+      message={message}
+      onReply={onReply}
+      onReact={onReact}
+      tabStop
+      {...props}
+    >
+      <button>burbuja</button>
+    </MessageActions>
+  );
+}
+
+it('sin onQuote no hay botón para cotizar', async () => {
+  expect(screen.queryByRole('button', { name: 'quoteFromMessage' })).toBeNull();
+  fireEvent.pointerDown(screen.getByText('burbuja'), finger);
+  await hold(500);
+  expect(
+    screen.queryByRole('menuitem', { name: 'quoteFromMessage' })
+  ).toBeNull();
+});
+
+it('con onQuote, el botón de la barra y la entrada de la hoja lo llaman', async () => {
+  const onQuote = vi.fn();
+  renderQuotable({ onQuote });
+  const toolbarButtons = [
+    ...document.querySelectorAll('[data-message-toolbar] button'),
+  ];
+  const button = screen.getByRole('button', { name: 'quoteFromMessage' });
+  // Va detrás de «Copiar» y se alcanza con las flechas, no con Tab.
+  expect(toolbarButtons.at(-1)).toBe(button);
+  expect(toolbarButtons.at(-2)).toHaveAttribute('aria-label', 'copyText');
+  expect(button).toHaveAttribute('tabindex', '-1');
+  expect(button).toHaveAttribute('title', 'quoteFromMessage');
+  fireEvent.click(button);
+  expect(onQuote).toHaveBeenCalledTimes(1);
+
+  fireEvent.pointerDown(screen.getByText('burbuja'), finger);
+  await hold(500);
+  const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+  expect(items.slice(-2)).toEqual(['copyText', 'quoteFromMessage']);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'quoteFromMessage' }));
+  expect(onQuote).toHaveBeenCalledTimes(2);
+});
+
+it('highlighted marca la burbuja', () => {
+  renderQuotable({ highlighted: true });
+  expect(document.querySelector('.group\\/actions')).toHaveClass(
+    'ring-2',
+    'ring-primary/50'
+  );
+  renderQuotable({});
+  expect(document.querySelector('.group\\/actions')).not.toHaveClass('ring-2');
 });
