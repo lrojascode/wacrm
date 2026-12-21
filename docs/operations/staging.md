@@ -100,8 +100,9 @@ Sin `--force`: cada PR va a su propia rama.
    es la mezcla del PR con `main` que calcula GitHub; si el PR tiene conflictos no existe y hay que actualizarlo
    primero. Si el PR cambia después, se vuelve a crear la rama: `git push origin --delete staging-pr-<n>` y
    repetir.
-3. Coolify → `wacrm-staging` → *Git Source* → rama `staging-pr-<n>` → guardar → *Deploy*.
-4. Al cerrar el PR: volver a poner la rama `staging` en Coolify, *Deploy*, y `git push origin --delete
+3. Coolify → `wacrm-staging` → *Git Source* → campo *Branch* = `staging-pr-<n>` → *Save changes* → *Redeploy*
+   (se llama *Deploy* si la aplicación está parada). En *Deployment Logs* el despliegue muestra la rama.
+4. Al cerrar el PR: volver a poner la rama `staging` en Coolify, *Redeploy*, y `git push origin --delete
    staging-pr-<n>`.
 
 Para poner `staging` al día con `main`: `git push origin origin/main:refs/heads/staging` (avanza sin forzar,
