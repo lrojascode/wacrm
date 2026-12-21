@@ -560,27 +560,30 @@ function QuotePage({
       {lineIndexes.map((i) => (
         <Row key={i} doc={doc} index={i} u={u} />
       ))}
-      {last ? (
-        <>
-          <Totals doc={doc} u={u} />
-          <Note doc={doc} u={u} />
-          {isPdf ? (
-            <Footer
-              doc={doc}
-              u={u}
-              style={{
-                position: 'absolute',
-                left: u(PAD),
-                bottom: u(PAD + PAGE_LABEL_H),
-                marginTop: 0,
-                width: u(W - 2 * PAD),
-              }}
-            />
-          ) : (
-            <Footer doc={doc} u={u} />
-          )}
-        </>
-      ) : null}
+      {/* Lista con claves y no fragmento: Satori pinta un fragmento como una
+          fila y la nota quedaba al lado de los totales. */}
+      {last
+        ? [
+            <Totals key="totals" doc={doc} u={u} />,
+            <Note key="note" doc={doc} u={u} />,
+            isPdf ? (
+              <Footer
+                key="footer"
+                doc={doc}
+                u={u}
+                style={{
+                  position: 'absolute',
+                  left: u(PAD),
+                  bottom: u(PAD + PAGE_LABEL_H),
+                  marginTop: 0,
+                  width: u(W - 2 * PAD),
+                }}
+              />
+            ) : (
+              <Footer key="footer" doc={doc} u={u} />
+            ),
+          ]
+        : null}
       {isPdf ? (
         <div
           style={{

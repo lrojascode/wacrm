@@ -81,6 +81,31 @@ const noNetwork = () => {
 };
 
 describe('generateQuoteFile', () => {
+  test('el total va a la derecha y la nota debajo', async () => {
+    const doc = buildQuoteDocument(
+      quote({ note: 'Entrega en 48 horas' }),
+      lines(3),
+      null
+    );
+    const file = await generateQuoteFile(doc);
+    const { data, info } = await sharp(file.bytes)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    // Fondo gris de la fila «Total» (#F3F4F6): ningún píxel suyo en la mitad
+    // izquierda, donde quedaba si la nota se ponía a su lado.
+    let left = 0;
+    let right = 0;
+    for (let i = 0; i < data.length; i += 3) {
+      if (data[i] === 0xf3 && data[i + 1] === 0xf4 && data[i + 2] === 0xf6) {
+        if ((i / 3) % info.width < info.width / 2) left += 1;
+        else right += 1;
+      }
+    }
+    expect(right).toBeGreaterThan(10_000);
+    expect(left).toBeLessThan(right / 100);
+  });
+
   test('el archivo es un PNG válido', async () => {
     const doc = buildQuoteDocument(quote(), lines(3), null);
     const file = await generateQuoteFile(doc);
