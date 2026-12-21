@@ -150,4 +150,4 @@ activa nada en GitHub.
 
 [Arquitectura](architecture/README.md) · [API pública](public-api.md) · [MCP](mcp.md) ·
 [Despliegue](deploy/README.md) · [Operación](operations/arranque-y-salud.md) ·
-[Seguridad de dependencias](security/dependencies.md)
+[Seguridad de dependencias](security/dependencies.md) · [Entorno de pruebas](operations/staging.md)
