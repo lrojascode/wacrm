@@ -1,28 +1,32 @@
-"use client";
+'use client';
 
-import { useRef, useState, type ReactNode } from "react";
-import { Menu } from "@base-ui/react/menu";
-import { CornerUpLeft, Copy, SmilePlus } from "lucide-react";
-import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { useRef, useState, type ReactNode } from 'react';
+import { Menu } from '@base-ui/react/menu';
+import { CornerUpLeft, Copy, ReceiptText, SmilePlus } from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
-import { ActionSheet, SheetItem } from "@/components/layout/mobile-sheet";
-import type { Message } from "@/types";
-import { useTranslations } from "next-intl";
-import { useLongPress } from "./use-long-press";
+} from '@/components/ui/popover';
+import { ActionSheet, SheetItem } from '@/components/layout/mobile-sheet';
+import type { Message } from '@/types';
+import { useTranslations } from 'next-intl';
+import { useLongPress } from './use-long-press';
 
 // WhatsApp's own quick-reaction bar starts with these six. Picking the same
 // set keeps the affordance familiar without pulling in a 300KB emoji library.
-const QUICK_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 interface MessageActionsProps {
   message: Message;
   onReply: () => void;
   onReact: (emoji: string) => void;
+  /** «Cotizar desde este mensaje»; sin ella no hay botón ni entrada. */
+  onQuote?: () => void;
+  /** El mensaje aportó la propuesta del cotizador abierto. */
+  highlighted?: boolean;
   /** Author avatar, mobile only. */
   avatar?: ReactNode;
   /** The one message Tab stops at; arrow keys reach the others. */
@@ -33,7 +37,7 @@ interface MessageActionsProps {
 }
 
 const TOOL =
-  "flex size-6 items-center justify-center rounded-full text-popover-foreground hover:bg-muted hover:text-foreground";
+  'flex size-6 items-center justify-center rounded-full text-popover-foreground hover:bg-muted hover:text-foreground';
 
 /**
  * Hover/long-press toolbar wrapper around a `<MessageBubble>`. The bubble
@@ -44,12 +48,14 @@ export function MessageActions({
   message,
   onReply,
   onReact,
+  onQuote,
+  highlighted,
   avatar,
   tabStop,
   labelledBy,
   children,
 }: MessageActionsProps) {
-  const t = useTranslations("Inbox.actions");
+  const t = useTranslations('Inbox.actions');
 
   // Right click pins the toolbar open until the user interacts elsewhere.
   const [pinned, setPinned] = useState(false);
@@ -64,20 +70,20 @@ export function MessageActions({
   // The stored row that replaces a sent one must not enter a second time.
   const [arrived] = useState(
     () =>
-      message.id.startsWith("temp-") ||
-      (message.sender_type !== "agent" &&
-        Date.now() - Date.parse(message.created_at) < 5000),
+      message.id.startsWith('temp-') ||
+      (message.sender_type !== 'agent' &&
+        Date.now() - Date.parse(message.created_at) < 5000)
   );
 
   const isAgent =
-    message.sender_type === "agent" || message.sender_type === "bot";
+    message.sender_type === 'agent' || message.sender_type === 'bot';
 
   const handleContextMenu = (e: React.MouseEvent) => {
     // ...except over media. This handler sits on the whole row, so
     // suppressing the native menu here also killed "Save image as" on
     // every photo in the thread. Media elements keep the browser menu;
     // the toolbar still works everywhere else in the bubble.
-    if (e.target instanceof Element && e.target.closest("img, video, audio")) {
+    if (e.target instanceof Element && e.target.closest('img, video, audio')) {
       return;
     }
     e.preventDefault();
@@ -87,16 +93,16 @@ export function MessageActions({
   };
 
   const handleCopy = async () => {
-    const text = message.content_text ?? "";
+    const text = message.content_text ?? '';
     if (!text) {
-      toast.error(t("nothingToCopy"));
+      toast.error(t('nothingToCopy'));
       return;
     }
     try {
       await navigator.clipboard.writeText(text);
-      toast.success(t("copied"));
+      toast.success(t('copied'));
     } catch {
-      toast.error(t("copyFailed"));
+      toast.error(t('copyFailed'));
     }
     setPinned(false);
   };
@@ -112,6 +118,11 @@ export function MessageActions({
     setPinned(false);
   };
 
+  const handleQuote = () => {
+    onQuote?.();
+    setPinned(false);
+  };
+
   // Row alignment lives here (not in MessageBubble) so the `group/actions`
   // hover region matches the bubble's content width — hovering empty space
   // in the row no longer reveals the toolbar.
@@ -122,10 +133,10 @@ export function MessageActions({
       aria-labelledby={labelledBy}
       tabIndex={tabStop ? 0 : -1}
       className={cn(
-        "group/row flex w-full rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        arrived && "motion-message",
-        isAgent ? "justify-end" : "justify-start",
-        avatar && "max-lg:items-end max-lg:gap-1.5",
+        'group/row focus-visible:ring-ring flex w-full rounded-lg outline-none focus-visible:ring-2',
+        arrived && 'motion-message',
+        isAgent ? 'justify-end' : 'justify-start',
+        avatar && 'max-lg:items-end max-lg:gap-1.5'
       )}
       onContextMenu={handleContextMenu}
       onBlur={() => setPinned(false)}
@@ -139,90 +150,122 @@ export function MessageActions({
       <div
         {...longPress}
         onPointerDown={(event) => {
-          byTouch.current = event.pointerType !== "mouse";
+          byTouch.current = event.pointerType !== 'mouse';
           longPress.onPointerDown(event);
         }}
-        className="group/actions relative min-w-0 max-w-[75%] [-webkit-touch-callout:none] pointer-coarse:select-none"
-      >
-        {children}
-      {/* Hidden means out of reach too: an invisible button still takes taps. */}
-      <div
-        role="toolbar"
-        aria-label={t("toolbar")}
-        data-message-toolbar
-        data-open={pinned || pickerOpen ? "true" : undefined}
         className={cn(
-          "absolute -top-4 z-10 flex h-8 items-center gap-1 rounded-full border border-border bg-popover/95 px-1 shadow-md backdrop-blur-sm transition-opacity",
-          "pointer-events-none opacity-0",
-          "group-hover/actions:pointer-events-auto group-hover/actions:opacity-100",
-          "group-focus-within/actions:pointer-events-auto group-focus-within/actions:opacity-100",
-          "group-focus-visible/row:pointer-events-auto group-focus-visible/row:opacity-100",
-          "data-[open=true]:pointer-events-auto data-[open=true]:opacity-100",
-          isAgent ? "right-3" : "left-3",
+          'group/actions relative max-w-[75%] min-w-0 [-webkit-touch-callout:none] pointer-coarse:select-none',
+          highlighted && 'ring-primary/50 rounded-2xl ring-2'
         )}
       >
-        <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-          <PopoverTrigger
+        {children}
+        {/* Hidden means out of reach too: an invisible button still takes taps. */}
+        <div
+          role="toolbar"
+          aria-label={t('toolbar')}
+          data-message-toolbar
+          data-open={pinned || pickerOpen ? 'true' : undefined}
+          className={cn(
+            'border-border bg-popover/95 absolute -top-4 z-10 flex h-8 items-center gap-1 rounded-full border px-1 shadow-md backdrop-blur-sm transition-opacity',
+            'pointer-events-none opacity-0',
+            'group-hover/actions:pointer-events-auto group-hover/actions:opacity-100',
+            'group-focus-within/actions:pointer-events-auto group-focus-within/actions:opacity-100',
+            'group-focus-visible/row:pointer-events-auto group-focus-visible/row:opacity-100',
+            'data-[open=true]:pointer-events-auto data-[open=true]:opacity-100',
+            isAgent ? 'right-3' : 'left-3'
+          )}
+        >
+          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+            <PopoverTrigger
+              tabIndex={-1}
+              className={TOOL}
+              aria-label={t('react')}
+            >
+              <SmilePlus className="h-3.5 w-3.5" />
+            </PopoverTrigger>
+            <PopoverContent
+              className="flex w-auto flex-row gap-1 p-1.5"
+              sideOffset={6}
+            >
+              {QUICK_EMOJIS.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  onClick={() => handlePickEmoji(e)}
+                  className="hover:bg-muted flex h-8 w-8 items-center justify-center rounded-full text-lg leading-none transition-transform hover:scale-125"
+                  aria-label={t('reactWith', { emoji: e })}
+                >
+                  {e}
+                </button>
+              ))}
+            </PopoverContent>
+          </Popover>
+          <button
+            type="button"
             tabIndex={-1}
+            onClick={handleReply}
             className={TOOL}
-            aria-label={t("react")}
+            aria-label={t('reply')}
           >
-            <SmilePlus className="h-3.5 w-3.5" />
-          </PopoverTrigger>
-          <PopoverContent
-            className="flex w-auto flex-row gap-1 p-1.5"
-            sideOffset={6}
+            <CornerUpLeft className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={handleCopy}
+            className={TOOL}
+            aria-label={t('copyText')}
           >
-            {QUICK_EMOJIS.map((e) => (
-              <button
-                key={e}
-                type="button"
-                onClick={() => handlePickEmoji(e)}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-lg leading-none transition-transform hover:scale-125 hover:bg-muted"
-                aria-label={t("reactWith", { emoji: e })}
-              >
-                {e}
-              </button>
-            ))}
-          </PopoverContent>
-        </Popover>
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={handleReply}
-          className={TOOL}
-          aria-label={t("reply")}
-        >
-          <CornerUpLeft className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={handleCopy}
-          className={TOOL}
-          aria-label={t("copyText")}
-        >
-          <Copy className="h-3.5 w-3.5" />
-        </button>
-      </div>
+            <Copy className="h-3.5 w-3.5" />
+          </button>
+          {onQuote && (
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={handleQuote}
+              className={TOOL}
+              aria-label={t('quoteFromMessage')}
+              title={t('quoteFromMessage')}
+            >
+              <ReceiptText className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
       {avatar && isAgent && <div className="lg:hidden">{avatar}</div>}
       {sheetOpen !== null && (
-        <ActionSheet title={t("toolbar")} open={sheetOpen} onOpenChange={setSheetOpen}>
-          <div role="group" aria-label={t("react")} className="flex justify-between border-b pb-2">
+        <ActionSheet
+          title={t('toolbar')}
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+        >
+          <div
+            role="group"
+            aria-label={t('react')}
+            className="flex justify-between border-b pb-2"
+          >
             {QUICK_EMOJIS.map((emoji) => (
               <Menu.Item
                 key={emoji}
                 onClick={() => onReact(emoji)}
-                aria-label={t("reactWith", { emoji })}
+                aria-label={t('reactWith', { emoji })}
                 className="data-highlighted:bg-muted grid size-11 place-items-center rounded-full text-2xl outline-none select-none"
               >
                 {emoji}
               </Menu.Item>
             ))}
           </div>
-          <SheetItem icon={CornerUpLeft} onClick={onReply}>{t("reply")}</SheetItem>
-          <SheetItem icon={Copy} onClick={() => void handleCopy()}>{t("copyText")}</SheetItem>
+          <SheetItem icon={CornerUpLeft} onClick={onReply}>
+            {t('reply')}
+          </SheetItem>
+          <SheetItem icon={Copy} onClick={() => void handleCopy()}>
+            {t('copyText')}
+          </SheetItem>
+          {onQuote && (
+            <SheetItem icon={ReceiptText} onClick={handleQuote}>
+              {t('quoteFromMessage')}
+            </SheetItem>
+          )}
         </ActionSheet>
       )}
     </div>

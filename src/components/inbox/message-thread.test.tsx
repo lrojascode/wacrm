@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   reactions: vi.fn(),
   translate: (key: string) => key,
+  permissions: new Set(['conversations.write']),
   format: { dateTime: (date: Date) => date.toISOString() },
 }));
 vi.mock('next-intl', () => ({
@@ -23,7 +24,10 @@ vi.mock('next-intl', () => ({
   useFormatter: () => mocks.format,
 }));
 vi.mock('@/hooks/use-auth', () => ({
-  useAuth: () => ({ user: { id: 'user' } }),
+  useAuth: () => ({
+    user: { id: 'user' },
+    workspacePermissions: mocks.permissions,
+  }),
 }));
 vi.mock('@/hooks/use-presence', () => ({
   usePresence: () => ({
@@ -85,25 +89,74 @@ vi.mock('./message-actions', () => ({
     children,
     message,
     onReact,
+    onQuote,
+    highlighted,
   }: {
     onReact?: (emoji: string) => void;
+    onQuote?: () => void;
+    highlighted?: boolean;
     children: ReactNode;
     message: Message;
   }) => (
-    <div data-message-id={message.id}>
+    <div
+      data-message-id={message.id}
+      data-highlighted={highlighted ? 'true' : undefined}
+    >
       {children}
       <button onClick={() => onReact?.('👍')}>react {message.id}</button>
+      {onQuote && <button onClick={onQuote}>quote {message.id}</button>}
+    </div>
+  ),
+}));
+vi.mock('@/components/quotes/quote-builder-dialog', () => ({
+  QuoteBuilderDialog: ({
+    onSent,
+    onOpenChange,
+    onSourceChange,
+    fromMessageId,
+    sourceMessages,
+  }: {
+    onSent?: (message: Message) => void;
+    onOpenChange: (open: boolean) => void;
+    onSourceChange?: (ids: string[]) => void;
+    fromMessageId?: string | null;
+    sourceMessages?: Message[];
+  }) => (
+    <div
+      data-testid="quote-dialog"
+      data-from={fromMessageId ?? ''}
+      data-sources={sourceMessages?.length ?? 0}
+    >
+      <button
+        onClick={() =>
+          onSent?.({
+            id: 'quote-message',
+            conversation_id: 'A',
+            sender_type: 'agent',
+            content_type: 'image',
+            content_text: 'Cotización 0042',
+            created_at: '2026-10-06T12:30:00Z',
+            status: 'sent',
+          } as Message)
+        }
+      >
+        quote sent
+      </button>
+      <button onClick={() => onSourceChange?.(['cust'])}>propose</button>
+      <button onClick={() => onOpenChange(false)}>close quote</button>
     </div>
   ),
 }));
 vi.mock('./message-composer', () => ({
   MessageComposer: ({
     onSend,
+    onOpenQuote,
     draftText,
     onDraftChange,
     loading,
   }: {
     onSend: (text: string) => void;
+    onOpenQuote?: () => void;
     draftText?: string;
     onDraftChange?: (text: string) => void;
     loading?: boolean;
@@ -122,6 +175,7 @@ vi.mock('./message-composer', () => ({
           }
         />
         <button onClick={() => onSend(draftText ?? draft)}>send</button>
+        {onOpenQuote && <button onClick={onOpenQuote}>open quote</button>}
       </>
     );
   },
@@ -220,6 +274,7 @@ function readingGeometry(top = 200, height = 1000) {
 }
 
 beforeEach(() => {
+  mocks.permissions = new Set(['conversations.write']);
   mocks.query.mockReset();
   mocks.reactions.mockReset().mockResolvedValue({ data: [], error: null });
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -227,6 +282,70 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('quotes sent from the chat', () => {
+  it('una cotización enviada aparece en el hilo sin recargar', async () => {
+    await openThread();
+    expect(screen.queryByTestId('quote-message')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'open quote' }));
+    // El diálogo pasa el mensaje ya guardado a `onSent`, y llega al hilo.
+    fireEvent.click(await screen.findByRole('button', { name: 'quote sent' }));
+    expect(await screen.findByTestId('quote-message')).toHaveTextContent(
+      'Cotización 0042'
+    );
+  });
+});
+
+describe('cotizar desde un mensaje', () => {
+  const thread = () => [
+    row('cust', 'A', 0),
+    { ...row('team', 'A', 1), sender_type: 'agent' as const },
+    {
+      ...row('photo', 'A', 2),
+      content_type: 'image' as const,
+      content_text: undefined,
+    },
+    { ...row('blank', 'A', 3), content_text: '  ' },
+  ];
+
+  it('un mensaje de texto del cliente ofrece cotizar; uno del equipo o sin texto, no', async () => {
+    await openThread(thread());
+    expect(screen.getByRole('button', { name: 'quote cust' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'quote team' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'quote photo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'quote blank' })).toBeNull();
+  });
+
+  it('sin permiso de escritura no se ofrece', async () => {
+    mocks.permissions = new Set();
+    await openThread(thread());
+    expect(screen.queryByRole('button', { name: 'quote cust' })).toBeNull();
+  });
+
+  it('cotizar abre el cotizador con ese mensaje y los del hilo', async () => {
+    await openThread(thread());
+    expect(screen.queryByTestId('quote-dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'quote cust' }));
+    const dialog = await screen.findByTestId('quote-dialog');
+    expect(dialog).toHaveAttribute('data-from', 'cust');
+    expect(dialog).toHaveAttribute('data-sources', '4');
+  });
+
+  it('los mensajes de la propuesta se resaltan y dejan de estarlo al cerrar', async () => {
+    await openThread(thread());
+    const bubble = () =>
+      document.querySelector('[data-message-id="cust"]') as HTMLElement;
+    fireEvent.click(screen.getByRole('button', { name: 'quote cust' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'propose' }));
+    expect(bubble()).toHaveAttribute('data-highlighted', 'true');
+    expect(
+      document.querySelector('[data-message-id="team"]')
+    ).not.toHaveAttribute('data-highlighted');
+    fireEvent.click(screen.getByRole('button', { name: 'close quote' }));
+    expect(screen.queryByTestId('quote-dialog')).toBeNull();
+    expect(bubble()).not.toHaveAttribute('data-highlighted');
+  });
 });
 
 describe('thread synchronization', () => {

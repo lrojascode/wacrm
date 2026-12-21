@@ -107,6 +107,12 @@ const RELATED = [
     'id, contact_id, status, vars, started_at, ended_at, end_reason, flows(name)',
     'id',
   ],
+  [
+    'quotes',
+    'quotes',
+    'id, contact_id, number, status, currency, subtotal, discount_total, total, note, valid_until, sent_at, accepted_at, created_at, lines:quote_lines(position, name, sku, quantity, unit, unit_price, line_total)',
+    'id',
+  ],
 ] as const;
 
 type Related = Record<(typeof RELATED)[number][0], Row[]>;

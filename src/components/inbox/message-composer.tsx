@@ -31,6 +31,7 @@ import {
   ChevronDown,
   StickyNote,
   MessageSquareDashed,
+  ReceiptText,
   Zap,
   Smile,
 } from 'lucide-react';
@@ -189,6 +190,8 @@ interface MessageComposerProps {
     replyToId?: string
   ) => void;
   onOpenTemplates: () => void;
+  /** Opens the quote builder. Without it the quote entries are not shown. */
+  onOpenQuote?: () => void;
   replyTo?: ReplyDraft | null;
   onClearReply?: () => void;
 }
@@ -283,6 +286,7 @@ export function MessageComposer({
   onSendMedia,
   onSendInteractive,
   onOpenTemplates,
+  onOpenQuote,
   replyTo,
   onClearReply,
 }: MessageComposerProps) {
@@ -1388,6 +1392,11 @@ export function MessageComposer({
                   >
                     {t('quickReplies')}
                   </SheetItem>
+                  {onOpenQuote && (
+                    <SheetItem icon={ReceiptText} onClick={onOpenQuote}>
+                      {t('quote')}
+                    </SheetItem>
+                  )}
                   {onSchedule && (
                     <SheetItem
                       icon={CalendarClock}
@@ -1455,6 +1464,12 @@ export function MessageComposer({
                       <Zap className="mr-2 h-4 w-4" />
                       {t('quickReplies')}
                     </DropdownMenuItem>
+                    {onOpenQuote && (
+                      <DropdownMenuItem onClick={onOpenQuote}>
+                        <ReceiptText className="mr-2 size-4" />
+                        {t('quote')}
+                      </DropdownMenuItem>
+                    )}
                     {isMobile && onSchedule && (
                       <DropdownMenuItem
                         disabled={!canSchedule}

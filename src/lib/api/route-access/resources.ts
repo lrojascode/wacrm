@@ -154,6 +154,50 @@ export function resourcesOf(company: Company) {
         ...own,
         label: `${mark}-${randomUUID().slice(0, 8)}`,
       }),
+    product: (fields: Row = {}) =>
+      add('products', {
+        ...own,
+        name: mark,
+        unit_price: 10,
+        currency: 'USD',
+        ...fields,
+      }),
+    /** Cotización de un chat de esta empresa, con una línea. `status`: 'draft' por defecto. */
+    async quote(status: 'draft' | 'issued' | 'sent' | 'accepted' = 'draft') {
+      const chat = await r.chat();
+      const numbered = status !== 'draft';
+      const id = await add('quotes', {
+        ...own,
+        contact_id: chat.contactId,
+        conversation_id: chat.conversationId,
+        created_by: ownerId,
+        currency: 'USD',
+        status,
+        customer_name: mark,
+        number: numbered ? Math.floor(Math.random() * 2_000_000_000) + 1 : null,
+        subtotal: 10,
+        total: 10,
+        file_path: numbered
+          ? `account-${accountId}/1-quote-1-0000000000000000.png`
+          : null,
+        file_format: numbered ? 'image' : null,
+        sent_at:
+          status === 'sent' || status === 'accepted'
+            ? new Date().toISOString()
+            : null,
+        valid_until: '2099-12-31T23:59:59Z',
+      });
+      await add('quote_lines', {
+        ...own,
+        quote_id: id,
+        position: 0,
+        name: mark,
+        quantity: 1,
+        unit_price: 10,
+        line_total: 10,
+      });
+      return id;
+    },
     /** Un análisis ya terminado, para leerlo o pararlo sin efecto. */
     lossRun: () =>
       add('loss_analysis_runs', {
@@ -541,6 +585,8 @@ export async function fillCompany(r: Resources): Promise<void> {
     r.closedDeal,
     r.conversionToRetry,
     r.lossReason,
+    r.product,
+    r.quote,
     r.lossRun,
     r.trackedLink,
     r.template,

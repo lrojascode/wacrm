@@ -205,7 +205,7 @@ function MediaImage({ url, alt }: { url: string; alt: string }) {
         src={url}
         alt={alt}
         className={cn(
-          'max-h-64 max-w-60 cursor-zoom-in rounded-lg object-cover',
+          'max-h-64 max-w-60 cursor-zoom-in self-center rounded-lg object-cover',
           loading && 'hidden'
         )}
         onClick={() => setZoomed(true)}
@@ -247,7 +247,7 @@ function MessageContent({
 
     case 'image':
       return (
-        <div>
+        <div className="flex w-fit max-w-60 flex-col">
           {message.media_url ? (
             <MediaImage
               url={message.media_url}
@@ -257,7 +257,7 @@ function MessageContent({
             <MediaUnavailable label={t('photo')} t={t} />
           )}
           {message.content_text && (
-            <p className="mt-1 text-sm break-words whitespace-pre-wrap">
+            <p className="mt-1 w-full text-sm break-words whitespace-pre-wrap">
               <HighlightedText
                 text={message.content_text ?? ''}
                 query={searchQuery}
@@ -269,18 +269,18 @@ function MessageContent({
 
     case 'video':
       return (
-        <div>
+        <div className="flex w-fit max-w-60 flex-col">
           {message.media_url ? (
             <video
               src={message.media_url}
               controls
-              className="max-h-64 max-w-60 rounded-lg"
+              className="max-h-64 max-w-60 self-center rounded-lg"
             />
           ) : (
             <MediaUnavailable label={t('video')} t={t} />
           )}
           {message.content_text && (
-            <p className="mt-1 text-sm break-words whitespace-pre-wrap">
+            <p className="mt-1 w-full text-sm break-words whitespace-pre-wrap">
               <HighlightedText
                 text={message.content_text ?? ''}
                 query={searchQuery}

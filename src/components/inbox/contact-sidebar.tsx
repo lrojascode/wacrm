@@ -1,5 +1,6 @@
 'use client';
 
+import { ContactQuotes } from '@/components/quotes/contact-quotes';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import dynamic from 'next/dynamic';
@@ -564,6 +565,19 @@ function ContactSidebarContent({
                   )}
                 </div>
               </div>
+
+              {/* Divider */}
+              <div className="border-border my-4 border-t" />
+
+              {/* Quotes */}
+              <ContactQuotes
+                contact={contact}
+                conversationId={conversationId ?? undefined}
+                onDealChanged={() => {
+                  setReload((n) => n + 1);
+                  onDealSaved?.();
+                }}
+              />
 
               {/* Divider */}
               <div className="border-border my-4 border-t" />

@@ -77,6 +77,8 @@ export const SHELL_MESSAGES = [
   'Conversions.adOrigin',
   // Buttons-and-list editor, used by the inbox, automations and quick replies.
   'Interactive',
+  // The quote builder opens from the chat; Settings uses its validity field.
+  'Quotes',
 ] as const;
 
 /**

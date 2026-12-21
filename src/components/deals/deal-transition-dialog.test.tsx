@@ -4,7 +4,13 @@ import { renderEs } from '@/components/contacts/testing';
 import type { Deal } from '@/types';
 import { DealTransitionDialog } from './deal-transition-dialog';
 
-afterEach(() => vi.unstubAllGlobals());
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ rpc }) }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  rpc.mockReset();
+});
 
 it('valida el monto y envía un cierre explícito al servidor', async () => {
   const fetcher = vi
@@ -80,4 +86,45 @@ it('al reabrir, no avisa si no se envió', async () => {
   );
   await waitFor(() => expect(fetcher).toHaveBeenCalled());
   expect(screen.queryByRole('note')).toBeNull();
+});
+
+const quotedDeal = {
+  id: 'negocio',
+  title: 'Pedido',
+  currency: 'PEN',
+  value: 120,
+} as Deal;
+const showWon = () =>
+  renderEs(
+    <DealTransitionDialog
+      transition={{ action: 'won', source: 'board', deal: quotedDeal }}
+      stages={[]}
+      onClose={vi.fn()}
+      onChanged={vi.fn()}
+    />
+  );
+
+it('precarga los productos de las cotizaciones aceptadas', async () => {
+  rpc.mockResolvedValue({ data: '2 × Polo básico M', error: null });
+  showWon();
+  await waitFor(() =>
+    expect(screen.getByRole('textbox', { name: /Productos/ })).toHaveValue(
+      '2 × Polo básico M'
+    )
+  );
+  expect(rpc).toHaveBeenCalledWith('quote_products_note', {
+    p_deal: 'negocio',
+  });
+});
+
+it('no pisa lo que la persona ya escribió', async () => {
+  let answer: (value: unknown) => void = () => {};
+  rpc.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  showWon();
+  const field = screen.getByRole('textbox', { name: /Productos/ });
+  fireEvent.change(field, { target: { value: 'Lo mío' } });
+  answer({ data: '2 × Polo básico M', error: null });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(field).toHaveValue('Lo mío');
 });

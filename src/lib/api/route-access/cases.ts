@@ -4,6 +4,7 @@
 import type { WorkspacePermission } from '@/lib/auth/permissions';
 import type { ApiScope } from '@/lib/api-keys/scopes';
 import { CRONS } from '@/lib/observability/crons';
+import { DEFAULT_QUOTE_SETTINGS } from '@/lib/quotes/types';
 import {
   admin as service,
   must,
@@ -80,6 +81,9 @@ const TEMPLATE = {
 };
 
 /** Meta acepta la plantilla y no tiene otras. */
+/** Ajustes de cotización válidos: los de fábrica. */
+const QUOTE_SETTINGS = DEFAULT_QUOTE_SETTINGS;
+
 const catalogue = () =>
   Response.json({ success: true, id: uuid(), status: 'PENDING', data: [] });
 
@@ -733,22 +737,104 @@ export const ROUTES: Record<string, RouteCase> = {
     access: admin,
     call: byId((r) => r.lossReason(), { body: { allows_note: true } }),
   },
+  // --- Catálogo
+  'products#POST': {
+    access: admin,
+    call: () => ({ body: { name: 'Producto', unit_price: '10.00' } }),
+  },
+  'products/[id]#PATCH': {
+    access: admin,
+    call: byId((r) => r.product(), { body: { name: 'Otro' } }),
+  },
+  'products/[id]#DELETE': {
+    access: admin,
+    call: byId((r) => r.product()),
+  },
+  'products/import#POST': {
+    access: admin,
+    call: () => ({
+      body: {
+        mode: 'skip',
+        rows: [{ name: `Importado ${uuid()}`, unit_price: '5.00' }],
+      },
+    }),
+  },
+  // --- Cotizaciones
+  'quotes/settings#PUT': {
+    access: admin,
+    call: () => ({ body: QUOTE_SETTINGS }),
+  },
+  'quotes#POST': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: async (_own, other) => ({
+      body: {
+        contact_id: await other.contact(),
+        discount_type: 'none',
+        discount_value: '0',
+        lines: [],
+      },
+    }),
+  },
+  'quotes/[id]#PUT': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: byId((r) => r.quote(), {
+      body: { discount_type: 'none', discount_value: '0', lines: [] },
+    }),
+  },
+  'quotes/[id]#DELETE': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: byId((r) => r.quote()),
+  },
+  'quotes/[id]/issue#POST': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: byId((r) => r.quote()),
+  },
+  'quotes/[id]/send#POST': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: byId((r) => r.quote('issued'), {
+      body: { caption: 'Hola', idempotency_key: uuid() },
+    }),
+  },
+  'quotes/[id]/void#POST': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: byId((r) => r.quote('issued'), { body: {} }),
+  },
+  'quotes/[id]/duplicate#POST': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: byId((r) => r.quote('issued'), { body: {} }),
+  },
+  'quotes/[id]/accept#POST': {
+    access: { role: 'agent', permission: 'pipeline.write' },
+    call: byId((r) => r.quote('sent')),
+  },
+  'quotes/[id]/accept#DELETE': {
+    access: { role: 'agent', permission: 'pipeline.write' },
+    call: byId((r) => r.quote('accepted')),
+  },
   // --- Informes
   'reports/losses#GET': {
     access: reports,
-    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+    call: async (_own, other) => ({
+      query: `?pipeline=${await other.pipeline()}`,
+    }),
   },
   'reports/losses/deals#GET': {
     access: reports,
-    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+    call: async (_own, other) => ({
+      query: `?pipeline=${await other.pipeline()}`,
+    }),
   },
   'reports/losses/export#GET': {
     access: reports,
-    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+    call: async (_own, other) => ({
+      query: `?pipeline=${await other.pipeline()}`,
+    }),
   },
   'reports/losses/analysis#GET': {
     access: analysts,
-    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+    call: async (_own, other) => ({
+      query: `?pipeline=${await other.pipeline()}`,
+    }),
   },
   'reports/losses/analysis#POST': {
     access: admin,
