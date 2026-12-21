@@ -1,6 +1,6 @@
 # Arquitectura de WACRM
 
-Cómo funciona la aplicación: piezas, recorridos de datos y dónde está cada cosa. Describe `main`, con las migraciones 001 a 097.
+Cómo funciona la aplicación: piezas, recorridos de datos y dónde está cada cosa. Describe `main`, con las migraciones 001 a 100.
 
 ## Qué es
 
@@ -132,7 +132,7 @@ Borrar el acceso de una persona no borra datos de la empresa: su autoría pasa a
 | Auditoría | `src/lib/audit/`, tabla `audit_log` |
 | Exportación | `src/lib/export/`, `/api/export/full` |
 | Licencias | `scripts/licenses/`, `THIRD_PARTY_NOTICES.md`, `/more/licenses` |
-| Base de datos | `supabase/migrations/` (001 a 097); tipos en `src/types/database.ts` |
+| Base de datos | `supabase/migrations/` (001 a 100); tipos en `src/types/database.ts` |
 
 ## Tareas programadas
 

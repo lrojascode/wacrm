@@ -5297,6 +5297,18 @@ export type Database = {
         Args: { p_account: string; p_wamid: string }
         Returns: undefined
       }
+      loss_report: {
+        Args: { p_account: string; p_from: string; p_to: string; p_pipeline?: string; p_assignee?: string; p_unassigned?: boolean }
+        Returns: Json
+      }
+      loss_report_facts: {
+        Args: { p_account: string; p_start: string; p_end: string; p_pipeline?: string; p_assignee?: string; p_unassigned?: boolean }
+        Returns: { deal_id: string; status: string; value: number; currency: string; assigned_to: string; pipeline_id: string; contact_id: string; conversation_id: string; closed_at: string; reason_note: string; source: string; entry_at: string; response_minutes: number; hours_to_close: number; reason_key: string; seller_key: string; stage_key: string; ad_key: string; response_key: string; slot_key: string }[]
+      }
+      loss_report_list: {
+        Args: { p_account: string; p_from: string; p_to: string; p_pipeline?: string; p_assignee?: string; p_unassigned?: boolean; p_dim?: string; p_key?: string; p_with_contact?: boolean; p_with_chat?: boolean; p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
       match_ai_knowledge_fts: {
         Args: { p_account_id: string; p_query: string; p_match_count: number }
         Returns: { id: string; content: string; rank: number }[]
