@@ -6,10 +6,13 @@ import { join } from 'node:path';
 // recuento de caracteres corta los nombres en mayúsculas antes de tiempo o
 // los deja salirse de la columna.
 
-type Weight = 400 | 700;
+export type TextWeight = 400 | 700;
+type Weight = TextWeight;
 
 interface Metrics {
   unitsPerEm: number;
+  ascender: number;
+  descender: number;
   advance: (codePoint: number) => number;
 }
 
@@ -37,6 +40,8 @@ function readMetrics(weight: Weight): Metrics {
   };
   const unitsPerEm = view.getUint16(table('head') + 18);
   const metricsCount = view.getUint16(table('hhea') + 34);
+  const ascender = view.getInt16(table('hhea') + 4);
+  const descender = view.getInt16(table('hhea') + 6);
   const hmtx = table('hmtx');
   const advanceOfGlyph = (glyph: number) =>
     view.getUint16(hmtx + 4 * Math.min(glyph, metricsCount - 1));
@@ -84,6 +89,8 @@ function readMetrics(weight: Weight): Metrics {
   const advances = new Map<number, number>();
   return {
     unitsPerEm,
+    ascender,
+    descender,
     advance: (cp) => {
       let value = advances.get(cp);
       if (value === undefined) {
@@ -102,6 +109,24 @@ function metrics(weight: Weight): Metrics {
     cache.set(weight, found);
   }
   return found;
+}
+
+/** Avance de un carácter en fracción de eme (1 = el tamaño de la letra). */
+export function advanceEm(codePoint: number, weight: Weight): number {
+  const m = metrics(weight);
+  return m.advance(codePoint) / m.unitsPerEm;
+}
+
+/** Alto sobre y bajo la línea base, en fracción de eme (bajo, negativo). */
+export function verticalMetrics(weight: Weight): {
+  ascent: number;
+  descent: number;
+} {
+  const m = metrics(weight);
+  return {
+    ascent: m.ascender / m.unitsPerEm,
+    descent: m.descender / m.unitsPerEm,
+  };
 }
 
 /** Ancho en píxeles de un renglón a `size` px. */

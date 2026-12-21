@@ -278,6 +278,62 @@ describe('generateQuoteFile', () => {
     expect(pdf.numPages).toBe(6);
   }, 180_000);
 
+  test('en el PDF se puede copiar el texto: productos, importes y datos de pago', async () => {
+    const doc = buildQuoteDocument(
+      quote({
+        file_format: 'pdf',
+        doc_settings: {
+          business_name: 'Tienda Demo',
+          theme: 'violet',
+          locale: 'es',
+          issued_local: '2026-12-26T10:15',
+          valid_until_local: '2027-01-02T23:59',
+          payment_title: 'Datos de pago',
+          payment_blocks: [
+            {
+              title: 'Banco Uno',
+              body: 'Cuenta: 0000-1111-2222333\nCCI: 000-111-0000222333-44',
+            },
+          ],
+        } as Quote['doc_settings'],
+      }),
+      lines(3),
+      null
+    );
+    const file = await generateQuoteFile(doc);
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const pdf = await pdfjs.getDocument({
+      data: new Uint8Array(file.bytes),
+      useWasm: false,
+    }).promise;
+    const page = await pdf.getPage(1);
+    const { width, height } = page.getViewport({ scale: 1 });
+    const items = (await page.getTextContent()).items.flatMap((item) =>
+      'str' in item && item.str.trim() ? [item] : []
+    );
+    const text = items.map((item) => item.str);
+    expect(text).toEqual(
+      expect.arrayContaining([
+        'Polo básico M 0',
+        'S/ 39.80',
+        'Cuenta: 0000-1111-2222333',
+        'CCI: 000-111-0000222333-44',
+        'Tienda Demo',
+      ])
+    );
+    for (const item of items) {
+      expect(item.transform[4]).toBeGreaterThanOrEqual(0);
+      expect(item.transform[4] + item.width).toBeLessThanOrEqual(width + 0.5);
+      expect(item.transform[5]).toBeGreaterThan(0);
+      expect(item.transform[5]).toBeLessThan(height);
+    }
+    // Un importe va alineado a la derecha: acaba en el borde de su columna.
+    const amounts = items.filter((item) => item.str === 'S/ 39.80');
+    const ends = amounts.map((item) => item.transform[4] + item.width);
+    expect(Math.max(...ends) - Math.min(...ends)).toBeLessThan(1);
+    expect(Math.max(...ends)).toBeGreaterThan(width * 0.9);
+  }, 60_000);
+
   test('una cotización de 3 líneas en PDF tiene una página', async () => {
     const doc = buildQuoteDocument(
       quote({ file_format: 'pdf' }),

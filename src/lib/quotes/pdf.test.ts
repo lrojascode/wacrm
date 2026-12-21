@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { pagesToPdf } from './pdf';
+import { measureText } from './text-width';
 
 const page = (width = 4, height = 4, fill = 200) => ({
   rgb: Buffer.alloc(width * height * 3, fill),
@@ -66,5 +67,76 @@ describe('pagesToPdf', () => {
   test('el título no lleva paréntesis', () => {
     const bytes = pagesToPdf([page()], { ...meta, title: 'Quote (1)' });
     expect(bytes.toString('latin1')).toContain('/Title (Quote 1)');
+  });
+});
+
+describe('capa de texto', () => {
+  const big = () => page(1240, 1754, 255);
+  const textOf = async (bytes: Buffer) => {
+    const pdf = await open(bytes);
+    const content = await (await pdf.getPage(1)).getTextContent();
+    return content.items.filter((item) => 'str' in item && item.str.trim());
+  };
+
+  test('el texto de la página se puede copiar y está donde se dibujó', async () => {
+    const bytes = pagesToPdf(
+      [
+        {
+          ...big(),
+          texts: [
+            {
+              text: 'CCI: 000-111-0000222333-44',
+              x: 100,
+              y: 200,
+              size: 20,
+              weight: 700,
+            },
+            { text: 'Niño — 10 €', x: 0, y: 50, size: 15, weight: 400 },
+          ],
+        },
+      ],
+      meta
+    );
+    const items = await textOf(bytes);
+    const strs = items.map((i) => ('str' in i ? i.str : ''));
+    expect(strs).toEqual(['CCI: 000-111-0000222333-44', 'Niño — 10 €']);
+    const first = items[0] as { transform: number[]; width: number };
+    const pt = 595.28 / 1240;
+    expect(first.transform[4]).toBeCloseTo(100 * pt, 1);
+    expect(first.transform[5]).toBeCloseTo(841.89 - 200 * pt, 1);
+    // Las letras miden lo que miden en Inter: la selección cubre lo pintado.
+    expect(first.width / pt).toBeCloseTo(
+      measureText('CCI: 000-111-0000222333-44', 20, 700),
+      0
+    );
+  });
+
+  test('el texto no se pinta: la página se ve igual que la imagen', () => {
+    const bytes = pagesToPdf(
+      [
+        {
+          ...big(),
+          texts: [{ text: 'Hola', x: 1, y: 1, size: 12, weight: 400 }],
+        },
+      ],
+      meta
+    );
+    expect(bytes.toString('latin1')).toContain(' 3 Tr ');
+  });
+
+  test('un carácter que la tabla no tiene sale como «?» sin romper el PDF', async () => {
+    const bytes = pagesToPdf(
+      [
+        {
+          ...big(),
+          texts: [
+            { text: 'Polo 한 (M) \\ x', x: 1, y: 30, size: 12, weight: 400 },
+          ],
+        },
+      ],
+      meta
+    );
+    const strs = (await textOf(bytes)).map((i) => ('str' in i ? i.str : ''));
+    expect(strs).toEqual(['Polo ? (M) \\ x']);
   });
 });
