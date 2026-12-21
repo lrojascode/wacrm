@@ -56,6 +56,11 @@ vi.mock('@/lib/supabase/client', async () => {
   db.calls = fake.calls;
   return { createClient: () => fake.client };
 });
+vi.mock('@/components/inbox/pdf-pages', () => ({
+  PdfPages: ({ url }: { url: string }) => (
+    <div data-testid="pdf-viewer">{url}</div>
+  ),
+}));
 const { QuoteBuilderDialog } = await import('./quote-builder-dialog');
 
 const product = (
@@ -713,28 +718,90 @@ it('cambiar la vigencia en el paso 3 avisa, deshabilita lo que sigue y Actualiza
   ).toBeTruthy();
 });
 
-it('con 15 líneas no deja añadir más', async () => {
-  db.answer = (call) => {
-    if (call.table === 'quotes') return { data: [savedQuote()] };
-    if (call.table === 'quote_lines')
-      return {
-        data: Array.from({ length: 15 }, (_, i) => ({
-          ...savedLine,
-          id: `l${i}`,
-          position: i + 1,
-          product_id: null,
-          name: `Servicio ${i + 1}`,
-        })),
-      };
-    return undefined;
-  };
+const manyLines = (n: number) => (call: DbCall) => {
+  if (call.table === 'quotes') return { data: [savedQuote()] };
+  if (call.table === 'quote_lines')
+    return {
+      data: Array.from({ length: n }, (_, i) => ({
+        ...savedLine,
+        id: `l${i}`,
+        position: i + 1,
+        product_id: null,
+        name: `Servicio ${i + 1}`,
+      })),
+    };
+  return undefined;
+};
+
+it('con 60 líneas no deja añadir más', async () => {
+  db.answer = manyLines(60);
   open();
   expect(
-    await screen.findByText(
-      'Por ahora una cotización admite hasta 15 productos.'
-    )
+    await screen.findByText('Una cotización admite hasta 60 productos.')
   ).toBeTruthy();
   expect(screen.getByRole('combobox')).toBeDisabled();
+});
+
+it('con 16 líneas todavía deja añadir', async () => {
+  db.answer = manyLines(16);
+  open();
+  await screen.findByDisplayValue('Servicio 16');
+  expect(
+    screen.queryByText('Una cotización admite hasta 60 productos.')
+  ).toBeNull();
+  expect(screen.getByRole('combobox')).toBeEnabled();
+});
+
+it('con 16 líneas avisa de que irá en PDF', async () => {
+  db.answer = manyLines(16);
+  open();
+  expect(
+    await screen.findByText('Con más de 15 productos se enviará como PDF.')
+  ).toBeTruthy();
+});
+
+it('con 15 líneas no avisa', async () => {
+  db.answer = manyLines(15);
+  open();
+  await screen.findByDisplayValue('Servicio 15');
+  expect(screen.queryByText(/se enviará como PDF/)).toBeNull();
+});
+
+it('si el formato ya es PDF no avisa', async () => {
+  quoteSettings.value = { ...quoteSettings.value, format: 'pdf' };
+  db.answer = manyLines(16);
+  open();
+  await screen.findByDisplayValue('Servicio 16');
+  expect(screen.queryByText(/se enviará como PDF/)).toBeNull();
+});
+
+it('un PDF se muestra con el visor', async () => {
+  serverAnswers(() =>
+    Response.json({
+      ...issuedBody(),
+      quote: savedQuote({
+        status: 'issued',
+        number: 1,
+        file_path: 'quotes/q1.pdf',
+        file_format: 'pdf',
+      }),
+      file_url: 'https://files.test/q1.pdf',
+    })
+  );
+  open();
+  fireEvent.click(await option(/Gorra/));
+  fireEvent.click(next());
+  fireEvent.click(await screen.findByRole('button', { name: 'Vista previa' }));
+  expect(await screen.findByTestId('pdf-viewer')).toHaveTextContent(
+    'https://files.test/q1.pdf'
+  );
+  expect(
+    screen.queryByRole('img', { name: /Cotización N\.º 0001/ })
+  ).toBeNull();
+  expect(screen.getByRole('link', { name: 'Abrir archivo' })).toHaveAttribute(
+    'href',
+    'https://files.test/q1.pdf'
+  );
 });
 
 it('en móvil el paso 3 pone la hoja completa y bloqueada', async () => {

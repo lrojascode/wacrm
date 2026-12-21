@@ -24,7 +24,7 @@ const doubles = vi.hoisted(() => ({
   uploaded: [] as string[],
   removed: [] as string[],
   counter: 0,
-  generate: async (): Promise<unknown> => ({
+  generate: async (_doc?: { format: string }): Promise<unknown> => ({
     bytes: Buffer.from('x'),
     format: 'image',
     contentType: 'image/png',
@@ -41,9 +41,9 @@ vi.mock('@/lib/quotes/generate', () => {
   }
   return {
     QuoteRenderError,
-    generateQuoteFile: async () => {
+    generateQuoteFile: async (doc: { format: string }) => {
       if (doubles.fail) throw new QuoteRenderError('quote_render_failed');
-      return doubles.generate();
+      return doubles.generate(doc);
     },
   };
 });
@@ -374,4 +374,54 @@ test('cambiar la vigencia y volver a generar conserva el número y cambia valid_
   expect(after.number).toBe(before.number);
   expect(after.valid_until).not.toBe(before.valid_until);
   expect(after.doc_settings.validity_unit).toBe('hours');
+});
+
+/** Un generador de mentira que devuelve el formato que trae el documento. */
+const followDocFormat = async (doc?: { format: string }) =>
+  doc?.format === 'pdf'
+    ? {
+        bytes: Buffer.from('x'),
+        format: 'pdf',
+        contentType: 'application/pdf',
+        extension: 'pdf',
+        pages: 2,
+      }
+    : {
+        bytes: Buffer.from('x'),
+        format: 'image',
+        contentType: 'image/png',
+        extension: 'png',
+        pages: 1,
+      };
+
+test('con formato PDF en Ajustes, el archivo es PDF', async () => {
+  doubles.generate = followDocFormat;
+  await must(
+    admin
+      .from('quote_settings')
+      .upsert({ account_id: a.accountId, format: 'pdf' })
+      .select('account_id')
+  );
+  const q = await draftQuote(a);
+  const res = await issue(q.id);
+  expect(res.status).toBe(200);
+  expect((await res.json()).quote.file_format).toBe('pdf');
+  expect((await row(q.id)).file_format).toBe('pdf');
+});
+
+test('con 16 líneas y formato imagen, sale PDF', async () => {
+  doubles.generate = followDocFormat;
+  await must(
+    admin
+      .from('quote_settings')
+      .upsert({ account_id: a.accountId, format: 'image' })
+      .select('account_id')
+  );
+  const q = await draftQuote(a, {
+    lines: Array.from({ length: 16 }, (_, i) => freeLine(`Polo básico ${i}`)),
+  });
+  const res = await issue(q.id);
+  expect(res.status).toBe(200);
+  expect((await res.json()).quote.file_format).toBe('pdf');
+  expect((await row(q.id)).file_format).toBe('pdf');
 });

@@ -10,6 +10,7 @@ import {
   type FocusEvent,
 } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink, Loader2, X } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
@@ -26,9 +27,9 @@ import { useProducts } from '@/hooks/use-products';
 import { useQuoteSettings } from '@/hooks/use-quote-settings';
 import { hasMinRole } from '@/lib/auth/roles';
 import {
-  MAX_BUILDER_LINES,
   MAX_IMAGE_LINES,
   MAX_NOTE,
+  MAX_QUOTE_LINES,
 } from '@/lib/quotes/limits';
 import { quoteNumberLabel } from '@/lib/quotes/status';
 import { parseDecimalInput, toCents } from '@/lib/quotes/money';
@@ -72,6 +73,21 @@ export interface QuoteBuilderProps {
   /** Móvil: alto en px que la hoja tapa por abajo (0 cerrada o completa). */
   onCoverChange?: (px: number) => void;
 }
+
+function PdfLoading() {
+  const t = useTranslations('Inbox.bubble');
+  return (
+    <p role="status" className="flex items-center justify-center gap-2 p-4">
+      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+      {t('pdfLoading')}
+    </p>
+  );
+}
+
+const PdfPages = dynamic(
+  () => import('@/components/inbox/pdf-pages').then(({ PdfPages }) => PdfPages),
+  { ssr: false, loading: PdfLoading }
+);
 
 type Step = 1 | 2 | 3;
 
@@ -152,6 +168,7 @@ export function QuoteBuilderDialog({
   const [busy, setBusy] = useState(false);
   const [issuing, setIssuing] = useState(false);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
+  const [fileFormat, setFileFormat] = useState<'image' | 'pdf'>('image');
   const [generatedRevision, setGeneratedRevision] = useState<number | null>(
     null
   );
@@ -352,6 +369,7 @@ export function QuoteBuilderDialog({
     setDirty(false);
     setError(null);
     setFileUrl(null);
+    setFileFormat('image');
     setGeneratedRevision(null);
     setStaleFile(false);
     setReplacedChars(0);
@@ -483,6 +501,7 @@ export function QuoteBuilderDialog({
           applyQuote(issued, result.lines as QuoteLine[], products);
         else setQuote(issued);
         setFileUrl(result.file_url as string);
+        setFileFormat(issued.file_format === 'pdf' ? 'pdf' : 'image');
         setGeneratedRevision(issued.revision);
         setReplacedChars(Number(result.replaced_chars) || 0);
         setStaleFile(false);
@@ -538,7 +557,7 @@ export function QuoteBuilderDialog({
     (quote.status === 'draft' || quote.status === 'issued')
       ? { label: t('edit'), onClick: () => goTo(1) }
       : undefined;
-  const atLineLimit = lines.length >= MAX_BUILDER_LINES;
+  const atLineLimit = lines.length >= MAX_QUOTE_LINES;
   useEffect(() => {
     if (step === 3) reviewTitleRef.current?.focus();
   }, [step]);
@@ -629,11 +648,6 @@ export function QuoteBuilderDialog({
               {t('startOver')}
             </Button>
           </div>
-        )}
-        {atLineLimit && (
-          <p role="status" className="text-warning text-sm">
-            {t('maxLinesImage')}
-          </p>
         )}
         <QuoteProductPicker
           products={products}
@@ -808,12 +822,18 @@ export function QuoteBuilderDialog({
       </div>
       {fileUrl && (
         <div className="bg-muted/40 max-h-[60vh] overflow-y-auto rounded-lg border">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={fileUrl}
-            alt={reviewTitle}
-            className={cn('w-full', staleFile && 'opacity-50')}
-          />
+          {fileFormat === 'pdf' ? (
+            <div className={cn(staleFile && 'opacity-50')}>
+              <PdfPages url={fileUrl} />
+            </div>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={fileUrl}
+              alt={reviewTitle}
+              className={cn('w-full', staleFile && 'opacity-50')}
+            />
+          )}
         </div>
       )}
       {replacedChars > 0 && (

@@ -346,7 +346,45 @@ describe('paginate', () => {
     expect(pages[1]).toEqual([]);
   });
 
-  test('pdf: 60 líneas dan como máximo 6 páginas', () => {
-    expect(paginate(docWith(60, 'pdf')).length).toBeLessThanOrEqual(6);
+  const withTail = (n: number): QuoteDocument => ({
+    ...docWith(n, 'pdf'),
+    note: ['a', 'b', 'c', 'd'],
+    footer: ['a', 'b', 'c', 'd', 'e'],
+  });
+  const sizes = (pages: number[][]) => pages.map((p) => p.length);
+
+  test('reparto por páginas: 1 línea → [[0]]', () => {
+    expect(paginate(docWith(1, 'pdf'))).toEqual([[0]]);
+  });
+
+  test('reparto por páginas: con el bloque final pequeño, 9 líneas caben en una página', () => {
+    expect(paginate(docWith(9, 'pdf'))).toEqual([[0, 1, 2, 3, 4, 5, 6, 7, 8]]);
+  });
+
+  test('reparto por páginas: 10 líneas llenan la primera y el bloque final pasa a otra', () => {
+    expect(sizes(paginate(docWith(10, 'pdf')))).toEqual([10, 0]);
+  });
+
+  test('reparto por páginas: 11 líneas → [10, 1]', () => {
+    expect(sizes(paginate(docWith(11, 'pdf')))).toEqual([10, 1]);
+  });
+
+  test('reparto por páginas: 60 líneas → [10, 13, 13, 13, 11] y una página final vacía', () => {
+    expect(sizes(paginate(withTail(60)))).toEqual([10, 13, 13, 13, 11, 0]);
+  });
+
+  test('ninguna página pasa de su capacidad (de 1 a 60 líneas)', () => {
+    for (let n = 1; n <= 60; n++) {
+      for (const doc of [docWith(n, 'pdf'), withTail(n)]) {
+        const pages = paginate(doc);
+        pages.forEach((page, i) =>
+          expect(page.length, `n=${n} página ${i}`).toBeLessThanOrEqual(
+            i === 0 ? 10 : 13
+          )
+        );
+        expect(pages.flat()).toEqual(Array.from({ length: n }, (_, k) => k));
+        expect(pages.length).toBeLessThanOrEqual(6);
+      }
+    }
   });
 });

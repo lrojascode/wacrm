@@ -74,6 +74,7 @@ function QuoteSettingsForm({ initial }: { initial: QuoteSettings }) {
   const { canEditSettings } = useAuth();
   const readOnly = !canEditSettings;
 
+  const [format, setFormat] = useState<QuoteSettings['format']>(initial.format);
   const [unit, setUnit] = useState<ValidityUnit>(initial.validity_unit);
   const [amount, setAmount] = useState(String(initial.validity_amount));
   const [prefix, setPrefix] = useState(initial.number_prefix);
@@ -138,8 +139,7 @@ function QuoteSettingsForm({ initial }: { initial: QuoteSettings }) {
     setSaving(true);
     setServerField(null);
     const body: QuoteSettings = {
-      // El formato se elige en el PR del PDF: aquí se conserva el que hay.
-      format: initial.format,
+      format,
       validity_unit: unit,
       validity_amount: Number(amount),
       number_prefix: prefix,
@@ -183,6 +183,33 @@ function QuoteSettingsForm({ initial }: { initial: QuoteSettings }) {
     <section className="animate-in fade-in-50 max-w-3xl space-y-4 duration-200">
       <SettingsPanelHead title={t('title')} description={t('description')} />
       {readOnly && <Hint>{t('adminOnlyHint')}</Hint>}
+
+      <Card title={t('format')}>
+        <div
+          role="radiogroup"
+          aria-label={t('format')}
+          className="flex flex-wrap gap-4"
+        >
+          {(['image', 'pdf'] as const).map((value) => (
+            <label
+              key={value}
+              className="flex items-center gap-2 text-sm pointer-coarse:min-h-11"
+            >
+              <input
+                type="radio"
+                name="quote-format"
+                value={value}
+                checked={format === value}
+                disabled={readOnly}
+                onChange={() => setFormat(value)}
+                className="accent-primary size-4"
+              />
+              {t(value === 'pdf' ? 'formatPdf' : 'formatImage')}
+            </label>
+          ))}
+        </div>
+        <Hint>{t('formatHint')}</Hint>
+      </Card>
 
       <Card title={t('validity')}>
         <QuoteValidityField

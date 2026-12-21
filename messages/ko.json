@@ -3532,6 +3532,10 @@
       "title": "견적서",
       "description": "팀이 채팅에서 만드는 견적서의 모양과 전송 방식을 설정합니다.",
       "adminOnlyHint": "관리자만 이 설정을 변경할 수 있습니다.",
+      "format": "견적서 형식",
+      "formatImage": "이미지",
+      "formatPdf": "PDF",
+      "formatHint": "상품이 15개를 넘는 견적서는 항상 PDF로 전송됩니다.",
       "validity": "유효 기간",
       "validityHint": "견적서가 생성된 때부터 유효한 기간(일 또는 시간)입니다. 견적서마다 변경할 수 있습니다.",
       "numbering": "번호",
@@ -4422,8 +4426,7 @@
       "edit": "수정",
       "validityChanged": "유효 기간을 변경했습니다. 전송하기 전에 미리 보기를 업데이트하세요.",
       "regenerate": "미리 보기 업데이트",
-      "stepReview": "확인 및 전송",
-      "maxLinesImage": "현재 견적서에는 상품을 최대 15개까지 넣을 수 있습니다."
+      "stepReview": "확인 및 전송"
     },
     "errors": {
       "quote_invalid_validity": "유효 기간은 1~365일 또는 1~720시간이어야 합니다.",

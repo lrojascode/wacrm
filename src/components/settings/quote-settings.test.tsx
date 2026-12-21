@@ -44,7 +44,8 @@ it('sin fila muestra los valores por defecto', () => {
     screen.getByLabelText('Descuento máximo para los demás (%)')
   ).toHaveValue('0');
   expect(screen.getByText('Así se verá: 0001')).toBeTruthy();
-  expect(screen.queryByText('Formato de la cotización')).toBeNull();
+  expect(screen.getByText('Formato de la cotización')).toBeTruthy();
+  expect(screen.getByLabelText('Imagen')).toBeChecked();
 });
 
 it('un agente lo ve deshabilitado', () => {
@@ -172,4 +173,19 @@ it('un 400 con campo marca el campo y avisa', async () => {
     'aria-invalid',
     'true'
   );
+});
+
+it('se puede elegir PDF y se guarda', async () => {
+  renderEs(<QuoteSettingsPanel />);
+  fireEvent.click(screen.getByLabelText('PDF'));
+  expect(screen.getByLabelText('PDF')).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+  expect(sent().format).toBe('pdf');
+});
+
+it('el formato queda deshabilitado sin permiso', () => {
+  auth.canEditSettings = false;
+  renderEs(<QuoteSettingsPanel />);
+  expect(screen.getByLabelText('PDF')).toBeDisabled();
 });

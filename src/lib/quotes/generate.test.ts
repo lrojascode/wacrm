@@ -7,7 +7,8 @@ import {
   imageHeight,
   type QuoteDocument,
 } from './document';
-import { generateQuoteFile, QuoteRenderError } from './generate';
+import { generateQuoteFile } from './generate';
+import { MAX_PDF_BYTES } from './limits';
 import * as render from './render';
 import type { Quote, QuoteLine } from './types';
 
@@ -219,14 +220,58 @@ describe('generateQuoteFile', () => {
     expect(file.format).toBe('image');
   }, 60_000);
 
-  test('formato pdf todavía no', async () => {
+  test('el PDF es válido y pesa menos que el límite', async () => {
+    const doc = {
+      ...buildQuoteDocument(
+        quote({
+          file_format: 'pdf',
+          note: 'Entrega en 48 horas\nPago contra entrega\nGarantía de 30 días',
+          doc_settings: {
+            ...quote().doc_settings,
+            business_details: 'Av. Ejemplo 123\nLima\nTel. 000 000 000',
+            footer_text: 'Gracias\nSíguenos\nWeb\nTel\nCorreo',
+          },
+        }),
+        lines(60),
+        null
+      ),
+    };
+    const file = await generateQuoteFile(doc);
+    expect(file).toMatchObject({
+      format: 'pdf',
+      contentType: 'application/pdf',
+      extension: 'pdf',
+      pages: 6,
+    });
+    expect(file.bytes.length).toBeLessThan(MAX_PDF_BYTES);
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const pdf = await pdfjs.getDocument({
+      data: new Uint8Array(file.bytes),
+      useWasm: false,
+    }).promise;
+    expect(pdf.numPages).toBe(6);
+  }, 180_000);
+
+  test('una cotización de 3 líneas en PDF tiene una página', async () => {
     const doc = buildQuoteDocument(
       quote({ file_format: 'pdf' }),
-      lines(1),
+      lines(3),
       null
     );
-    const error = await generateQuoteFile(doc).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(QuoteRenderError);
-    expect((error as QuoteRenderError).code).toBe('quote_render_failed');
-  });
+    const file = await generateQuoteFile(doc);
+    expect(file.pages).toBe(1);
+    expect(file.format).toBe('pdf');
+  }, 60_000);
+
+  test('el PDF tampoco sale a Internet', async () => {
+    const fetchSpy = noNetwork();
+    const doc = buildQuoteDocument(
+      quote({ file_format: 'pdf' }),
+      lines(12),
+      null
+    );
+    const file = await generateQuoteFile(doc);
+    expect(file.format).toBe('pdf');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  }, 60_000);
 });

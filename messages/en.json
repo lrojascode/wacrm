@@ -4175,6 +4175,10 @@
       "title": "Quotes",
       "description": "How the quote your team builds from the chat looks and is sent.",
       "adminOnlyHint": "Only an administrator can change these settings.",
+      "format": "Quote format",
+      "formatImage": "Image",
+      "formatPdf": "PDF",
+      "formatHint": "A quote with more than 15 products is always sent as a PDF.",
       "validity": "Validity",
       "validityHint": "How long a quote is valid from the moment it is generated, in days or hours. Can be changed on each quote.",
       "numbering": "Numbering",
@@ -4422,8 +4426,7 @@
       "edit": "Edit",
       "validityChanged": "You changed the validity. Update the preview before sending.",
       "regenerate": "Update preview",
-      "stepReview": "Review and send",
-      "maxLinesImage": "For now a quote can have up to 15 products."
+      "stepReview": "Review and send"
     },
     "errors": {
       "quote_invalid_validity": "Validity must be between 1 and 365 days or between 1 and 720 hours.",
