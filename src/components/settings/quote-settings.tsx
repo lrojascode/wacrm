@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -18,10 +18,19 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/hooks/use-auth';
 import { useQuoteSettings } from '@/hooks/use-quote-settings';
-import { MAX_SELLER_LABEL } from '@/lib/quotes/limits';
+import { useSellerName } from '@/hooks/use-seller-name';
+import {
+  MAX_PAYMENT_BLOCKS,
+  MAX_PAYMENT_BODY,
+  MAX_PAYMENT_LINES,
+  MAX_PAYMENT_TITLE,
+  MAX_QUOTE_NUMBER,
+  MAX_SELLER_LABEL,
+  MAX_SELLER_NAME,
+} from '@/lib/quotes/limits';
 import { parseDecimalInput, toCents } from '@/lib/quotes/money';
 import { quoteNumberLabel } from '@/lib/quotes/status';
-import type { QuoteSettings } from '@/lib/quotes/types';
+import type { DocHeader, QuoteSettings } from '@/lib/quotes/types';
 import { SettingsPanelHead } from './settings-panel-head';
 
 type Role = QuoteSettings['price_edit_min_role'];
@@ -93,6 +102,15 @@ function QuoteSettingsForm({ initial }: { initial: QuoteSettings }) {
     String(initial.max_discount_percent)
   );
   const [caption, setCaption] = useState(initial.caption_template ?? '');
+  const [docHeader, setDocHeader] = useState<DocHeader>(initial.doc_header);
+  const [accent, setAccent] = useState(initial.doc_accent ?? '');
+  const [paymentTitle, setPaymentTitle] = useState(initial.payment_title ?? '');
+  const [blocks, setBlocks] = useState(() =>
+    Array.from({ length: MAX_PAYMENT_BLOCKS }, (_, i) => ({
+      title: initial.payment_blocks[i]?.title ?? '',
+      body: initial.payment_blocks[i]?.body ?? '',
+    }))
+  );
   const [saving, setSaving] = useState(false);
   const [serverField, setServerField] = useState<string | null>(null);
   const captionRef = useRef<HTMLTextAreaElement>(null);
@@ -105,7 +123,17 @@ function QuoteSettingsForm({ initial }: { initial: QuoteSettings }) {
   const discount = percentValue(maxDiscount);
   const discountBad = discount === null;
   const sellerBad = sellerLabel.trim().length > MAX_SELLER_LABEL;
+  const accentBad =
+    accent.trim() !== '' && !/^#[0-9A-Fa-f]{6}$/.test(accent.trim());
+  const blocksBad = blocks.some(
+    (b) =>
+      b.title.trim().length > MAX_PAYMENT_TITLE ||
+      b.body.trim().length > MAX_PAYMENT_BODY ||
+      b.body.trim().split('\n').length > MAX_PAYMENT_LINES
+  );
   const invalid =
+    accentBad ||
+    blocksBad ||
     validityBad ||
     prefixBad ||
     taxLabelBad ||
@@ -154,6 +182,12 @@ function QuoteSettingsForm({ initial }: { initial: QuoteSettings }) {
       max_discount_percent: discount as number,
       caption_template: caption.trim() || null,
       seller_label: sellerLabel.trim() || null,
+      payment_title: paymentTitle.trim() || null,
+      payment_blocks: blocks
+        .map((b) => ({ title: b.title.trim(), body: b.body.trim() }))
+        .filter((b) => b.title || b.body),
+      doc_header: docHeader,
+      doc_accent: accent.trim() ? accent.trim().toUpperCase() : null,
     };
     try {
       const response = await fetch('/api/quotes/settings', {
@@ -242,6 +276,7 @@ function QuoteSettingsForm({ initial }: { initial: QuoteSettings }) {
         </div>
         <p className="text-sm">{t('numberPreview', { example })}</p>
         <Hint>{t('numberingNote')}</Hint>
+        <NextNumberField prefix={prefix} readOnly={readOnly} />
       </Card>
 
       <Card title={t('business')}>
@@ -302,6 +337,116 @@ function QuoteSettingsForm({ initial }: { initial: QuoteSettings }) {
             </p>
           )}
         </div>
+      </Card>
+
+      <SellerNameCard />
+
+      <Card title={t('design')}>
+        <div
+          role="radiogroup"
+          aria-label={t('headerStyle')}
+          className="flex flex-wrap gap-4"
+        >
+          {(['dark', 'light'] as const).map((value) => (
+            <label
+              key={value}
+              className="flex items-center gap-2 text-sm pointer-coarse:min-h-11"
+            >
+              <input
+                type="radio"
+                name="quote-header"
+                value={value}
+                checked={docHeader === value}
+                disabled={readOnly}
+                onChange={() => setDocHeader(value)}
+                className="accent-primary size-4"
+              />
+              {t(value === 'dark' ? 'headerDark' : 'headerLight')}
+            </label>
+          ))}
+        </div>
+        <Hint>{t('headerHint')}</Hint>
+        <div className="space-y-1.5">
+          <Label htmlFor="quote-accent">{t('accent')}</Label>
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              aria-label={t('accentPick')}
+              disabled={readOnly}
+              value={accentBad || !accent.trim() ? '#D4A537' : accent.trim()}
+              onChange={(event) => setAccent(event.target.value.toUpperCase())}
+              className="border-border h-8 w-10 cursor-pointer rounded-md border bg-transparent p-0.5 disabled:cursor-not-allowed pointer-coarse:h-11"
+            />
+            <Input
+              id="quote-accent"
+              maxLength={7}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={readOnly}
+              placeholder="#D4A537"
+              aria-invalid={flagged('doc_accent', accentBad)}
+              value={accent}
+              onChange={(event) => setAccent(event.target.value)}
+              className="w-32 font-mono"
+            />
+          </div>
+          <Hint>{t('accentHint')}</Hint>
+        </div>
+      </Card>
+
+      <Card title={t('payment')}>
+        <div className="space-y-1.5">
+          <Label htmlFor="quote-payment-title">{t('paymentTitle')}</Label>
+          <Input
+            id="quote-payment-title"
+            maxLength={80}
+            disabled={readOnly}
+            aria-invalid={flagged('payment_title', false)}
+            value={paymentTitle}
+            onChange={(event) => setPaymentTitle(event.target.value)}
+          />
+        </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          {blocks.map((block, i) => (
+            <div key={i} className="space-y-1.5">
+              <Input
+                aria-label={t('paymentBlockTitle', { n: i + 1 })}
+                placeholder={t('paymentBlockTitlePlaceholder')}
+                maxLength={MAX_PAYMENT_TITLE}
+                disabled={readOnly}
+                aria-invalid={flagged('payment_blocks', false)}
+                value={block.title}
+                onChange={(event) =>
+                  setBlocks((all) =>
+                    all.map((b, k) =>
+                      k === i ? { ...b, title: event.target.value } : b
+                    )
+                  )
+                }
+              />
+              <Textarea
+                aria-label={t('paymentBlockBody', { n: i + 1 })}
+                placeholder={t('paymentBlockBodyPlaceholder')}
+                rows={MAX_PAYMENT_LINES}
+                maxLength={MAX_PAYMENT_BODY}
+                disabled={readOnly}
+                aria-invalid={flagged(
+                  'payment_blocks',
+                  block.body.trim().split('\n').length > MAX_PAYMENT_LINES
+                )}
+                value={block.body}
+                onChange={(event) =>
+                  setBlocks((all) =>
+                    all.map((b, k) =>
+                      k === i ? { ...b, body: event.target.value } : b
+                    )
+                  )
+                }
+              />
+            </div>
+          ))}
+        </div>
+        <Hint>{t('paymentHint')}</Hint>
       </Card>
 
       <Card title={t('footer')}>
@@ -443,5 +588,176 @@ function QuoteSettingsForm({ initial }: { initial: QuoteSettings }) {
         {saving ? t('saving') : t('save')}
       </Button>
     </section>
+  );
+}
+
+/** Próximo número de la numeración: solo sube. Lo cambia un administrador. */
+function NextNumberField({
+  prefix,
+  readOnly,
+}: {
+  prefix: string;
+  readOnly: boolean;
+}) {
+  const t = useTranslations('Settings.quotes');
+  const [current, setCurrent] = useState<number | null>(null);
+  const [text, setText] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch('/api/quotes/numbering');
+        const result = await response.json().catch(() => null);
+        const value = Number(result?.next_number);
+        if (!cancelled && response.ok && Number.isInteger(value) && value > 0) {
+          setCurrent(value);
+          setText(String(value));
+        }
+      } catch {
+        // Sin el dato, el campo queda vacío y deshabilitado.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const value = /^\d{1,8}$/.test(text.trim()) ? Number(text.trim()) : null;
+  const bad =
+    current !== null &&
+    (value === null || value < current || value > MAX_QUOTE_NUMBER);
+  const unchanged = value === current;
+
+  async function apply() {
+    if (bad || unchanged || saving || readOnly || value === null) return;
+    setSaving(true);
+    try {
+      const response = await fetch('/api/quotes/numbering', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ next_number: value }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        toast.error(t('numberFailed'));
+        return;
+      }
+      const saved = Number(result?.next_number) || value;
+      setCurrent(saved);
+      setText(String(saved));
+      toast.success(t('numberSaved'));
+    } catch {
+      toast.error(t('numberFailed'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor="quote-next-number">{t('nextNumber')}</Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          id="quote-next-number"
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={8}
+          disabled={readOnly || current === null}
+          aria-invalid={bad}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          className="w-32 tabular-nums"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={readOnly || bad || unchanged || saving || current === null}
+          onClick={() => void apply()}
+        >
+          {saving && <Loader2 className="size-4 animate-spin" aria-hidden />}
+          {t('nextNumberApply')}
+        </Button>
+      </div>
+      {value !== null && !bad && (
+        <p className="text-sm">
+          {t('nextNumberPreview', {
+            example: quoteNumberLabel({
+              number: value,
+              doc_settings: { number_prefix: prefix },
+            }),
+          })}
+        </p>
+      )}
+      <Hint>{t('nextNumberHint')}</Hint>
+    </div>
+  );
+}
+
+/** El nombre con que firma quien mira. Cualquiera de la empresa cambia el suyo. */
+function SellerNameCard() {
+  const t = useTranslations('Settings.quotes');
+  const { profile } = useAuth();
+  const { saved, reload } = useSellerName();
+  const profileName = (profile?.full_name ?? '')
+    .trim()
+    .slice(0, MAX_SELLER_NAME);
+  const [input, setInput] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const shown = input ?? saved ?? profileName;
+  const bad = shown.trim().length > MAX_SELLER_NAME || /\p{Cc}/u.test(shown);
+
+  async function save() {
+    if (bad || saving) return;
+    setSaving(true);
+    try {
+      const response = await fetch('/api/quotes/seller-name', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: shown.trim() || null }),
+      });
+      if (!response.ok) {
+        toast.error(t('mySellerFailed'));
+        return;
+      }
+      setInput(null);
+      reload();
+      toast.success(t('mySellerSaved'));
+    } catch {
+      toast.error(t('mySellerFailed'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card title={t('mySellerTitle')}>
+      <div className="space-y-1.5">
+        <Label htmlFor="quote-my-seller">{t('mySeller')}</Label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            id="quote-my-seller"
+            autoComplete="name"
+            maxLength={MAX_SELLER_NAME}
+            aria-invalid={bad}
+            value={shown}
+            onChange={(event) => setInput(event.target.value)}
+            className="w-64"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={bad || saving || input === null}
+            onClick={() => void save()}
+          >
+            {saving && <Loader2 className="size-4 animate-spin" aria-hidden />}
+            {t('mySellerSave')}
+          </Button>
+        </div>
+        <Hint>{t('mySellerHint')}</Hint>
+      </div>
+    </Card>
   );
 }

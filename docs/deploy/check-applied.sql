@@ -631,6 +631,11 @@ WITH checks AS (
     'supabase/migrations/105_quote_report.sql'
   UNION ALL
   SELECT
+    '106 quote document',
+    to_regprocedure('public.set_quote_next_number(uuid, bigint)') IS NOT NULL,
+    'supabase/migrations/106_quote_document.sql'
+  UNION ALL
+  SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la
     -- aplicacion anterior siga usando esta base. MISSING aqui es normal
     -- durante la transicion y no debe serlo despues. Comprueba ausencias:

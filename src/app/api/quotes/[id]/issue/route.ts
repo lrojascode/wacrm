@@ -16,6 +16,7 @@ import {
   uploadQuoteFile,
 } from '@/lib/quotes/storage';
 import type { Quote, QuoteLine } from '@/lib/quotes/types';
+import { parseIssueNames } from '@/lib/quotes/validate';
 
 export const maxDuration = 60;
 
@@ -26,7 +27,7 @@ export const POST = withRoute(
     minRole: 'agent',
     permissions: ['conversations.read', 'conversations.write'],
   },
-  async (ctx, _request, { params }: Params) => {
+  async (ctx, request, { params }: Params) => {
     const byUser = checkRateLimit(
       `quote-issue:${ctx.userId}`,
       RATE_LIMITS.quoteIssue
@@ -41,7 +42,54 @@ export const POST = withRoute(
     const { id } = await params;
     if (!isUuid(id)) return quoteErrorResponse('quote_not_found');
 
+    // Cliente y asesor escritos en el cotizador. Sin cuerpo (regenerar al
+    // cambiar la vigencia) se quedan los que ya tenía.
+    const text = await request.text().catch(() => '');
+    let body: unknown = null;
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        return quoteErrorResponse('quote_invalid_name');
+      }
+    }
+    const names = parseIssueNames(body);
+    if (!names.ok) return quoteErrorResponse('quote_invalid_name');
+
     const db = supabaseAdminTyped();
+    if (Object.keys(names.value).length > 0) {
+      const { data: named, error: nameError } = await db
+        .from('quotes')
+        .update({
+          ...('customer_name' in names.value
+            ? { customer_name_input: names.value.customer_name }
+            : {}),
+          ...('seller_name' in names.value
+            ? { seller_name: names.value.seller_name }
+            : {}),
+        })
+        .eq('id', id)
+        .eq('account_id', ctx.accountId)
+        .in('status', ['draft', 'issued'])
+        .select('created_by')
+        .maybeSingle();
+      if (nameError) throw nameError;
+      // Quien firma su propia cotización deja guardado su nombre de asesor.
+      const seller = names.value.seller_name;
+      if (named && seller && named.created_by === ctx.userId) {
+        const { error: sellerError } = await db.from('quote_sellers').upsert(
+          {
+            account_id: ctx.accountId,
+            user_id: ctx.userId,
+            name: seller,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'account_id,user_id' }
+        );
+        if (sellerError) throw sellerError;
+      }
+    }
+
     const locale = process.env.NEXT_PUBLIC_APP_LOCALE || 'en';
     const { data: prepared, error } = await db.rpc('prepare_quote', {
       p_account: ctx.accountId,

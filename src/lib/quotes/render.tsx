@@ -19,8 +19,12 @@ import {
   PAD,
   PAGE_LABEL_H,
   paginate,
+  PAYMENT_COL_GAP,
+  PAYMENT_HEAD_H,
+  PAYMENT_LINE_H,
+  PAYMENT_TITLE_H,
+  paymentHeight,
   ROW_H,
-  RULE_H,
   TABLE_HEAD_H,
   TOTAL_INFO_H,
   TOTAL_MAIN_H,
@@ -58,8 +62,16 @@ export function loadFonts(): Promise<NonNullable<FontOptions>> {
 
 const INK = '#111827';
 const MUTED = '#6B7280';
-const BORDER = '#E5E7EB';
-const STRIPE = '#F9FAFB';
+const STRIPE = '#EDEDED';
+const DARK = '#0A0A0A';
+const TOTAL_BG = '#E8E8E8';
+
+/** Colores de la cabecera según sea oscura o clara. */
+function headerColors(doc: QuoteDocument) {
+  return doc.headerDark
+    ? { bg: DARK, ink: '#FFFFFF', muted: '#D1D5DB' }
+    : { bg: '#F3F4F6', ink: INK, muted: MUTED };
+}
 
 type Scale = (n: number) => number;
 
@@ -128,7 +140,7 @@ const col = (
 });
 
 function TableHead({ doc, u }: { doc: QuoteDocument; u: Scale }) {
-  const pad = u(10);
+  const pad = u(12);
   const cell = (
     label: string,
     width: number,
@@ -155,10 +167,11 @@ function TableHead({ doc, u }: { doc: QuoteDocument; u: Scale }) {
         flexDirection: 'row',
         alignItems: 'center',
         height: u(TABLE_HEAD_H),
-        backgroundColor: doc.accent,
+        borderRadius: u(10),
+        backgroundColor: doc.headerDark ? DARK : doc.accent,
       }}
     >
-      {cell('#', COLUMNS.index)}
+      {cell(doc.columns.index, COLUMNS.index)}
       {cell(doc.columns.item, COLUMNS.name)}
       {cell(doc.columns.quantity, COLUMNS.quantity, 'right')}
       {cell(doc.columns.unitPrice, COLUMNS.unitPrice, 'right')}
@@ -177,8 +190,20 @@ function Row({
   u: Scale;
 }) {
   const line = doc.lines[index];
-  const pad = u(10);
+  const pad = u(12);
   const amountSize = line.total.length > 14 ? 17 : 22;
+  const right = (width: number, children: ReactNode) => (
+    <div
+      style={{
+        display: 'flex',
+        width: u(width),
+        paddingRight: pad,
+        justifyContent: 'flex-end',
+      }}
+    >
+      {children}
+    </div>
+  );
   return (
     <div
       style={{
@@ -204,7 +229,7 @@ function Row({
             size={22}
             weight={700}
             line={28}
-            width={COLUMNS.name - 10}
+            width={COLUMNS.name - 12}
           >
             {name}
           </Text>
@@ -215,104 +240,118 @@ function Row({
             size={18}
             color={MUTED}
             line={24}
-            width={COLUMNS.name - 10}
+            width={COLUMNS.name - 12}
           >
             {line.detail}
           </Text>
         ) : null}
       </div>
-      <div
-        style={{
-          display: 'flex',
-          width: u(COLUMNS.quantity),
-          paddingRight: pad,
-          justifyContent: 'flex-end',
-        }}
-      >
+      {right(
+        COLUMNS.quantity,
         <Text u={u} size={22}>
           {line.quantity}
         </Text>
-      </div>
-      <div
-        style={{
-          display: 'flex',
-          width: u(COLUMNS.unitPrice),
-          paddingRight: pad,
-          justifyContent: 'flex-end',
-        }}
-      >
+      )}
+      {right(
+        COLUMNS.unitPrice,
         <Text u={u} size={22}>
           {line.unitPrice}
         </Text>
-      </div>
-      <div
-        style={{
-          display: 'flex',
-          width: u(COLUMNS.amount),
-          paddingRight: pad,
-          justifyContent: 'flex-end',
-        }}
-      >
+      )}
+      {right(
+        COLUMNS.amount,
         <Text u={u} size={amountSize} weight={700}>
           {line.total}
         </Text>
-      </div>
+      )}
     </div>
   );
 }
 
+const LOGO_BOX = { width: 440, height: 150 };
+
 function Header({ doc, u }: { doc: QuoteDocument; u: Scale }) {
+  const colors = headerColors(doc);
   const logo = doc.logo;
-  const logoH = logo ? Math.min(96, logo.height) : 0;
-  const logoW = logo ? Math.round((logo.width * logoH) / logo.height) : 0;
+  const fit = logo
+    ? Math.min(LOGO_BOX.width / logo.width, LOGO_BOX.height / logo.height)
+    : 0;
+  const logoW = logo ? Math.round(logo.width * fit) : 0;
+  const logoH = logo ? Math.round(logo.height * fit) : 0;
+  const inner = 40;
+  const leftW = 540;
+  const rightW = W - 2 * PAD - 2 * inner - leftW;
+  // Con logo, el nombre ya va en él: debajo solo caben dos renglones de datos.
+  const details = logo ? doc.businessDetails.slice(0, 2) : doc.businessDetails;
   return (
     <div
       style={{
         display: 'flex',
         flexDirection: 'row',
         justifyContent: 'space-between',
+        alignItems: 'center',
         height: u(HEADER_H),
+        paddingLeft: u(inner),
+        paddingRight: u(inner),
+        backgroundColor: colors.bg,
+        borderTopLeftRadius: u(44),
+        borderTopRightRadius: u(44),
         overflow: 'hidden',
       }}
     >
-      <div style={col(u, 560)}>
+      <div style={col(u, leftW, { justifyContent: 'center' })}>
         {logo ? (
           <img
             src={logo.dataUri}
             width={u(logoW)}
             height={u(logoH)}
             alt=""
-            style={{ marginBottom: u(8) }}
+            style={{ marginBottom: details.length ? u(10) : 0 }}
           />
-        ) : null}
-        <Text u={u} size={30} weight={700} width={560}>
-          {doc.businessName}
-        </Text>
-        {doc.businessDetails.map((text, i) => (
-          <Text key={i} u={u} size={20} color={MUTED} line={26} width={560}>
+        ) : (
+          <Text u={u} size={34} weight={700} color={colors.ink} width={leftW}>
+            {doc.businessName}
+          </Text>
+        )}
+        {details.map((text, i) => (
+          <Text
+            key={i}
+            u={u}
+            size={18}
+            color={colors.muted}
+            line={24}
+            width={leftW}
+          >
             {text}
           </Text>
         ))}
       </div>
-      <div style={col(u, 400, { alignItems: 'flex-end' })}>
+      <div style={col(u, rightW, { justifyContent: 'center' })}>
         <Text
           u={u}
-          size={34}
+          size={44}
           weight={700}
           color={doc.accent}
           upper
-          width={400}
-          align="right"
+          width={rightW}
+          line={54}
         >
           {doc.title}
         </Text>
-        <Text u={u} size={24} weight={700} width={400} align="right">
+        <Text
+          u={u}
+          size={26}
+          weight={700}
+          color={colors.ink}
+          width={rightW}
+          line={36}
+        >
           {doc.numberText}
         </Text>
-        <Text u={u} size={20} color={MUTED} line={28} width={400} align="right">
+        <Text u={u} size={21} color={colors.muted} line={30} width={rightW}>
           {doc.dateText}
         </Text>
-        <Text u={u} size={20} color={MUTED} line={28} width={400} align="right">
+        <Text u={u} size={21} color={colors.muted} line={30} width={rightW}>
           {doc.validText}
         </Text>
       </div>
@@ -320,37 +359,36 @@ function Header({ doc, u }: { doc: QuoteDocument; u: Scale }) {
   );
 }
 
+const SELLER_X = 600;
+
 function Customer({ doc, u }: { doc: QuoteDocument; u: Scale }) {
   const hasSeller = doc.sellerName !== '';
-  const customerWidth = W - 2 * PAD - (hasSeller ? 360 + 24 : 0);
+  const customerWidth = hasSeller ? SELLER_X - 24 : W - 2 * PAD;
+  const sellerWidth = W - 2 * PAD - SELLER_X;
+  const person = (label: string, name: string, width: number) => (
+    <div style={col(u, width)}>
+      <Text u={u} size={20} color={MUTED} width={width} line={28}>
+        {`${label}:`}
+      </Text>
+      <Text u={u} size={25} weight={700} width={width} line={32}>
+        {name}
+      </Text>
+    </div>
+  );
   return (
     <div
       style={{
         display: 'flex',
         flexDirection: 'row',
         justifyContent: 'space-between',
+        alignItems: 'center',
         height: u(CUSTOMER_H),
+        paddingLeft: u(12),
         overflow: 'hidden',
       }}
     >
-      <div style={col(u, customerWidth)}>
-        <Text u={u} size={18} color={MUTED} upper width={customerWidth}>
-          {doc.customerLabel}
-        </Text>
-        <Text u={u} size={26} weight={700} width={customerWidth}>
-          {doc.customerName}
-        </Text>
-      </div>
-      {hasSeller ? (
-        <div style={col(u, 360, { alignItems: 'flex-end' })}>
-          <Text u={u} size={18} color={MUTED} upper width={360} align="right">
-            {doc.sellerLabel}
-          </Text>
-          <Text u={u} size={22} weight={700} width={360} align="right">
-            {doc.sellerName}
-          </Text>
-        </div>
-      ) : null}
+      {person(doc.customerLabel, doc.customerName, customerWidth - 12)}
+      {hasSeller ? person(doc.sellerLabel, doc.sellerName, sellerWidth) : null}
     </div>
   );
 }
@@ -362,7 +400,7 @@ function Totals({ doc, u }: { doc: QuoteDocument; u: Scale }) {
         display: 'flex',
         flexDirection: 'column',
         alignSelf: 'flex-end',
-        width: u(420),
+        width: u(480),
         marginTop: u(TOTALS_GAP),
       }}
     >
@@ -379,24 +417,26 @@ function Totals({ doc, u }: { doc: QuoteDocument; u: Scale }) {
               alignItems: 'center',
               justifyContent: 'space-between',
               height: u(height),
-              paddingLeft: main ? u(12) : 0,
-              paddingRight: main ? u(12) : 0,
-              backgroundColor: main ? '#F3F4F6' : '#FFFFFF',
+              paddingLeft: u(main ? 32 : 12),
+              paddingRight: u(main ? 28 : 12),
+              borderRadius: main ? u(28) : 0,
+              backgroundColor: main ? TOTAL_BG : '#FFFFFF',
             }}
           >
             <Text
               u={u}
-              size={main ? 24 : info ? 18 : 22}
+              size={main ? 20 : info ? 18 : 22}
               weight={main ? 700 : 400}
               color={main ? INK : MUTED}
+              upper={main}
             >
               {row.label}
             </Text>
             <Text
               u={u}
-              size={main ? 30 : info ? 18 : 22}
+              size={main ? 32 : info ? 18 : 22}
               weight={main ? 700 : 400}
-              color={main ? doc.accent : info ? MUTED : INK}
+              color={info ? MUTED : INK}
             >
               {row.value}
             </Text>
@@ -415,6 +455,7 @@ function Note({ doc, u }: { doc: QuoteDocument; u: Scale }) {
         display: 'flex',
         flexDirection: 'column',
         paddingBottom: u(NOTE_GAP),
+        paddingLeft: u(12),
       }}
     >
       <div
@@ -430,43 +471,12 @@ function Note({ doc, u }: { doc: QuoteDocument; u: Scale }) {
         </Text>
       </div>
       {doc.note.map((text, i) => (
-        <Text key={i} u={u} size={20} line={NOTE_LINE_H} width={W - 2 * PAD}>
-          {text}
-        </Text>
-      ))}
-    </div>
-  );
-}
-
-function Footer({
-  doc,
-  u,
-  style,
-}: {
-  doc: QuoteDocument;
-  u: Scale;
-  style?: CSSProperties;
-}) {
-  if (doc.footer.length === 0) return null;
-  return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        marginTop: u(FOOTER_GAP),
-        borderTop: `1px solid ${BORDER}`,
-        ...style,
-      }}
-    >
-      {doc.footer.map((text, i) => (
         <Text
           key={i}
           u={u}
-          size={18}
-          color={MUTED}
-          line={FOOTER_LINE_H}
-          align="center"
-          width={W - 2 * PAD}
+          size={20}
+          line={NOTE_LINE_H}
+          width={W - 2 * PAD - 12}
         >
           {text}
         </Text>
@@ -475,7 +485,113 @@ function Footer({
   );
 }
 
+/** Pie: título, columnas con los datos de pago y el texto final. */
+function Payment({
+  doc,
+  u,
+  style,
+}: {
+  doc: QuoteDocument;
+  u: Scale;
+  style?: CSSProperties;
+}) {
+  const height = paymentHeight(doc);
+  if (height === 0) return null;
+  const { title, blocks } = doc.payment;
+  const inner = W - 2 * PAD - 24;
+  const colW =
+    blocks.length > 0
+      ? Math.floor(
+          (inner - PAYMENT_COL_GAP * (blocks.length - 1)) / blocks.length
+        )
+      : inner;
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'flex-end',
+        height: u(height),
+        paddingLeft: u(12),
+        ...style,
+      }}
+    >
+      {title ? (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            height: u(PAYMENT_TITLE_H),
+          }}
+        >
+          <Text u={u} size={24} weight={700} upper width={inner}>
+            {title}
+          </Text>
+        </div>
+      ) : null}
+      {blocks.length ? (
+        <div style={{ display: 'flex', flexDirection: 'row' }}>
+          {blocks.map((block, i) => (
+            <div
+              key={i}
+              style={col(u, colW, {
+                marginLeft: i === 0 ? 0 : u(PAYMENT_COL_GAP),
+              })}
+            >
+              <Text
+                u={u}
+                size={15}
+                weight={700}
+                upper
+                line={PAYMENT_HEAD_H}
+                width={colW}
+              >
+                {block.title}
+              </Text>
+              {block.lines.map((text, k) => (
+                <Text
+                  key={k}
+                  u={u}
+                  size={15}
+                  weight={700}
+                  line={PAYMENT_LINE_H}
+                  width={colW}
+                >
+                  {text}
+                </Text>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {doc.footer.length ? (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            marginTop: u(FOOTER_GAP),
+          }}
+        >
+          {doc.footer.map((text, i) => (
+            <Text
+              key={i}
+              u={u}
+              size={15}
+              color={INK}
+              line={FOOTER_LINE_H}
+              width={inner}
+            >
+              {text}
+            </Text>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function MiniHeader({ doc, u }: { doc: QuoteDocument; u: Scale }) {
+  const colors = headerColors(doc);
   return (
     <div
       style={{
@@ -483,13 +599,18 @@ function MiniHeader({ doc, u }: { doc: QuoteDocument; u: Scale }) {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        height: u(MINI_HEADER_H),
+        height: u(MINI_HEADER_H - 12),
+        marginBottom: u(12),
+        paddingLeft: u(20),
+        paddingRight: u(20),
+        borderRadius: u(12),
+        backgroundColor: colors.bg,
       }}
     >
-      <Text u={u} size={20} weight={700} width={500}>
+      <Text u={u} size={20} weight={700} color={colors.ink} width={480}>
         {doc.businessName}
       </Text>
-      <Text u={u} size={20} width={460} align="right">
+      <Text u={u} size={20} color={colors.ink} width={440} align="right">
         {`${doc.title} ${doc.numberText}`}
       </Text>
     </div>
@@ -520,28 +641,9 @@ function QuotePage({
   const pageLabel = doc.pageLabel
     .replace('{page}', String(page))
     .replace('{pages}', String(pages));
-  const body: ReactNode[] = [];
-  if (first) {
-    body.push(
-      <Header key="h" doc={doc} u={u} />,
-      <div
-        key="r"
-        style={{ display: 'flex', height: u(RULE_H), paddingBottom: u(16) }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            width: '100%',
-            height: u(4),
-            backgroundColor: doc.accent,
-          }}
-        />
-      </div>,
-      <Customer key="c" doc={doc} u={u} />
-    );
-  } else {
-    body.push(<MiniHeader key="m" doc={doc} u={u} />);
-  }
+  const body: ReactNode[] = first
+    ? [<Header key="h" doc={doc} u={u} />, <Customer key="c" doc={doc} u={u} />]
+    : [<MiniHeader key="m" doc={doc} u={u} />];
   return (
     <div
       style={{
@@ -561,27 +663,23 @@ function QuotePage({
         <Row key={i} doc={doc} index={i} u={u} />
       ))}
       {/* Lista con claves y no fragmento: Satori pinta un fragmento como una
-          fila y la nota quedaba al lado de los totales. */}
+          fila y la nota quedaba al lado de los totales. El pie va abajo del
+          todo: la hoja tiene al menos el alto de un A4. */}
       {last
         ? [
             <Totals key="totals" doc={doc} u={u} />,
             <Note key="note" doc={doc} u={u} />,
-            isPdf ? (
-              <Footer
-                key="footer"
-                doc={doc}
-                u={u}
-                style={{
-                  position: 'absolute',
-                  left: u(PAD),
-                  bottom: u(PAD + PAGE_LABEL_H),
-                  marginTop: 0,
-                  width: u(W - 2 * PAD),
-                }}
-              />
-            ) : (
-              <Footer key="footer" doc={doc} u={u} />
-            ),
+            <Payment
+              key="payment"
+              doc={doc}
+              u={u}
+              style={{
+                position: 'absolute',
+                left: u(PAD),
+                bottom: u(PAD + (isPdf ? PAGE_LABEL_H : 0)),
+                width: u(W - 2 * PAD),
+              }}
+            />,
           ]
         : null}
       {isPdf ? (

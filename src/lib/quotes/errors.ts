@@ -22,6 +22,8 @@ const BAD_REQUEST = new Set([
   'quote_invalid_discount',
   'quote_invalid_validity',
   'quote_invalid_note',
+  'quote_invalid_name',
+  'quote_invalid_number',
   'quote_too_many_lines',
   'quote_total_too_large',
   'import_invalid',
@@ -53,6 +55,7 @@ const CONFLICT = new Set([
   'quote_not_sent',
   'quote_not_accepted',
   'quote_deal_closed',
+  'quote_number_used',
   'catalog_full',
   'product_sku_taken',
 ]);

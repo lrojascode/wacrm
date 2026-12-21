@@ -120,6 +120,8 @@ INSERT INTO casos VALUES
   -- Cotizaciones: las lee quien ve conversaciones; solo escribe el servidor.
   ('quote_settings', 'viewer', NULL, NULL, NULL, '{}'),
   ('quote_counters', NULL, NULL, NULL, NULL, '{}'),
+  -- Nombre de asesor: cada persona lee el suyo. La fila de muestra es del propietario.
+  ('quote_sellers', 'owner', NULL, NULL, NULL, '{"name": "$n"}'),
   ('quotes', 'viewer', NULL, NULL, NULL, '{"currency": "USD"}'),
   ('quote_lines', 'viewer', NULL, NULL, NULL, '{"position": 0, "name": "$n", "quantity": 1, "unit_price": 1}'),
   -- Campañas, automatizaciones y flujos.
