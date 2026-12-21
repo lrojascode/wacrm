@@ -111,6 +111,7 @@
   "pnpm": {
     "overrides": {
       "ip-address": "^10.7.4",
+      "parse5": "^8.1.1",
       "fast-uri": "^3.1.8",
       "hono": "^4.13.5",
       "js-yaml": "^4.3.2",
