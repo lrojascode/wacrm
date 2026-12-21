@@ -48,6 +48,7 @@ import type {
   DiscountType,
   Product,
   Quote,
+  QuoteFormat,
   QuoteLine,
 } from '@/lib/quotes/types';
 import { CLOCK } from '@/lib/i18n/date-locale';
@@ -213,6 +214,8 @@ export function QuoteBuilderDialog({
   // Cliente y asesor del documento. null: sin tocar, valen los de por defecto.
   const [customerInput, setCustomerInput] = useState<string | null>(null);
   const [sellerInput, setSellerInput] = useState<string | null>(null);
+  // Formato elegido en Ajustes del cotizador. null: el de la cotización o el de la empresa.
+  const [formatInput, setFormatInput] = useState<QuoteFormat | null>(null);
   const [validityUnit, setValidityUnit] = useState<ValidityUnit>('days');
   const [validityAmount, setValidityAmount] = useState('7');
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -365,6 +368,7 @@ export function QuoteBuilderDialog({
       setNote(found.note ?? '');
       setCustomerInput(null);
       setSellerInput(null);
+      setFormatInput(null);
       setDiscountType(found.discount_type ?? 'none');
       setDiscountValue(
         found.discount_type && found.discount_type !== 'none'
@@ -571,6 +575,7 @@ export function QuoteBuilderDialog({
     setNote('');
     setCustomerInput(null);
     setSellerInput(null);
+    setFormatInput(null);
     setDiscountType('none');
     setDiscountValue('');
     setValidityUnit(settings.validity_unit);
@@ -724,6 +729,7 @@ export function QuoteBuilderDialog({
       if (!upToDate) {
         setIssuing(true);
         const names = {
+          format: chosenFormat,
           ...(customerInput !== null
             ? { customer_name: customerInput.trim() }
             : {}),
@@ -731,12 +737,8 @@ export function QuoteBuilderDialog({
         };
         const response = await fetch(`/api/quotes/${current!.id}/issue`, {
           method: 'POST',
-          ...(Object.keys(names).length > 0
-            ? {
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(names),
-              }
-            : {}),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(names),
         });
         const result = await response.json().catch(() => null);
         if (!response.ok) {
@@ -1018,11 +1020,12 @@ export function QuoteBuilderDialog({
               </button>
             )}
           </div>
-          {settings.format === 'image' && lines.length > MAX_IMAGE_LINES && (
-            <p role="status" className="text-warning text-sm">
-              {t('tooManyForImage')}
-            </p>
-          )}
+          {(formatInput ?? quote?.file_format ?? settings.format) === 'image' &&
+            lines.length > MAX_IMAGE_LINES && (
+              <p role="status" className="text-warning text-sm">
+                {t('tooManyForImage')}
+              </p>
+            )}
           <QuoteLines
             lines={lines}
             canEditPrices={canEditPrices}
@@ -1037,6 +1040,10 @@ export function QuoteBuilderDialog({
   );
 
   const discountMaxText = String(settings.max_discount_percent);
+  const imageAllowed = lines.length <= MAX_IMAGE_LINES;
+  const chosenFormat: QuoteFormat = imageAllowed
+    ? (formatInput ?? quote?.file_format ?? settings.format)
+    : 'pdf';
   const customerShown =
     customerInput ??
     quote?.customer_name_input ??
@@ -1178,6 +1185,44 @@ export function QuoteBuilderDialog({
             setValidityAmount(next.amount);
           }}
         />
+        <div className="space-y-1.5">
+          <p id={`${unitId}-format`} className="text-muted-foreground text-sm">
+            {t('format')}
+          </p>
+          <div
+            role="radiogroup"
+            aria-labelledby={`${unitId}-format`}
+            className="flex flex-wrap gap-4"
+          >
+            {(['image', 'pdf'] as const).map((value) => (
+              <label
+                key={value}
+                className="flex items-center gap-2 text-sm pointer-coarse:min-h-11"
+              >
+                <input
+                  type="radio"
+                  name={`${unitId}-format`}
+                  value={value}
+                  checked={chosenFormat === value}
+                  disabled={
+                    busy || locked || (value === 'image' && !imageAllowed)
+                  }
+                  onChange={() => {
+                    edit();
+                    setFormatInput(value);
+                  }}
+                  className="accent-primary size-4"
+                />
+                {t(value === 'pdf' ? 'formatPdf' : 'formatImage')}
+              </label>
+            ))}
+          </div>
+          {!imageAllowed && (
+            <p className="text-muted-foreground text-xs">
+              {t('tooManyForImage')}
+            </p>
+          )}
+        </div>
       </div>
       <aside className="border-border hidden space-y-2 rounded-lg border p-3 text-sm lg:block">
         <p className="font-medium">
@@ -1220,22 +1265,30 @@ export function QuoteBuilderDialog({
           </a>
         )}
       </div>
-      {fileUrl && (
-        <div className="bg-muted/40 max-h-[60vh] overflow-y-auto rounded-lg border">
-          {fileFormat === 'pdf' ? (
-            <div className={cn(staleFile && 'opacity-50')}>
-              <PdfPages url={fileUrl} />
-            </div>
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
+      {fileUrl &&
+        (fileFormat === 'pdf' ? (
+          // Alto fijo y sin barra propia: el visor se desplaza por dentro. Si
+          // este marco se desplazara, su barra aparecería al dibujar la
+          // página, cambiaría el ancho y el PDF se volvería a dibujar sin fin.
+          <div
+            data-pdf-frame
+            className={cn(
+              'bg-muted/40 grid h-[60vh] min-h-72 overflow-hidden rounded-lg border',
+              staleFile && 'opacity-50'
+            )}
+          >
+            <PdfPages url={fileUrl} />
+          </div>
+        ) : (
+          <div className="bg-muted/40 max-h-[60vh] overflow-y-auto rounded-lg border">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={fileUrl}
               alt={reviewTitle}
               className={cn('w-full', staleFile && 'opacity-50')}
             />
-          )}
-        </div>
-      )}
+          </div>
+        ))}
       {replacedChars > 0 && (
         <p role="status" className="text-warning text-sm">
           {t('replacedChars', { count: replacedChars })}

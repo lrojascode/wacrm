@@ -4482,7 +4482,10 @@
       "customer": "el cliente",
       "customerName": "Nombre del cliente",
       "sellerName": "Nombre del asesor",
-      "sellerNameHint": "Queda guardado para tus próximas cotizaciones."
+      "sellerNameHint": "Queda guardado para tus próximas cotizaciones.",
+      "format": "Formato",
+      "formatImage": "Imagen",
+      "formatPdf": "PDF"
     },
     "errors": {
       "quote_invalid_validity": "La vigencia debe estar entre 1 y 365 días o entre 1 y 720 horas.",

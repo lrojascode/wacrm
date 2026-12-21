@@ -16,6 +16,7 @@ import {
   uploadQuoteFile,
 } from '@/lib/quotes/storage';
 import type { Quote, QuoteLine } from '@/lib/quotes/types';
+import { MAX_IMAGE_LINES } from '@/lib/quotes/limits';
 import { parseIssueNames } from '@/lib/quotes/validate';
 
 export const maxDuration = 60;
@@ -57,15 +58,16 @@ export const POST = withRoute(
     if (!names.ok) return quoteErrorResponse('quote_invalid_name');
 
     const db = supabaseAdminTyped();
-    if (Object.keys(names.value).length > 0) {
+    const { format, ...nameFields } = names.value;
+    if (Object.keys(nameFields).length > 0) {
       const { data: named, error: nameError } = await db
         .from('quotes')
         .update({
-          ...('customer_name' in names.value
-            ? { customer_name_input: names.value.customer_name }
+          ...('customer_name' in nameFields
+            ? { customer_name_input: nameFields.customer_name }
             : {}),
-          ...('seller_name' in names.value
-            ? { seller_name: names.value.seller_name }
+          ...('seller_name' in nameFields
+            ? { seller_name: nameFields.seller_name }
             : {}),
         })
         .eq('id', id)
@@ -75,7 +77,7 @@ export const POST = withRoute(
         .maybeSingle();
       if (nameError) throw nameError;
       // Quien firma su propia cotización deja guardado su nombre de asesor.
-      const seller = names.value.seller_name;
+      const seller = nameFields.seller_name;
       if (named && seller && named.created_by === ctx.userId) {
         const { error: sellerError } = await db.from('quote_sellers').upsert(
           {
@@ -101,8 +103,6 @@ export const POST = withRoute(
       if (code) return quoteErrorResponse(code);
       throw error;
     }
-    const quote = prepared as unknown as Quote;
-
     const { data: rows, error: linesError } = await db
       .from('quote_lines')
       .select('*')
@@ -111,6 +111,12 @@ export const POST = withRoute(
       .order('position');
     if (linesError) throw linesError;
     const lines = (rows ?? []) as unknown as QuoteLine[];
+    // El formato elegido en el cotizador manda sobre el de Ajustes, salvo que
+    // haya más líneas de las que caben en una imagen.
+    const quote: Quote =
+      format && lines.length <= MAX_IMAGE_LINES
+        ? { ...(prepared as unknown as Quote), file_format: format }
+        : (prepared as unknown as Quote);
 
     const logo = await loadLogo(
       ctx.accountId,

@@ -4482,7 +4482,10 @@
       "customer": "the customer",
       "customerName": "Customer name",
       "sellerName": "Advisor name",
-      "sellerNameHint": "Saved for your next quotes."
+      "sellerNameHint": "Saved for your next quotes.",
+      "format": "Format",
+      "formatImage": "Image",
+      "formatPdf": "PDF"
     },
     "errors": {
       "quote_invalid_validity": "Validity must be between 1 and 365 days or between 1 and 720 hours.",

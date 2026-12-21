@@ -8,11 +8,14 @@ import type { CSSProperties, ReactNode } from 'react';
 import {
   COLUMNS,
   CUSTOMER_H,
+  DETAIL_LINE_H,
   FOOTER_GAP,
   FOOTER_LINE_H,
   HEADER_H,
   imageHeight,
   MINI_HEADER_H,
+  NAME_LINE_H,
+  NAME_WIDTH,
   NOTE_GAP,
   NOTE_HEAD_H,
   NOTE_LINE_H,
@@ -23,8 +26,9 @@ import {
   PAYMENT_HEAD_H,
   PAYMENT_LINE_H,
   PAYMENT_TITLE_H,
+  PAYMENT_WIDTH,
+  paymentColumnWidth,
   paymentHeight,
-  ROW_H,
   TABLE_HEAD_H,
   TOTAL_INFO_H,
   TOTAL_MAIN_H,
@@ -210,7 +214,7 @@ function Row({
         display: 'flex',
         flexDirection: 'row',
         alignItems: 'center',
-        height: u(ROW_H),
+        height: u(line.height),
         backgroundColor: index % 2 === 1 ? STRIPE : '#FFFFFF',
       }}
     >
@@ -228,8 +232,8 @@ function Row({
             u={u}
             size={22}
             weight={700}
-            line={28}
-            width={COLUMNS.name - 12}
+            line={NAME_LINE_H}
+            width={NAME_WIDTH}
           >
             {name}
           </Text>
@@ -239,8 +243,8 @@ function Row({
             u={u}
             size={18}
             color={MUTED}
-            line={24}
-            width={COLUMNS.name - 12}
+            line={DETAIL_LINE_H}
+            width={NAME_WIDTH}
           >
             {line.detail}
           </Text>
@@ -498,13 +502,9 @@ function Payment({
   const height = paymentHeight(doc);
   if (height === 0) return null;
   const { title, blocks } = doc.payment;
-  const inner = W - 2 * PAD - 24;
-  const colW =
-    blocks.length > 0
-      ? Math.floor(
-          (inner - PAYMENT_COL_GAP * (blocks.length - 1)) / blocks.length
-        )
-      : inner;
+  const inner = PAYMENT_WIDTH;
+  const colW = paymentColumnWidth(blocks.length);
+
   return (
     <div
       style={{
