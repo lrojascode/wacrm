@@ -382,3 +382,113 @@ describe('estado personal de cada chat', () => {
     });
   });
 });
+
+describe('archivar', () => {
+  const archive = (who: Company['members']['agent'], id: string, on = true) =>
+    set(who, id, { p_archived: on } as never);
+  const ids = async (
+    who: Company['members']['agent'],
+    view: Partial<InboxView> = {}
+  ) =>
+    (await viewPage(who.client, { ...everything, ...view }, null, signal)).map(
+      (row) => row.id
+    );
+  const touch = (id: string, at: Date | null) =>
+    must(
+      admin
+        .from('conversations')
+        .update({ last_message_at: at?.toISOString() ?? null })
+        .eq('id', id)
+        .select('id')
+    );
+
+  it('el chat archivado sale de la lista y entra en «Archivados»; solo para quien archiva', async () => {
+    const { agent, admin: boss } = a.members;
+    const { data } = await archive(agent, chats[4]);
+    expect(data.ok).toBe(true);
+    expect(data.archived_at).not.toBeNull();
+    expect(await ids(agent)).not.toContain(chats[4]);
+    expect(await ids(agent, { filter: 'archived' as never })).toEqual([
+      chats[4],
+    ]);
+    expect(await ids(boss)).toContain(chats[4]);
+    expect(await ids(boss, { filter: 'archived' as never })).toEqual([]);
+    const state = await stateOf(agent);
+    expect(state.rows).toEqual([
+      expect.objectContaining({ conversation_id: chats[4] }),
+    ]);
+  });
+
+  it('un mensaje posterior lo devuelve a la bandeja', async () => {
+    const { agent } = a.members;
+    const { conversationId } = await createChat(a);
+    await touch(conversationId, new Date(Date.UTC(2026, 10, 1)));
+    await archive(agent, conversationId);
+    expect(await ids(agent)).not.toContain(conversationId);
+    await touch(conversationId, new Date(Date.now() + 60_000));
+    expect(await ids(agent)).toContain(conversationId);
+    expect(await ids(agent, { filter: 'archived' as never })).toEqual([]);
+    // Ya no está archivado: no viaja en el estado.
+    expect((await stateOf(agent)).rows).toEqual([]);
+  });
+
+  it('archivar desfija, y fijar desarchiva', async () => {
+    const { agent } = a.members;
+    await set(agent, chats[0], { p_pinned: true });
+    const archived = await archive(agent, chats[0]);
+    expect(archived.data.pinned_at).toBeNull();
+    expect((await agent.client.rpc('inbox_pinned')).data).toEqual([]);
+    const pinned = await set(agent, chats[0], { p_pinned: true });
+    expect(pinned.data.archived_at).toBeNull();
+    expect(await ids(agent)).toContain(chats[0]);
+  });
+
+  it('desarchivar lo devuelve con su marca de no leído', async () => {
+    const { agent } = a.members;
+    await set(agent, chats[1], { p_marked_unread: true });
+    await archive(agent, chats[1]);
+    expect(await ids(agent, { filter: 'unread' })).not.toContain(chats[1]);
+    const back = await archive(agent, chats[1], false);
+    expect(back.data.archived_at).toBeNull();
+    expect(back.data.marked_unread_at).not.toBeNull();
+    expect(await ids(agent, { filter: 'unread' })).toContain(chats[1]);
+  });
+
+  it('una búsqueda también encuentra los archivados', async () => {
+    const { agent } = a.members;
+    const { conversationId } = await createChat(a);
+    await must(
+      admin
+        .from('conversations')
+        .update({
+          last_message_text: 'Pedido archivable 7731',
+          last_message_at: new Date(Date.UTC(2026, 10, 1)).toISOString(),
+        })
+        .eq('id', conversationId)
+        .select('id')
+    );
+    await archive(agent, conversationId);
+    expect(await ids(agent, { search: 'archivable 7731' })).toEqual([
+      conversationId,
+    ]);
+    expect(
+      await ids(agent, { search: 'archivable 7731', filter: 'open' })
+    ).toEqual([]);
+  });
+
+  it('un chat ajeno no se archiva', async () => {
+    const alien = await archive(a.members.agent, foreign);
+    expect(alien.error?.code).toBe('42501');
+  });
+
+  it('hay una sola set_conversation_user_state', async () => {
+    await inRollback(async (db) => {
+      const { rows } = await db.query(
+        `SELECT count(*)::int AS n FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = 'set_conversation_user_state'`
+      );
+      expect(rows[0].n).toBe(1);
+    });
+  });
+});

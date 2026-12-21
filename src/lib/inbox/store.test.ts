@@ -29,10 +29,12 @@ vi.mock('./user-state', async (original) => ({
   readPinnedConversations: personal.pinned,
   writeChatState: personal.write,
 }));
-const { FULL_REFRESH_MS, InboxStore, REALTIME_GRACE_MS, SEARCH_PAUSE_MS } = await import('./store');
+const { FULL_REFRESH_MS, InboxStore, REALTIME_GRACE_MS, SEARCH_PAUSE_MS } =
+  await import('./store');
 const { forgetOtherWork } = await import('./draft-storage');
 
-const at = (minute: number) => new Date(Date.UTC(2026, 11, 16, 12, minute)).toISOString();
+const at = (minute: number) =>
+  new Date(Date.UTC(2026, 11, 16, 12, minute)).toISOString();
 const row = (id: string, minute: number, extra: Partial<Conversation> = {}) =>
   ({
     id,
@@ -211,24 +213,52 @@ it('an unread snapshot with nothing new changes nothing, and reveals a missing c
 
 const pulse = (rows: object[], over = {}) =>
   ({
-    at: at(30), unread: 0, queues: { all: 10_000, mine: 4, unassigned: 9_990, ai: 3, team: 6 }, rows, more: false, initial: false,
-    notifications: 0, ringing: null, calls: false, access: null, ...over,
+    at: at(30),
+    unread: 0,
+    queues: { all: 10_000, mine: 4, unassigned: 9_990, ai: 3, team: 6 },
+    rows,
+    more: false,
+    initial: false,
+    notifications: 0,
+    ringing: null,
+    calls: false,
+    access: null,
+    ...over,
   }) as InboxPulse;
 
 describe('an account that does not fit (SCALE-002)', () => {
   // 10,000 chats, one per minute going back; every tenth one is closed.
-  const past = (i: number) => new Date(Date.UTC(2026, 11, 16, 12) - i * 60_000).toISOString();
+  const past = (i: number) =>
+    new Date(Date.UTC(2026, 11, 16, 12) - i * 60_000).toISOString();
   const chat = (i: number, extra: Partial<Conversation> = {}) => {
     const id = `c${String(i).padStart(5, '0')}`;
-    return { ...row(id, 0), last_message_at: past(i), updated_at: past(i), created_at: past(i + 1000), status: i % 10 ? 'open' : 'closed', ...extra } as Conversation;
+    return {
+      ...row(id, 0),
+      last_message_at: past(i),
+      updated_at: past(i),
+      created_at: past(i + 1000),
+      status: i % 10 ? 'open' : 'closed',
+      ...extra,
+    } as Conversation;
   };
-  const range = (from: number, to: number, pick: (i: number) => boolean = () => true) =>
-    Array.from({ length: to - from }, (_, i) => from + i).filter(pick).map((i) => chat(i));
+  const range = (
+    from: number,
+    to: number,
+    pick: (i: number) => boolean = () => true
+  ) =>
+    Array.from({ length: to - from }, (_, i) => from + i)
+      .filter(pick)
+      .map((i) => chat(i));
   let read: number;
   beforeEach(() => {
     read = 0;
     load.pages.mockImplementation(async function* () {
-      for (const [from, to] of [[0, 100], [100, 500], [500, 900], [900, 1300]]) {
+      for (const [from, to] of [
+        [0, 100],
+        [100, 500],
+        [500, 900],
+        [900, 1300],
+      ]) {
         read += to - from;
         yield range(from, to);
       }
@@ -272,7 +302,9 @@ describe('an account that does not fit (SCALE-002)', () => {
     scrollTo(store, 'c00451');
     expect(load.view).toHaveBeenCalledOnce();
     expect(load.view.mock.calls[0][2]).toEqual({ at: past(499), id: 'c00499' });
-    await vi.waitFor(() => expect(store.getState().conversations).toHaveLength(600));
+    await vi.waitFor(() =>
+      expect(store.getState().conversations).toHaveLength(600)
+    );
     load.view.mockResolvedValueOnce(range(600, 650));
     scrollTo(store, 'c00580');
     await vi.waitFor(() => expect(store.getState().complete).toBe(true));
@@ -287,8 +319,13 @@ describe('an account that does not fit (SCALE-002)', () => {
     const closed = range(500, 1500, (i) => i % 10 === 0);
     load.view.mockResolvedValueOnce(closed);
     store.setView({ filter: 'closed' });
-    expect(load.view.mock.calls[0].slice(1, 3)).toEqual([expect.objectContaining({ filter: 'closed' }), { at: past(499), id: 'c00499' }]);
-    await vi.waitFor(() => expect(store.getState().conversations).toHaveLength(600));
+    expect(load.view.mock.calls[0].slice(1, 3)).toEqual([
+      expect.objectContaining({ filter: 'closed' }),
+      { at: past(499), id: 'c00499' },
+    ]);
+    await vi.waitFor(() =>
+      expect(store.getState().conversations).toHaveLength(600)
+    );
 
     // Going back to every chat, what is further down would hide a gap.
     store.setView({ filter: 'all' });
@@ -316,7 +353,9 @@ describe('an account that does not fit (SCALE-002)', () => {
   it('an answer for filters already changed is thrown away', async () => {
     const store = await windowed();
     let release!: (rows: Conversation[]) => void;
-    load.view.mockImplementationOnce(() => new Promise((done) => (release = done)));
+    load.view.mockImplementationOnce(
+      () => new Promise((done) => (release = done))
+    );
     store.setView({ filter: 'closed' });
     load.view.mockResolvedValueOnce([]);
     store.setView({ filter: 'pending' });
@@ -331,7 +370,9 @@ describe('an account that does not fit (SCALE-002)', () => {
     load.view.mockResolvedValueOnce(range(9900, 10_000).reverse());
     store.setView({ oldestFirst: true });
     expect(load.view.mock.calls[0][2]).toBeNull();
-    await vi.waitFor(() => expect(store.getState().conversations).toHaveLength(100));
+    await vi.waitFor(() =>
+      expect(store.getState().conversations).toHaveLength(100)
+    );
     expect(store.getState().conversations[0].id).toBe('c09900');
   });
 
@@ -341,7 +382,10 @@ describe('an account that does not fit (SCALE-002)', () => {
     load.view.mockRejectedValueOnce(new Error('offline'));
     store.setView({ filter: 'closed' });
     await vi.waitFor(() => expect(store.getState().moreFailed).toBe(true));
-    expect(store.getState()).toMatchObject({ complete: false, loadingMore: false });
+    expect(store.getState()).toMatchObject({
+      complete: false,
+      loadingMore: false,
+    });
     expect(store.getState().conversations).toHaveLength(500);
     load.view.mockResolvedValueOnce([chat(700)]);
     store.resync();
@@ -350,12 +394,21 @@ describe('an account that does not fit (SCALE-002)', () => {
   });
 
   it('a chat from further down comes up with its new message; a change that leaves it there does not', async () => {
-    const maybeSingle = vi.fn(async () => ({ data: chat(7000, { last_message_at: at(5) }), error: null }));
+    const maybeSingle = vi.fn(async () => ({
+      data: chat(7000, { last_message_at: at(5) }),
+      error: null,
+    }));
     const query = { select: () => query, eq: () => query, maybeSingle };
-    const store = new InboxStore('account', { from: () => query } as unknown as SupabaseClient);
+    const store = new InboxStore('account', {
+      from: () => query,
+    } as unknown as SupabaseClient);
     await store.refresh();
     const event = (extra: Partial<Conversation>) =>
-      store.onConversationEvent({ eventType: 'UPDATE', new: { ...chat(7000), ...extra }, old: {} });
+      store.onConversationEvent({
+        eventType: 'UPDATE',
+        new: { ...chat(7000), ...extra },
+        old: {},
+      });
     event({ status: 'closed' });
     expect(maybeSingle).not.toHaveBeenCalled();
     event({ last_message_at: at(5) });
@@ -365,26 +418,40 @@ describe('an account that does not fit (SCALE-002)', () => {
   it('a broadcast that moves hundreds of them does not read them one by one', async () => {
     const maybeSingle = vi.fn(async () => ({ data: null, error: null }));
     const query = { select: () => query, eq: () => query, maybeSingle };
-    const store = new InboxStore('account', { from: () => query } as unknown as SupabaseClient);
+    const store = new InboxStore('account', {
+      from: () => query,
+    } as unknown as SupabaseClient);
     await store.refresh();
     vi.useFakeTimers();
     load.changed.mockClear();
     for (let i = 6000; i < 6300; i++)
-      store.onConversationEvent({ eventType: 'UPDATE', new: chat(i, { last_message_at: at(5) }), old: {} });
+      store.onConversationEvent({
+        eventType: 'UPDATE',
+        new: chat(i, { last_message_at: at(5) }),
+        old: {},
+      });
     await vi.advanceTimersByTimeAsync(20_000);
     expect(maybeSingle.mock.calls.length).toBeLessThanOrEqual(5);
-    expect(load.changed.mock.calls.length + load.pages.mock.calls.length - 1).toBeLessThanOrEqual(2);
+    expect(
+      load.changed.mock.calls.length + load.pages.mock.calls.length - 1
+    ).toBeLessThanOrEqual(2);
   });
 
   it('a later full reading keeps what had been scrolled to, with its changes', async () => {
     const store = await windowed();
     load.view.mockResolvedValueOnce(range(500, 600));
     scrollTo(store, 'c00450');
-    await vi.waitFor(() => expect(store.getState().conversations).toHaveLength(600));
-    load.changed.mockResolvedValue([chat(550, { status: 'pending', updated_at: at(1) })]);
+    await vi.waitFor(() =>
+      expect(store.getState().conversations).toHaveLength(600)
+    );
+    load.changed.mockResolvedValue([
+      chat(550, { status: 'pending', updated_at: at(1) }),
+    ]);
     await store.refresh('full');
     expect(store.getState().conversations).toHaveLength(600);
-    expect(store.getState().conversations.find(({ id }) => id === 'c00550')!.status).toBe('pending');
+    expect(
+      store.getState().conversations.find(({ id }) => id === 'c00550')!.status
+    ).toBe('pending');
     // Too many changes to follow: what is below can no longer be trusted.
     load.changed.mockResolvedValue(null);
     await store.refresh('full');
@@ -401,7 +468,14 @@ describe('an account that does not fit (SCALE-002)', () => {
   });
 
   it('one just created without messages is in sight, though the server lists it last', async () => {
-    load.undated.mockResolvedValue([{ ...chat(0), id: 'nuevo', last_message_at: undefined, created_at: at(1) } as Conversation]);
+    load.undated.mockResolvedValue([
+      {
+        ...chat(0),
+        id: 'nuevo',
+        last_message_at: undefined,
+        created_at: at(1),
+      } as Conversation,
+    ]);
     const store = await windowed();
     expect(ids(store)[0]).toBe('nuevo');
   });
@@ -409,7 +483,10 @@ describe('an account that does not fit (SCALE-002)', () => {
   it('the queues are counted by the server', async () => {
     const store = await windowed();
     store.reconcile(pulse([]));
-    expect(store.getState().queueCounts).toMatchObject({ all: 10_000, team: 6 });
+    expect(store.getState().queueCounts).toMatchObject({
+      all: 10_000,
+      team: 6,
+    });
   });
 });
 
@@ -432,7 +509,11 @@ describe('what the pulse finds (SCALE-001, SCALE-003)', () => {
     store.set({ realtimeConnected: true });
     vi.useFakeTimers();
     store.reconcile(pulse([{ id: 'B', updated_at: at(12) }]));
-    store.onConversationEvent({ eventType: 'UPDATE', new: row('B', 12), old: {} });
+    store.onConversationEvent({
+      eventType: 'UPDATE',
+      new: row('B', 12),
+      old: {},
+    });
     await vi.advanceTimersByTimeAsync(REALTIME_GRACE_MS);
     expect(load.changed).not.toHaveBeenCalled();
     // This one never came. It is asked for once, even if it is not given.
@@ -452,16 +533,24 @@ describe('what the pulse finds (SCALE-001, SCALE-003)', () => {
     vi.useFakeTimers();
     const token = () => store.getState().resyncToken;
     const before = token();
-    store.reconcile(pulse([{ id: 'A', updated_at: at(9), last_inbox_message_id: 'm-A-1' }]));
+    store.reconcile(
+      pulse([{ id: 'A', updated_at: at(9), last_inbox_message_id: 'm-A-1' }])
+    );
     await vi.advanceTimersByTimeAsync(REALTIME_GRACE_MS);
     expect(token()).toBe(before);
     for (let i = 0; i < 2; i++) {
-      store.reconcile(pulse([{ id: 'A', updated_at: at(9), last_inbox_message_id: 'm-A-9' }]));
+      store.reconcile(
+        pulse([{ id: 'A', updated_at: at(9), last_inbox_message_id: 'm-A-9' }])
+      );
       await vi.advanceTimersByTimeAsync(REALTIME_GRACE_MS);
     }
     expect(token()).toBe(before + 1);
     // An event that was only slower than its chat's costs nothing.
-    store.onConversationEvent({ eventType: 'UPDATE', new: { ...row('A', 10), last_inbox_message_id: 'm-A-10' } as Conversation, old: {} });
+    store.onConversationEvent({
+      eventType: 'UPDATE',
+      new: { ...row('A', 10), last_inbox_message_id: 'm-A-10' } as Conversation,
+      old: {},
+    });
     store.addMessage(message('A', 10));
     await vi.advanceTimersByTimeAsync(REALTIME_GRACE_MS);
     expect(token()).toBe(before + 1);
@@ -482,7 +571,10 @@ describe('what the agent wrote and has not been sent (MOB-002, UX-001)', () => {
         },
         {
           ownKeys: () => [...storage.keys()],
-          getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
+          getOwnPropertyDescriptor: () => ({
+            enumerable: true,
+            configurable: true,
+          }),
         }
       )
     );
@@ -492,7 +584,13 @@ describe('what the agent wrote and has not been sent (MOB-002, UX-001)', () => {
   const open = (user = 'ana', account = 'account') =>
     new InboxStore(account, {} as SupabaseClient, user);
   const unsent = (id: string, status: Message['status'], extra = {}) =>
-    ({ ...message('A', 1), id, sender_type: 'agent', status, ...extra }) as Message;
+    ({
+      ...message('A', 1),
+      id,
+      sender_type: 'agent',
+      status,
+      ...extra,
+    }) as Message;
 
   it('a draft survives a reload, for the same person and account only', () => {
     open().setDraft('A', 'a medias');
@@ -550,8 +648,16 @@ describe('a thread read by pages (PERF-003)', () => {
     const store = create();
     store.addConversation(row('A', 9));
     store.openThread('A');
-    store.setMessages('A', [8, 9].map((n) => message('A', n)), [], page);
-    store.onMessageEvent({ eventType: 'INSERT', new: { ...message('A', 2), inbox_unread: true } });
+    store.setMessages(
+      'A',
+      [8, 9].map((n) => message('A', n)),
+      [],
+      page
+    );
+    store.onMessageEvent({
+      eventType: 'INSERT',
+      new: { ...message('A', 2), inbox_unread: true },
+    });
     store.onMessageEvent({ eventType: 'INSERT', new: message('A', 10) });
     expect(thread(store)).toEqual(['m-A-8', 'm-A-9', 'm-A-10']);
     expect(store.thread('A').olderUnread).toEqual(['m-A-2']);
@@ -564,11 +670,31 @@ describe('a thread read by pages (PERF-003)', () => {
   it('a newer read keeps the earlier pages and still drops what was deleted', () => {
     const store = create();
     store.openThread('A');
-    store.setMessages('A', [3, 4, 5].map((n) => message('A', n)), [], page);
-    store.addOlderMessages('A', [1, 2].map((n) => message('A', n)), false);
-    expect(thread(store)).toEqual(['m-A-1', 'm-A-2', 'm-A-3', 'm-A-4', 'm-A-5']);
+    store.setMessages(
+      'A',
+      [3, 4, 5].map((n) => message('A', n)),
+      [],
+      page
+    );
+    store.addOlderMessages(
+      'A',
+      [1, 2].map((n) => message('A', n)),
+      false
+    );
+    expect(thread(store)).toEqual([
+      'm-A-1',
+      'm-A-2',
+      'm-A-3',
+      'm-A-4',
+      'm-A-5',
+    ]);
     expect(store.thread('A').hasOlder).toBe(false);
-    store.setMessages('A', [3, 5].map((n) => message('A', n)), store.thread('A').messages, page);
+    store.setMessages(
+      'A',
+      [3, 5].map((n) => message('A', n)),
+      store.thread('A').messages,
+      page
+    );
     expect(thread(store)).toEqual(['m-A-1', 'm-A-2', 'm-A-3', 'm-A-5']);
     expect(store.thread('A').hasOlder).toBe(false);
   });
@@ -579,6 +705,7 @@ describe('what this person pinned or marked', () => {
     conversation_id: id,
     pinned_at: null,
     marked_unread_at: null,
+    archived_at: null,
     updated_at: at(20),
     ...extra,
   });
@@ -644,6 +771,22 @@ describe('what this person pinned or marked', () => {
     });
     await store.setChatState('1', { pinned: false });
     expect(personal.write).toHaveBeenCalledOnce();
+  });
+
+  it('archiving unpins at once, and pinning unarchives', async () => {
+    const store = await loaded(row('A', 9));
+    personal.write.mockReturnValue(new Promise(() => {}));
+    store.set({
+      chatStates: new Map([['A', state('A', { pinned_at: at(10) })]]),
+    });
+    void store.setChatState('A', { archived: true });
+    const archived = store.getState().chatStates.get('A')!;
+    expect(archived.archived_at).toBeTruthy();
+    expect(archived.pinned_at).toBeNull();
+    void store.setChatState('A', { pinned: true });
+    const pinned = store.getState().chatStates.get('A')!;
+    expect(pinned.pinned_at).toBeTruthy();
+    expect(pinned.archived_at).toBeNull();
   });
 
   it('an event from another tab applies, unless a change is on its way', async () => {

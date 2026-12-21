@@ -1,7 +1,7 @@
 import type { Conversation } from '@/types';
 import { matchesContactFilters } from './conversations';
 import type { InboxQueue, InboxView } from './store';
-import type { ChatStates } from './user-state';
+import { isArchived, type ChatStates } from './user-state';
 
 /** Who is looking: some queues depend on it. */
 export interface Viewer {
@@ -37,7 +37,7 @@ export function inQueue(
 
 /**
  * Whether a chat belongs in the list as it is filtered. `inbox_page`
- * (migration 084) asks the server the same: one that only one of the two lets
+ * (migrations 084 and 107) asks the server the same: one that only one of the two lets
  * through would be loaded and never shown.
  */
 export function matchesView(
@@ -45,7 +45,15 @@ export function matchesView(
   view: InboxView,
   viewer: Viewer
 ): boolean {
-  if (view.filter === 'unread') {
+  // Lo archivado solo sale en «Archivados», o al buscar en «Todas»
+  // (`inbox_page`, migración 107).
+  const archived = !!viewer.chatStates && isArchived(viewer.chatStates, row);
+  const text = view.search.trim().toLowerCase();
+  if (view.filter === 'archived') {
+    if (!archived) return false;
+  } else if (archived && !(view.filter === 'all' && text)) {
+    return false;
+  } else if (view.filter === 'unread') {
     if (
       !(row.unread_count > 0) &&
       !viewer.chatStates?.get(row.id)?.marked_unread_at
@@ -63,7 +71,6 @@ export function matchesView(
   )
     return false;
 
-  const text = view.search.trim().toLowerCase();
   if (
     text &&
     ![row.contact?.name, row.contact?.phone, row.last_message_text].some(

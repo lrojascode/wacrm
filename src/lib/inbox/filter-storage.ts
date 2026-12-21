@@ -26,7 +26,15 @@
 // ============================================================
 
 /** Matches `InboxFilter` in conversation-list.tsx. */
-const VALID_FILTERS = ["all", "unread", "open", "pending", "closed", "snoozed"] as const;
+const VALID_FILTERS = [
+  'all',
+  'unread',
+  'open',
+  'pending',
+  'closed',
+  'snoozed',
+  'archived',
+] as const;
 export type StoredFilter = (typeof VALID_FILTERS)[number];
 
 export interface InboxFilterState {
@@ -37,8 +45,8 @@ export interface InboxFilterState {
 }
 
 export const EMPTY_FILTER_STATE: InboxFilterState = {
-  search: "",
-  filter: "all",
+  search: '',
+  filter: 'all',
   selectedTagIds: [],
   selectedCompany: null,
 };
@@ -64,39 +72,44 @@ export function parseInboxFilterState(raw: string | null): InboxFilterState {
   } catch {
     return EMPTY_FILTER_STATE;
   }
-  if (typeof parsed !== "object" || parsed === null) return EMPTY_FILTER_STATE;
+  if (typeof parsed !== 'object' || parsed === null) return EMPTY_FILTER_STATE;
 
   const value = parsed as Record<string, unknown>;
   const filter = value.filter;
   const tagIds = value.selectedTagIds;
 
   return {
-    search: typeof value.search === "string" ? value.search : "",
+    search: typeof value.search === 'string' ? value.search : '',
     filter: VALID_FILTERS.includes(filter as StoredFilter)
       ? (filter as StoredFilter)
-      : "all",
+      : 'all',
     selectedTagIds: Array.isArray(tagIds)
-      ? tagIds.filter((id): id is string => typeof id === "string")
+      ? tagIds.filter((id): id is string => typeof id === 'string')
       : [],
     selectedCompany:
-      typeof value.selectedCompany === "string" ? value.selectedCompany : null,
+      typeof value.selectedCompany === 'string' ? value.selectedCompany : null,
   };
 }
 
 /** True when the state is indistinguishable from "no filters applied". */
 export function isEmptyFilterState(state: InboxFilterState): boolean {
   return (
-    state.search === "" &&
-    state.filter === "all" &&
+    state.search === '' &&
+    state.filter === 'all' &&
     state.selectedTagIds.length === 0 &&
     state.selectedCompany === null
   );
 }
 
-export function loadInboxFilterState(accountId: string | null): InboxFilterState {
-  if (!accountId || typeof sessionStorage === "undefined") return EMPTY_FILTER_STATE;
+export function loadInboxFilterState(
+  accountId: string | null
+): InboxFilterState {
+  if (!accountId || typeof sessionStorage === 'undefined')
+    return EMPTY_FILTER_STATE;
   try {
-    return parseInboxFilterState(sessionStorage.getItem(inboxFilterStorageKey(accountId)));
+    return parseInboxFilterState(
+      sessionStorage.getItem(inboxFilterStorageKey(accountId))
+    );
   } catch {
     // Storage throws in private-browsing and sandboxed contexts. Losing
     // a filter is not worth breaking the inbox over.
@@ -106,9 +119,9 @@ export function loadInboxFilterState(accountId: string | null): InboxFilterState
 
 export function saveInboxFilterState(
   accountId: string | null,
-  state: InboxFilterState,
+  state: InboxFilterState
 ): void {
-  if (!accountId || typeof sessionStorage === "undefined") return;
+  if (!accountId || typeof sessionStorage === 'undefined') return;
   try {
     const key = inboxFilterStorageKey(accountId);
     // Remove rather than store an empty object, so a cleared filter

@@ -969,20 +969,30 @@ export class InboxStore {
       conversation_id: id,
       pinned_at: null,
       marked_unread_at: null,
+      archived_at: null,
       updated_at: now,
     };
+    // Las mismas reglas que la base: archivar desfija y fijar desarchiva.
+    const pinned = change.archived ? false : change.pinned;
+    const archived = change.pinned ? false : change.archived;
     const optimistic: ChatStateRow = {
       conversation_id: id,
       pinned_at:
-        change.pinned === undefined
+        pinned === undefined
           ? (before?.pinned_at ?? null)
-          : change.pinned
+          : pinned
             ? (before?.pinned_at ?? now)
             : null,
       marked_unread_at:
         change.markedUnread === undefined
           ? (before?.marked_unread_at ?? null)
           : change.markedUnread
+            ? now
+            : null,
+      archived_at:
+        archived === undefined
+          ? (before?.archived_at ?? null)
+          : archived
             ? now
             : null,
       updated_at: now,

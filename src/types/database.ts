@@ -2877,6 +2877,7 @@ export type Database = {
           conversation_id: string
           pinned_at: string | null
           marked_unread_at: string | null
+          archived_at: string | null
           updated_at: string
         }
         Insert: {
@@ -2885,6 +2886,7 @@ export type Database = {
           conversation_id: string
           pinned_at?: string | null
           marked_unread_at?: string | null
+          archived_at?: string | null
           updated_at?: string
         }
         Update: {
@@ -2893,6 +2895,7 @@ export type Database = {
           conversation_id?: string
           pinned_at?: string | null
           marked_unread_at?: string | null
+          archived_at?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -6304,7 +6307,7 @@ export type Database = {
         Returns: boolean
       }
       set_conversation_user_state: {
-        Args: { p_conversation_id: string; p_pinned?: boolean; p_marked_unread?: boolean }
+        Args: { p_conversation_id: string; p_pinned?: boolean; p_marked_unread?: boolean; p_archived?: boolean }
         Returns: Json
       }
       set_member_role: {

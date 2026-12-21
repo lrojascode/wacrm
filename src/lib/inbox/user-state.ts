@@ -11,6 +11,8 @@ export interface ChatStateRow {
   conversation_id: string;
   pinned_at: string | null;
   marked_unread_at: string | null;
+  /** Cuándo lo archivó. Sigue archivado mientras no llegue un mensaje posterior. */
+  archived_at: string | null;
   updated_at: string;
 }
 
@@ -18,11 +20,13 @@ export interface ChatStateRow {
 export type ChatStates = ReadonlyMap<string, ChatStateRow>;
 export const NO_CHAT_STATES: ChatStates = new Map();
 
-const empty = (row: ChatStateRow) => !row.pinned_at && !row.marked_unread_at;
+const empty = (row: ChatStateRow) =>
+  !row.pinned_at && !row.marked_unread_at && !row.archived_at;
 const same = (a: ChatStateRow | undefined, b: ChatStateRow) =>
   !!a &&
   a.pinned_at === b.pinned_at &&
   a.marked_unread_at === b.marked_unread_at &&
+  a.archived_at === b.archived_at &&
   a.updated_at === b.updated_at;
 
 /** Pone la fila tal cual, o quita la entrada si no fija ni marca nada. */
@@ -75,6 +79,21 @@ export const isPinned = (states: ChatStates, id: string) =>
   !!states.get(id)?.pinned_at;
 export const isMarkedUnread = (states: ChatStates, id: string) =>
   !!states.get(id)?.marked_unread_at;
+/**
+ * Archivado por esta persona y sin mensajes desde entonces. La misma regla
+ * que `inbox_page` (migración 107): un mensaje nuevo lo devuelve a la bandeja.
+ */
+export function isArchived(
+  states: ChatStates,
+  conversation: Pick<Conversation, 'id' | 'last_message_at'>
+): boolean {
+  const archivedAt = states.get(conversation.id)?.archived_at;
+  if (!archivedAt) return false;
+  return (
+    !conversation.last_message_at ||
+    Date.parse(conversation.last_message_at) <= Date.parse(archivedAt)
+  );
+}
 export const pinnedCount = (states: ChatStates) =>
   [...states.values()].filter((row) => row.pinned_at).length;
 
@@ -119,7 +138,11 @@ export async function readPinnedConversations(
   return normalizeConversations((data ?? []) as never);
 }
 
-export type ChatStateChange = { pinned?: boolean; markedUnread?: boolean };
+export type ChatStateChange = {
+  pinned?: boolean;
+  markedUnread?: boolean;
+  archived?: boolean;
+};
 export type ChatStateResult =
   | { ok: true; row: ChatStateRow }
   | { ok: false; reason: 'pin_limit' | 'failed' };
@@ -133,6 +156,8 @@ export async function writeChatState(
     p_conversation_id: conversationId,
     p_pinned: change.pinned ?? null,
     p_marked_unread: change.markedUnread ?? null,
+    // Solo cuando se archiva o desarchiva: así fijar y marcar llaman igual que antes.
+    ...(change.archived === undefined ? {} : { p_archived: change.archived }),
   });
   const answer = data as
     ({ ok?: boolean; reason?: string } & Partial<ChatStateRow>) | null;
@@ -150,6 +175,7 @@ export async function writeChatState(
       conversation_id: answer.conversation_id,
       pinned_at: answer.pinned_at ?? null,
       marked_unread_at: answer.marked_unread_at ?? null,
+      archived_at: answer.archived_at ?? null,
       updated_at: answer.updated_at,
     },
   };
@@ -179,6 +205,7 @@ export function subscribeChatStates(
         conversation_id: row.conversation_id,
         pinned_at: row.pinned_at ?? null,
         marked_unread_at: row.marked_unread_at ?? null,
+        archived_at: row.archived_at ?? null,
         updated_at: row.updated_at,
       });
   };
