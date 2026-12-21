@@ -71,6 +71,9 @@ export const CATEGORIAS = [
       'src/app/api/account/permissions/',
       'src/app/api/account/transfer-ownership/',
       'src/app/api/account/api-keys/',
+      'src/app/api/account/invitations/',
+      'src/app/api/account/members/',
+      'src/app/api/invitations/',
     ],
   },
   {

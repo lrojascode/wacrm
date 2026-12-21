@@ -68,6 +68,12 @@ describe('categoriasTocadas', () => {
     expect(ids(['src/app/api/account/permissions/route.ts'])).toEqual([
       'acceso',
     ]);
+    expect(ids(['src/app/api/account/invitations/route.ts'])).toEqual([
+      'acceso',
+    ]);
+    expect(ids(['src/app/api/invitations/[token]/claim/route.ts'])).toEqual([
+      'acceso',
+    ]);
     expect(ids(['src/app/api/account/brand/route.ts'])).toEqual([]);
   });
 });
