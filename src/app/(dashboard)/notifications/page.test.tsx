@@ -28,6 +28,9 @@ vi.mock('@/lib/supabase/client', () => ({
       eq: () => query,
       order: () => query,
       limit: async () => ({ data: mocks.rows, error: null }),
+      // Al pulsar un aviso se marca como leído.
+      update: () => query,
+      is: async () => ({ data: null, error: null }),
     };
     const channel = { on: () => channel, subscribe: () => channel };
     return {
