@@ -1487,6 +1487,163 @@
       "reasonShare": "%",
       "noReason": "Sin motivo",
       "archived": "(archivado)"
+    },
+    "tabs": {
+      "label": "Vistas de embudos",
+      "board": "Tablero",
+      "losses": "Pérdidas"
+    },
+    "losses": {
+      "title": "Informe de pérdidas",
+      "subtitle": "Por qué se pierden las ventas y dónde conviene corregir.",
+      "ownScope": "Ves solo los negocios asignados a ti.",
+      "loading": "Cargando el informe…",
+      "loadFailed": "No se pudo cargar el informe.",
+      "loadTimeout": "El informe tardó demasiado. Elige un periodo más corto.",
+      "retry": "Reintentar",
+      "export": "Exportar CSV",
+      "exportFailed": "No se pudo exportar. Inténtalo de nuevo.",
+      "exportTruncated": "Se exportaron los primeros 10 000 negocios. Acorta el periodo para exportar el resto.",
+      "period": {
+        "label": "Periodo",
+        "days": "Últimos {count} días",
+        "month": "Este mes",
+        "lastMonth": "Mes anterior",
+        "custom": "Personalizado",
+        "from": "Desde",
+        "to": "Hasta",
+        "apply": "Aplicar",
+        "invalid": "Elige un periodo de hasta 366 días, con la fecha final igual o posterior a la inicial.",
+        "compared": "Comparado con el periodo anterior: {from} – {to}"
+      },
+      "filters": {
+        "pipeline": "Embudo",
+        "allPipelines": "Todos los embudos",
+        "seller": "Vendedor",
+        "allSellers": "Todo el equipo",
+        "unassigned": "Sin asignar"
+      },
+      "empty": {
+        "title": "No se cerró ningún negocio en este periodo",
+        "hint": "Marca los negocios como Ganado o Perdido desde el chat o el embudo y aquí verás por qué se pierden."
+      },
+      "noLosses": {
+        "title": "Ninguna pérdida en este periodo",
+        "hint": "{won, plural, one {Se ganó # negocio} other {Se ganaron # negocios}} y no se perdió ninguno."
+      },
+      "kpi": {
+        "lost": "Perdidos",
+        "lostHelp": "Negocios marcados como perdidos con fecha de cierre dentro del periodo.",
+        "rate": "Tasa de pérdida",
+        "rateHelp": "Perdidos entre todos los cerrados (ganados más perdidos) del periodo.",
+        "value": "Monto perdido",
+        "valueHelp": "Suma del monto de los negocios perdidos, por moneda. Los perdidos sin monto no suman.",
+        "time": "Tiempo hasta perder",
+        "timeHelp": "Desde el primer mensaje del cliente hasta que se marcó perdido. Media de {count, plural, one {# negocio} other {# negocios}} con mensaje de entrada.",
+        "median": "mediana: {value}",
+        "noReason": "Sin motivo",
+        "noReasonHelp": "Perdidos en los que nadie eligió un motivo.",
+        "ofLost": "{percent} % de los perdidos",
+        "won": "{count, plural, one {# ganado} other {# ganados}}",
+        "previous": "antes: {value}",
+        "points": "{value} pts",
+        "notAvailable": "n/d"
+      },
+      "duration": {
+        "minutes": "{value} min",
+        "hours": "{value} h",
+        "days": "{value} días"
+      },
+      "sections": {
+        "reason": "Por motivo",
+        "reasonHelp": "El motivo que eligió quien marcó el negocio como perdido.",
+        "seller": "Por vendedor",
+        "sellerHelp": "Según a quién está asignado el negocio. La tasa solo se muestra con {min} negocios cerrados o más.",
+        "stage": "Por etapa en que se perdió",
+        "stageHelp": "La etapa en la que estaba el negocio justo antes de marcarse perdido.",
+        "source": "Por origen",
+        "sourceHelp": "De dónde llegó el contacto la primera vez.",
+        "ad": "Por anuncio",
+        "adHelp": "Contactos que llegaron por un anuncio. Muchos perdidos y pocos ganados: ese anuncio trae gente que no compra.",
+        "entry": "Por día y hora de entrada",
+        "entryHelp": "Cuándo escribió el cliente por primera vez, en la hora de {zone}.",
+        "response": "Por tiempo de primera respuesta",
+        "responseHelp": "Cuánto tardó una persona del equipo en contestar el primer mensaje. Las respuestas automáticas no cuentan."
+      },
+      "columns": {
+        "lost": "Perdidos",
+        "won": "Ganados",
+        "rate": "Tasa de pérdida",
+        "share": "% de las pérdidas",
+        "value": "Monto perdido",
+        "change": "Periodo anterior",
+        "seeDeals": "Ver {count, plural, one {# negocio perdido} other {# negocios perdidos}}: {name}"
+      },
+      "smallSample": "Muestra pequeña",
+      "smallSampleHelp": "Con menos de {min} negocios cerrados la tasa no es fiable y no se compara.",
+      "teamRate": "Tasa del conjunto: {rate} %",
+      "noRows": "Sin datos en este periodo",
+      "reasonNone": "Sin motivo",
+      "archived": "(archivado)",
+      "unassigned": "Sin asignar",
+      "stageDirect": "Sin negocio previo (perdido desde el chat)",
+      "stageUnknown": "Etapa desconocida",
+      "adCampaign": "{campaign} · {ad}",
+      "adUnknown": "Anuncio {id}",
+      "sources": {
+        "meta_ads": "Anuncios de Meta",
+        "google_ads": "Google Ads",
+        "organic": "Escribió por su cuenta",
+        "web": "Sitio web",
+        "referral": "Recomendación",
+        "manual": "Creado a mano",
+        "other": "Otro",
+        "unknown": "Sin clasificar",
+        "no_contact": "Negocio sin contacto"
+      },
+      "response": {
+        "m5": "Menos de 5 min",
+        "m15": "De 5 a 15 min",
+        "h1": "De 15 a 60 min",
+        "h4": "De 1 a 4 h",
+        "h24": "De 4 a 24 h",
+        "over": "Más de 24 h",
+        "never": "Nadie del equipo respondió",
+        "na": "Sin mensaje de entrada"
+      },
+      "weekdays": {
+        "0": "Lunes",
+        "1": "Martes",
+        "2": "Miércoles",
+        "3": "Jueves",
+        "4": "Viernes",
+        "5": "Sábado",
+        "6": "Domingo"
+      },
+      "hourBand": "{from}–{to} h",
+      "entry": {
+        "cell": "{weekday}, {band}: {lost, plural, one {# perdido} other {# perdidos}} de {closed, plural, one {# cerrado} other {# cerrados}}",
+        "byWeekday": "Por día",
+        "byBand": "Por franja horaria",
+        "missing": "{count, plural, one {# negocio perdido no tiene} other {# negocios perdidos no tienen}} mensaje de entrada y no aparecen aquí."
+      },
+      "deals": {
+        "title": "Negocios perdidos: {name}",
+        "all": "Todos los perdidos del periodo",
+        "count": "{count, plural, one {# negocio} other {# negocios}}",
+        "closedAt": "Cerrado:",
+        "reason": "Motivo:",
+        "seller": "Vendedor:",
+        "stage": "Etapa:",
+        "response": "Primera respuesta:",
+        "openChat": "Abrir chat",
+        "openChatOf": "Abrir el chat de {name}",
+        "noChat": "Sin chat",
+        "more": "Ver más",
+        "loadFailed": "No se pudieron cargar los negocios.",
+        "empty": "No hay negocios perdidos en esta fila.",
+        "export": "Exportar esta lista"
+      }
     }
   },
   "Campaigns": {

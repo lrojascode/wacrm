@@ -113,7 +113,7 @@ Borrar el acceso de una persona no borra datos de la empresa: su autoría pasa a
 |---|---|
 | Bandeja | `src/components/inbox/`, `src/lib/inbox/` (almacén en memoria con páginas del servidor, un pulso cada 15 s, tiempo real con un canal por empresa y cola de lectura) |
 | Contactos | `src/app/(dashboard)/contacts/`, `src/components/contacts/`, `src/lib/contacts/` |
-| Embudos | `src/app/(dashboard)/pipelines/`, `src/components/pipelines/`, `src/lib/deals/`, `src/lib/reports/`, `/api/deals/*`, `/api/reports/losses/*` |
+| Embudos | `src/app/(dashboard)/pipelines/`, `src/components/pipelines/`, `src/components/losses/`, `src/lib/deals/`, `src/lib/reports/`, `/api/deals/*`, `/api/reports/losses/*` |
 | Ventas a anuncios | `src/lib/conversions/`, `/api/conversions/*` |
 | Mensajes programados | `src/lib/scheduled-messages/`, `src/lib/inbox/schedule-window.ts` |
 | Automatizaciones | `src/lib/automations/`, `src/components/automations/` |

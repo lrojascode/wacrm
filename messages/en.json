@@ -1487,6 +1487,163 @@
       "reasonShare": "%",
       "noReason": "No reason",
       "archived": "(archived)"
+    },
+    "tabs": {
+      "label": "Pipeline views",
+      "board": "Board",
+      "losses": "Losses"
+    },
+    "losses": {
+      "title": "Loss report",
+      "subtitle": "Why sales are lost and where to fix it.",
+      "ownScope": "You only see the deals assigned to you.",
+      "loading": "Loading the report…",
+      "loadFailed": "Couldn't load the report.",
+      "loadTimeout": "The report took too long. Choose a shorter period.",
+      "retry": "Retry",
+      "export": "Export CSV",
+      "exportFailed": "Couldn't export. Try again.",
+      "exportTruncated": "The first 10,000 deals were exported. Shorten the period to export the rest.",
+      "period": {
+        "label": "Period",
+        "days": "Last {count} days",
+        "month": "This month",
+        "lastMonth": "Last month",
+        "custom": "Custom",
+        "from": "From",
+        "to": "To",
+        "apply": "Apply",
+        "invalid": "Choose a period of up to 366 days, ending on or after its start.",
+        "compared": "Compared with the previous period: {from} – {to}"
+      },
+      "filters": {
+        "pipeline": "Pipeline",
+        "allPipelines": "All pipelines",
+        "seller": "Salesperson",
+        "allSellers": "Whole team",
+        "unassigned": "Unassigned"
+      },
+      "empty": {
+        "title": "No deals were closed in this period",
+        "hint": "Mark deals as Won or Lost from the chat or the pipeline and you'll see here why they're lost."
+      },
+      "noLosses": {
+        "title": "No losses in this period",
+        "hint": "{won, plural, one {# deal was won} other {# deals were won}} and none were lost."
+      },
+      "kpi": {
+        "lost": "Lost",
+        "lostHelp": "Deals marked as lost whose close date falls within the period.",
+        "rate": "Loss rate",
+        "rateHelp": "Lost deals out of all deals closed (won plus lost) in the period.",
+        "value": "Lost amount",
+        "valueHelp": "Sum of the amounts of lost deals, per currency. Lost deals with no amount add nothing.",
+        "time": "Time to loss",
+        "timeHelp": "From the customer's first message until it was marked lost. Average of {count, plural, one {# deal} other {# deals}} with an entry message.",
+        "median": "median: {value}",
+        "noReason": "No reason",
+        "noReasonHelp": "Lost deals where nobody picked a reason.",
+        "ofLost": "{percent}% of lost deals",
+        "won": "{count} won",
+        "previous": "before: {value}",
+        "points": "{value} pts",
+        "notAvailable": "n/a"
+      },
+      "duration": {
+        "minutes": "{value} min",
+        "hours": "{value} h",
+        "days": "{value} days"
+      },
+      "sections": {
+        "reason": "By reason",
+        "reasonHelp": "The reason chosen by whoever marked the deal as lost.",
+        "seller": "By salesperson",
+        "sellerHelp": "By who the deal is assigned to. The rate is only shown with {min} or more closed deals.",
+        "stage": "By stage where it was lost",
+        "stageHelp": "The stage the deal was in right before it was marked lost.",
+        "source": "By source",
+        "sourceHelp": "Where the contact first came from.",
+        "ad": "By ad",
+        "adHelp": "Contacts that came from an ad. Many losses and few wins: that ad brings people who don't buy.",
+        "entry": "By day and hour of entry",
+        "entryHelp": "When the customer first wrote, in {zone} time.",
+        "response": "By first response time",
+        "responseHelp": "How long a team member took to answer the first message. Automatic replies don't count."
+      },
+      "columns": {
+        "lost": "Lost",
+        "won": "Won",
+        "rate": "Loss rate",
+        "share": "% of losses",
+        "value": "Lost amount",
+        "change": "Previous period",
+        "seeDeals": "See {count, plural, one {# lost deal} other {# lost deals}}: {name}"
+      },
+      "smallSample": "Small sample",
+      "smallSampleHelp": "With fewer than {min} closed deals the rate isn't reliable and isn't compared.",
+      "teamRate": "Overall rate: {rate}%",
+      "noRows": "No data in this period",
+      "reasonNone": "No reason",
+      "archived": "(archived)",
+      "unassigned": "Unassigned",
+      "stageDirect": "No earlier deal (lost from the chat)",
+      "stageUnknown": "Unknown stage",
+      "adCampaign": "{campaign} · {ad}",
+      "adUnknown": "Ad {id}",
+      "sources": {
+        "meta_ads": "Meta ads",
+        "google_ads": "Google Ads",
+        "organic": "Wrote in on their own",
+        "web": "Website",
+        "referral": "Referral",
+        "manual": "Added by hand",
+        "other": "Other",
+        "unknown": "Unclassified",
+        "no_contact": "Deal with no contact"
+      },
+      "response": {
+        "m5": "Under 5 min",
+        "m15": "5 to 15 min",
+        "h1": "15 to 60 min",
+        "h4": "1 to 4 h",
+        "h24": "4 to 24 h",
+        "over": "Over 24 h",
+        "never": "Nobody on the team replied",
+        "na": "No entry message"
+      },
+      "weekdays": {
+        "0": "Monday",
+        "1": "Tuesday",
+        "2": "Wednesday",
+        "3": "Thursday",
+        "4": "Friday",
+        "5": "Saturday",
+        "6": "Sunday"
+      },
+      "hourBand": "{from}–{to} h",
+      "entry": {
+        "cell": "{weekday}, {band}: {lost} lost of {closed} closed",
+        "byWeekday": "By day",
+        "byBand": "By time band",
+        "missing": "{count, plural, one {# lost deal has} other {# lost deals have}} no entry message and aren't shown here."
+      },
+      "deals": {
+        "title": "Lost deals: {name}",
+        "all": "All lost deals in the period",
+        "count": "{count, plural, one {# deal} other {# deals}}",
+        "closedAt": "Closed:",
+        "reason": "Reason:",
+        "seller": "Salesperson:",
+        "stage": "Stage:",
+        "response": "First response:",
+        "openChat": "Open chat",
+        "openChatOf": "Open the chat for {name}",
+        "noChat": "No chat",
+        "more": "Show more",
+        "loadFailed": "Couldn't load the deals.",
+        "empty": "There are no lost deals in this row.",
+        "export": "Export this list"
+      }
     }
   },
   "Campaigns": {
