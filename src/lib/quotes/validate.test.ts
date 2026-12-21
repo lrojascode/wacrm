@@ -406,6 +406,18 @@ describe('parseNextNumber', () => {
 });
 
 describe('parseIssueNames', () => {
+  it('formato: imagen o PDF; otro valor no vale', () => {
+    expect(parseIssueNames({ format: 'pdf' })).toEqual({
+      ok: true,
+      value: { format: 'pdf' },
+    });
+    expect(parseIssueNames({ format: 'image' })).toEqual({
+      ok: true,
+      value: { format: 'image' },
+    });
+    expect(parseIssueNames({ format: 'docx' }).ok).toBe(false);
+  });
+
   it('sin cuerpo o sin nombres no cambia nada', () => {
     expect(parseIssueNames(null)).toEqual({ ok: true, value: {} });
     expect(parseIssueNames({})).toEqual({ ok: true, value: {} });

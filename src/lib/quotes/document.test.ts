@@ -13,8 +13,10 @@ import {
   ROW_H,
   tailHeight,
   wrapText,
+  NAME_WIDTH,
   type QuoteDocument,
 } from './document';
+import { measureText } from './text-width';
 import type { Quote, QuoteLine } from './types';
 
 function quote(overrides: Partial<Quote> = {}): Quote {
@@ -218,6 +220,7 @@ describe('buildQuoteDocument', () => {
       quantity: '2 un',
       unitPrice: 'S/ 19.90',
       total: 'S/ 39.80',
+      height: ROW_H,
     });
   });
 
@@ -332,6 +335,46 @@ describe('buildQuoteDocument', () => {
     expect(gold.accent).toBe('#D4A537');
   });
 
+  test('el nombre del producto sale entero y la fila crece para que quepa', () => {
+    const name =
+      'CAPSULAS X 30 UNDS - BLISGLICINATO DE MAGNESIO CON VITAMINA B6 Y ZINC PARA ADULTOS MAYORES';
+    const doc = buildQuoteDocument(quote(), [line(0, { name })], null);
+    const row = doc.lines[0];
+    expect(row.nameLines.join(' ')).toBe(name);
+    expect(row.nameLines.length).toBeGreaterThan(2);
+    for (const text of row.nameLines)
+      expect(measureText(text, 22, 700)).toBeLessThanOrEqual(NAME_WIDTH);
+    expect(row.height).toBeGreaterThan(ROW_H);
+  });
+
+  test('un nombre corto deja la fila con su alto de siempre', () => {
+    const doc = buildQuoteDocument(quote(), [line(0)], null);
+    expect(doc.lines[0].height).toBe(ROW_H);
+  });
+
+  test('el alto de la imagen suma el alto de cada fila', () => {
+    const tall = 'Nombre muy largo de producto '.repeat(4).trim();
+    const doc = buildQuoteDocument(
+      quote(),
+      [line(0, { name: tall }), ...manyLines(14)],
+      null
+    );
+    const rows = doc.lines.reduce((sum, l) => sum + l.height, 0);
+    expect(rows).toBeGreaterThan(15 * ROW_H);
+    expect(imageHeight(doc)).toBe(
+      Math.max(
+        PAGE_H,
+        PAD +
+          HEADER_H +
+          CUSTOMER_H +
+          TABLE_HEAD_H +
+          rows +
+          tailHeight(doc) +
+          PAD
+      )
+    );
+  });
+
   test('cuenta los caracteres sustituidos de todos los textos', () => {
     const doc = buildQuoteDocument(
       quote({
@@ -437,6 +480,18 @@ describe('paginate', () => {
 
   test('reparto por páginas: 60 líneas con todo → [9, 13, 13, 13, 12] y una página final vacía', () => {
     expect(sizes(paginate(withTail(60)))).toEqual([9, 13, 13, 13, 12, 0]);
+  });
+
+  test('pdf: con nombres largos caben menos filas por página', () => {
+    const tall = 'Nombre muy largo de producto '.repeat(4).trim();
+    const doc = buildQuoteDocument(
+      quote({ file_format: 'pdf' }),
+      Array.from({ length: 20 }, (_, i) => line(i, { name: `${tall} ${i}` })),
+      null
+    );
+    const pages = paginate(doc);
+    expect(pages[0].length).toBeLessThan(9);
+    expect(pages.flat()).toEqual(Array.from({ length: 20 }, (_, k) => k));
   });
 
   test('ninguna página pasa de su capacidad (de 1 a 60 líneas)', () => {

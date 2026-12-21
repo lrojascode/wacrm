@@ -2,12 +2,16 @@ import { sanitizeForDocument } from './charset';
 import { documentLabels } from './labels';
 import { formatDocMoney, formatQuantity } from './money';
 import { formatLocalStamp, quoteNumberLabel } from './status';
+import { measureText, wrapToWidth } from './text-width';
 import type { Quote, QuoteFormat, QuoteLine } from './types';
 
 export interface DocLine {
   index: string;
+  /** El nombre entero, en tantos renglones como haga falta. */
   nameLines: string[];
   detail: string;
+  /** Alto de la fila: ROW_H o más si el nombre ocupa varios renglones. */
+  height: number;
   quantity: string;
   unitPrice: string;
   total: string;
@@ -89,8 +93,40 @@ export const COLUMNS = {
   unitPrice: 170,
   amount: 180,
 } as const;
-/** Caracteres por renglón de una columna de pago según cuántas hay. */
-export const PAYMENT_CHARS: Record<number, number> = { 1: 100, 2: 48, 3: 30 };
+/** Ancho del texto del nombre dentro de su columna (menos el margen izquierdo). */
+export const NAME_WIDTH = COLUMNS.name - 12;
+export const NAME_LINE_H = 28;
+export const DETAIL_LINE_H = 24;
+/** Aire arriba y abajo de una fila que crece. */
+export const ROW_PAD = 20;
+/** Ancho del pie con los datos de pago (menos su margen izquierdo). */
+export const PAYMENT_WIDTH = W - 2 * PAD - 24;
+
+/** Ancho de cada columna de datos de pago cuando hay `count`. */
+export function paymentColumnWidth(count: number): number {
+  const n = Math.max(1, count);
+  return Math.floor((PAYMENT_WIDTH - PAYMENT_COL_GAP * (n - 1)) / n);
+}
+
+/** Como mucho `max` renglones; si sobran, el último acaba en «…» y sigue cabiendo. */
+function keepLines(
+  lines: string[],
+  max: number,
+  width: number,
+  size: number,
+  weight: 400 | 700
+): string[] {
+  if (lines.length <= max) return lines;
+  const kept = lines.slice(0, max);
+  let last = Array.from(kept[max - 1]);
+  while (
+    last.length > 1 &&
+    measureText(last.join('') + '…', size, weight) > width
+  )
+    last = last.slice(0, -1);
+  kept[max - 1] = last.join('').trimEnd() + '…';
+  return kept;
+}
 
 const ACCENTS: Record<string, string> = {
   violet: '#6D28D9',
@@ -236,12 +272,18 @@ export function buildQuoteDocument(
     }))
     .filter((block) => block.title || block.body)
     .slice(0, 3);
-  const chars = PAYMENT_CHARS[rawBlocks.length] ?? PAYMENT_CHARS[3];
+  const columnWidth = paymentColumnWidth(rawBlocks.length);
   const payment = {
     title: clip(clean(settings.payment_title), 80),
     blocks: rawBlocks.map((block) => ({
       title: block.title,
-      lines: limitLines(wrapAll(block.body, chars), chars, 4),
+      lines: keepLines(
+        wrapToWidth(block.body, columnWidth, 15, 700),
+        4,
+        columnWidth,
+        15,
+        700
+      ),
     })),
   };
 
@@ -276,12 +318,28 @@ export function buildQuoteDocument(
     },
     lines: lines.map((l, i) => {
       const lineUnit = clean(l.unit);
+      const nameLines = wrapToWidth(clean(l.name), NAME_WIDTH, 22, 700);
+      const detail = keepLines(
+        wrapToWidth(
+          [clean(l.sku), clean(l.description)].filter(Boolean).join(' · '),
+          NAME_WIDTH,
+          18,
+          400
+        ),
+        1,
+        NAME_WIDTH,
+        18,
+        400
+      ).join('');
       return {
         index: String(i + 1),
-        nameLines: wrapText(clean(l.name), 31, 2),
-        detail: clip(
-          [clean(l.sku), clean(l.description)].filter(Boolean).join(' · '),
-          46
+        nameLines,
+        detail,
+        height: Math.max(
+          ROW_H,
+          2 * ROW_PAD +
+            NAME_LINE_H * nameLines.length +
+            (detail ? DETAIL_LINE_H : 0)
         ),
         quantity: formatQuantity(l.quantity) + (lineUnit ? ` ${lineUnit}` : ''),
         unitPrice: formatDocMoney(l.unit_price, currency),
@@ -334,6 +392,9 @@ export function tailHeight(
   );
 }
 
+const rowsHeight = (lines: Pick<DocLine, 'height'>[]) =>
+  lines.reduce((sum, line) => sum + line.height, 0);
+
 /** Alto en píxeles de la imagen: al menos una hoja, con el pie abajo. */
 export function imageHeight(doc: QuoteDocument): number {
   return Math.max(
@@ -342,7 +403,7 @@ export function imageHeight(doc: QuoteDocument): number {
       HEADER_H +
       CUSTOMER_H +
       TABLE_HEAD_H +
-      ROW_H * doc.lines.length +
+      rowsHeight(doc.lines) +
       tailHeight(doc) +
       PAD
   );
@@ -352,10 +413,8 @@ export function imageHeight(doc: QuoteDocument): number {
 const FIRST_PX =
   PAGE_H - 2 * PAD - HEADER_H - CUSTOMER_H - TABLE_HEAD_H - PAGE_LABEL_H;
 const REST_PX = PAGE_H - 2 * PAD - MINI_HEADER_H - TABLE_HEAD_H - PAGE_LABEL_H;
-const FIRST = Math.floor(FIRST_PX / ROW_H);
-const REST = Math.floor(REST_PX / ROW_H);
 
-/** Índices de línea por página. En imagen: una sola página con todas. */
+/** Índices de línea por página, según el alto de cada fila. En imagen: una sola página con todas. */
 export function paginate(
   doc: Pick<
     QuoteDocument,
@@ -364,15 +423,19 @@ export function paginate(
 ): number[][] {
   const indexes = doc.lines.map((_, i) => i);
   if (doc.format !== 'pdf') return [indexes];
-  const pages: number[][] = [];
-  let at = 0;
-  while (at < indexes.length || pages.length === 0) {
-    const capacity = pages.length === 0 ? FIRST : REST;
-    pages.push(indexes.slice(at, at + capacity));
-    at += capacity;
+  const pages: number[][] = [[]];
+  let used = 0;
+  for (const i of indexes) {
+    const space = pages.length === 1 ? FIRST_PX : REST_PX;
+    const height = doc.lines[i].height;
+    if (pages[pages.length - 1].length > 0 && used + height > space) {
+      pages.push([]);
+      used = 0;
+    }
+    pages[pages.length - 1].push(i);
+    used += height;
   }
-  const last = pages[pages.length - 1];
   const space = pages.length === 1 ? FIRST_PX : REST_PX;
-  if (last.length * ROW_H + tailHeight(doc) > space) pages.push([]);
+  if (used + tailHeight(doc) > space) pages.push([]);
   return pages;
 }

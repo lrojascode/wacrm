@@ -504,17 +504,26 @@ export function parseNextNumber(value: unknown): number | null {
     : null;
 }
 
-/** Nombres de cliente y asesor escritos en el cotizador. Sin clave: no se tocan. */
-export function parseIssueNames(body: unknown):
-  | {
-      ok: true;
-      value: { customer_name?: string | null; seller_name?: string | null };
-    }
-  | { ok: false } {
+export interface IssueInput {
+  customer_name?: string | null;
+  seller_name?: string | null;
+  format?: 'image' | 'pdf';
+}
+
+/**
+ * Lo elegido en el cotizador al generar: nombres de cliente y asesor y el
+ * formato. Sin clave, no se toca.
+ */
+export function parseIssueNames(
+  body: unknown
+): { ok: true; value: IssueInput } | { ok: false } {
   if (body === null || body === undefined) return { ok: true, value: {} };
   if (!isObject(body)) return { ok: false };
-  const value: { customer_name?: string | null; seller_name?: string | null } =
-    {};
+  const value: IssueInput = {};
+  if ('format' in body) {
+    if (body.format !== 'image' && body.format !== 'pdf') return { ok: false };
+    value.format = body.format;
+  }
   if ('customer_name' in body) {
     const r = parsePersonName(body.customer_name, MAX_CUSTOMER_NAME);
     if (!r.ok) return r;

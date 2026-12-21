@@ -4482,7 +4482,10 @@
       "customer": "고객",
       "customerName": "고객 이름",
       "sellerName": "담당자 이름",
-      "sellerNameHint": "다음 견적서에도 저장됩니다."
+      "sellerNameHint": "다음 견적서에도 저장됩니다.",
+      "format": "형식",
+      "formatImage": "이미지",
+      "formatPdf": "PDF"
     },
     "errors": {
       "quote_invalid_validity": "유효 기간은 1~365일 또는 1~720시간이어야 합니다.",
