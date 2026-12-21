@@ -31,8 +31,7 @@ export const DEFAULT_LOSS_ANALYSIS_SETTINGS: LossAnalysisSettings = {
   sample_size: 60,
   token_budget: 300_000,
 };
-export const SAMPLE_CHOICES = [30, 60, 100, 200] as const;
-export const BUDGET_CHOICES = [100_000, 300_000, 600_000, 1_000_000] as const;
+export { BUDGET_CHOICES, SAMPLE_CHOICES } from './loss-analysis-settings';
 export const MAX_ANALYSIS_DAYS = 92;
 
 export type LossAnalysisError =

@@ -8,6 +8,7 @@ import { LoadError } from '@/components/dashboard/load-error';
 import { PipelineTabs } from '@/components/pipelines/pipeline-tabs';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
+import { useWorkspacePermissions } from '@/hooks/use-workspace-permissions';
 import { dayKey, fromWallTime } from '@/lib/i18n/time-zone';
 import {
   byLost,
@@ -28,6 +29,7 @@ import {
 } from '@/lib/reports/loss-period';
 import { downloadLossCsv } from './download-loss-csv';
 import { LossDealsSheet } from './loss-deals-sheet';
+import { LossAnalysisCard } from './loss-analysis-card';
 import { LossHeatGrid } from './loss-heat-grid';
 import { LossKpis } from './loss-kpis';
 import { LossTable } from './loss-table';
@@ -61,6 +63,7 @@ export function LossesView() {
   const t = useTranslations('Pipelines.losses');
   const format = useFormatter();
   const { defaultCurrency } = useAuth();
+  const { can } = useWorkspacePermissions();
   const params = useSearchParams();
   const router = useRouter();
   const today = dayKey(new Date());
@@ -247,6 +250,13 @@ export function LossesView() {
             seller={seller}
             onOpen={setOpen}
           />
+          {report.scope === 'team' && can('conversations.read') && (
+            <LossAnalysisCard
+              period={period}
+              pipelineId={pipeline}
+              currency={defaultCurrency}
+            />
+          )}
         </div>
       )}
 

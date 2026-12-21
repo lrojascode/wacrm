@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   download: vi.fn(),
   toast: { error: vi.fn(), info: vi.fn() },
+  can: vi.fn<(permission: string) => boolean>(() => true),
 }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mocks.search),
@@ -21,13 +22,14 @@ vi.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ defaultCurrency: 'PEN' }),
 }));
 vi.mock('@/hooks/use-workspace-permissions', () => ({
-  useWorkspacePermissions: () => ({ can: () => true }),
+  useWorkspacePermissions: () => ({ can: mocks.can }),
 }));
 vi.mock('@/lib/export/csv', () => ({ downloadBlob: mocks.download }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
 const { LossesView } = await import('./losses-view');
 
 const fetchMock = vi.fn();
+const analysis: string[] = [];
 const urls = () => fetchMock.mock.calls.map(([url]) => String(url));
 const none = {
   lost: 0,
@@ -43,7 +45,16 @@ beforeEach(() => {
   mocks.replace.mockReset();
   mocks.download.mockReset();
   fetchMock.mockReset();
-  vi.stubGlobal('fetch', fetchMock);
+  mocks.can.mockImplementation(() => true);
+  analysis.length = 0;
+  // La tarjeta de IA pide su propio estado: se anota aparte y falla, para que
+  // las demás pruebas cuenten solo las peticiones del informe.
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    if (!String(url).startsWith('/api/reports/losses/analysis'))
+      return fetchMock(url, init);
+    analysis.push(String(url));
+    return Promise.resolve(json({ error: 'x', code: 'x' }, 500));
+  });
 });
 
 const answer = (report: LossReport) =>
@@ -201,4 +212,33 @@ it('la sección de anuncios solo sale si hay anuncios', async () => {
   expect(
     screen.getByText('Campaña sintética · Anuncio sintético')
   ).toBeTruthy();
+});
+
+it('el equipo con permiso de conversaciones ve la tarjeta de IA', async () => {
+  answer(makeReport());
+  show();
+  await screen.findByRole('heading', {
+    level: 2,
+    name: /Objeciones según los chats/,
+  });
+  await waitFor(() => expect(analysis.length).toBeGreaterThan(0));
+});
+
+it('una vendedora no ve la tarjeta de IA', async () => {
+  answer(makeReport({ scope: 'own' }));
+  show();
+  await screen.findByRole('heading', { level: 2, name: 'Por motivo' });
+  expect(screen.queryByText(/Objeciones según los chats/)).toBeNull();
+  expect(analysis).toHaveLength(0);
+});
+
+it('sin permiso de conversaciones no se pinta la tarjeta de IA', async () => {
+  mocks.can.mockImplementation(
+    (permission: string) => permission !== 'conversations.read'
+  );
+  answer(makeReport());
+  show();
+  await screen.findByRole('heading', { level: 2, name: 'Por motivo' });
+  expect(screen.queryByText(/Objeciones según los chats/)).toBeNull();
+  expect(analysis).toHaveLength(0);
 });

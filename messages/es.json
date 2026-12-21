@@ -1643,6 +1643,96 @@
         "loadFailed": "No se pudieron cargar los negocios.",
         "empty": "No hay negocios perdidos en esta fila.",
         "export": "Exportar esta lista"
+      },
+      "ai": {
+        "title": "Objeciones según los chats",
+        "badge": "IA",
+        "intro": "Una IA lee una muestra de los chats perdidos y saca la objeción real del cliente, que puede no coincidir con el motivo marcado.",
+        "privacy": "Se envían a tu proveedor de IA solo los mensajes de texto de esos chats. No se envían fotos, documentos, audios ni transcripciones de llamadas. Se guardan la categoría y una cita corta, no el chat.",
+        "disclaimer": "Lo genera una IA a partir de una muestra: úsalo como pista, no como cifra exacta.",
+        "baseStillValid": "Las cifras de arriba no dependen de la IA y siguen siendo válidas.",
+        "loadFailed": "No se pudo cargar el análisis con IA.",
+        "off": {
+          "title": "El análisis con IA está apagado",
+          "admin": "Actívalo para leer los chats perdidos cuando tú lo pidas. Solo gasta tokens de tu cuenta de IA al ejecutarlo.",
+          "member": "Un administrador puede activarlo aquí."
+        },
+        "enable": "Activar",
+        "notReady": {
+          "missing_key": "Falta la clave de IA. El propietario la configura en Agentes de IA.",
+          "inactive": "La IA está desactivada en Agentes de IA. Actívala para analizar.",
+          "key_unreadable": "La clave de IA guardada no se puede leer. Vuelve a escribirla en Agentes de IA.",
+          "link": "Ir a Agentes de IA"
+        },
+        "tooLong": "Elige un periodo de hasta 92 días para analizar con IA.",
+        "nothing": "En este periodo no hay chats perdidos con conversación suficiente para analizar.",
+        "estimate": "Se leerán {sample, plural, one {# chat} other {# chats}} de {lost, plural, one {# perdido} other {# perdidos}}. Consumo estimado: unos {tokens} tokens de tu cuenta de {provider} (tope: {budget}).",
+        "estimateCut": "El tope de tokens deja fuera {count, plural, one {# chat} other {# chats}} de la muestra.",
+        "run": "Analizar con IA",
+        "rerun": "Volver a analizar",
+        "progress": "Leyendo chats: {done} de {total}",
+        "stop": "Detener",
+        "otherRunning": "Ya hay un análisis en marcha. Espera a que termine.",
+        "tooMany": "Ya se hicieron demasiados análisis hoy. Inténtalo mañana.",
+        "startFailed": "No se pudo iniciar el análisis. Inténtalo de nuevo.",
+        "failed": {
+          "invalid_key": "El proveedor de IA rechazó la clave. Revísala en Agentes de IA.",
+          "not_configured": "La IA se desactivó o se quedó sin clave durante el análisis.",
+          "key_unreadable": "La clave de IA guardada no se puede leer. Vuelve a escribirla en Agentes de IA.",
+          "provider_unavailable": "El proveedor de IA no respondió. Inténtalo más tarde.",
+          "interrupted": "El análisis se interrumpió. Vuelve a lanzarlo.",
+          "no_results": "No se pudo leer ningún chat. Inténtalo de nuevo.",
+          "disabled": "El análisis con IA se apagó mientras se ejecutaba.",
+          "generic": "El análisis falló. Inténtalo de nuevo."
+        },
+        "partial": {
+          "budget": "Se alcanzó el tope de tokens: se leyeron {done} de {total} chats.",
+          "stopped": "Se detuvo a mano: se leyeron {done} de {total} chats.",
+          "failed": "{count, plural, one {# chat no se pudo leer} other {# chats no se pudieron leer}}."
+        },
+        "result": {
+          "chats": "Chats",
+          "share": "% de lo leído",
+          "quotes": "Citas de ejemplo",
+          "openChat": "Abrir el chat de esta cita",
+          "seeChats": "Ver {count, plural, one {# chat} other {# chats}}: {name}",
+          "footer": "Análisis del {date}: {done, plural, one {# chat leído} other {# chats leídos}} de {lost, plural, one {# perdido} other {# perdidos}} · {tokens} tokens · {model}",
+          "weekly": "Análisis semanal automático.",
+          "mismatchTitle": "Motivo marcado frente a lo que dice el chat",
+          "mismatch": "En {count} de {total} chats con motivo marcado, el chat muestra otra objeción.",
+          "marked": "Marcado",
+          "detected": "Detectado"
+        },
+        "settings": {
+          "open": "Ajustes del análisis con IA",
+          "title": "Análisis de pérdidas con IA",
+          "enabled": "Permitir el análisis con IA",
+          "weekly": "Analizar cada semana",
+          "weeklyHelp": "Cada lunes a las 6:00 se analiza la semana anterior.",
+          "sample": "Chats por análisis",
+          "budget": "Tope de tokens por análisis",
+          "budgetHelp": "Al llegar al tope, el análisis se detiene y muestra lo leído hasta ahí.",
+          "save": "Guardar",
+          "cancel": "Cancelar",
+          "saved": "Ajustes guardados",
+          "saveFailed": "No se pudieron guardar los ajustes"
+        },
+        "categories": {
+          "price": "Precio",
+          "payment": "Forma de pago",
+          "shipping": "Envío",
+          "stock": "Sin stock o sin la variante",
+          "product_fit": "No era lo que buscaba",
+          "competitor": "Compró a la competencia",
+          "trust": "Desconfianza",
+          "timing": "Lo deja para después",
+          "slow_response": "Tardamos en responder",
+          "no_reply": "Dejó de responder",
+          "service": "Mala atención",
+          "not_a_lead": "No era un comprador",
+          "other": "Otro",
+          "unclear": "No queda claro"
+        }
       }
     }
   },
