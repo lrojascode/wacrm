@@ -10,7 +10,7 @@ valores están en el gestor de contraseñas, en la entrada «wacrm staging».
 
 | Pieza | Cómo está montada |
 |---|---|
-| Rama `staging` (y `staging-pr-<n>`) | En este repositorio. `staging` es una copia de `main`; cada PR que se prueba tiene su propia rama `staging-pr-<n>` |
+| Rama | Normalmente `main`: staging se actualiza solo con cada push, igual que producción. Para probar un PR, una rama `staging-pr-<n>` que se borra al cerrarlo |
 | Aplicación `wacrm-staging` en Coolify | Mismo proyecto que producción, **entorno `staging`**, mismo servidor. Origen *Public Repository*, Nixpacks, puerto 3000 |
 | Proyecto de Supabase `wacrm-staging` | Plan gratuito, misma región que producción, altas públicas cerradas, datos inventados |
 | Dirección | `https://staging-wacrm.<IP del servidor>.sslip.io`: un nombre de `sslip.io` que resuelve solo a la IP del servidor, sin tocar DNS. El servidor no tiene dominio comodín configurado |
@@ -20,7 +20,10 @@ valores están en el gestor de contraseñas, en la entrada «wacrm staging».
 
 Ajustes de la aplicación en Coolify:
 
-- *Advanced → Auto deploy*: **Manual deployments only**. El webhook del repositorio no la despliega.
+- *Advanced → Auto deploy*: **Deploy on push (webhooks)**. GitHub tiene **dos** webhooks `push` a la misma
+  dirección de Coolify (*Webhooks → Manual Git webhooks → GitHub*), cada uno con el secreto de su aplicación:
+  Coolify solo despliega la aplicación cuyo secreto firma el aviso y cuya rama coincide. El secreto de staging
+  lo genera Coolify (*Generate*) y va también al webhook de GitHub; nunca se reutiliza el de producción.
 - *Preview Deployments*: apagadas.
 - *Healthcheck*: activado, `GET /api/health`, puerto 3000, código 200, intervalo 30 s, 3 intentos, espera inicial 20 s.
 - *Resource Limits*: memoria 1 GB.
@@ -62,10 +65,13 @@ producción), `OPERATOR_ACCOUNT_ID`, ni ninguna clave de producción.
    crea en «Empresa Demo» ocho contactos y chats inventados (teléfonos `+1 202 555 01xx`, reservados para
    ficción), dos etiquetas, dos productos del catálogo y una cotización en borrador (con
    `public.save_quote_draft`); en «Otra Empresa», un solo chat, para comprobar el aislamiento.
-5. **Rama.** `git push origin origin/main:refs/heads/staging`.
-6. **Coolify.** En el proyecto de producción, *New Environment* `staging` → *New Resource* → *Public Git
-   Repository* con la rama `staging`. Coolify propone el `Dockerfile`: se cambia a **Nixpacks**, como
+5. **Coolify.** En el proyecto de producción, *New Environment* `staging` → *New Resource* → *Public Git
+   Repository* con la rama `main`. Coolify propone el `Dockerfile`: se cambia a **Nixpacks**, como
    producción. Después, los ajustes de «Qué es», las variables y la puerta.
+6. **Webhook.** *Webhooks → GitHub → Generate*; en GitHub, *Settings → Webhooks → Add webhook* con la misma
+   dirección que el de producción, `application/json`, solo `push` y ese secreto. GitHub manda un `ping` al
+   crearlo; la prueba real es el siguiente push a `main` (en *Recent Deliveries*, la respuesta nombra
+   `wacrm-staging` y «Deployment queued»).
 7. **Tareas programadas.** Las nueve de [tareas programadas](tareas-programadas.md), **sin** la del respaldo:
    `jobs`, `automations`, `conversions`, `scheduled-messages`, `calls` (con `method:'POST'`), `ai-summary` (las
    seis `* * * * *`), `flows` (`*/5 * * * *`), `ads-sync` (`0 9 * * *`) y `maintenance` (`30 8 * * *`). El
@@ -90,9 +96,18 @@ producción), `OPERATOR_ACCOUNT_ID`, ni ninguna clave de producción.
 
    Toma `META_APP_SECRET` del contenedor. Desde fuera, la puerta responde 401.
 
+## Migraciones
+
+La base de staging no se actualiza sola. Cada migración se pega en staging **antes** que en producción (al
+probar el PR, abajo). Si llega a `main` una que staging no tiene, `/api/health` de staging responde 503 y Coolify
+conserva la versión anterior hasta que se pegue.
+
+Cada push a `main` construye dos veces en el mismo servidor (producción y staging, unos 6 minutos cada una).
+
 ## Subir un PR a staging
 
-Sin `--force`: cada PR va a su propia rama.
+Sin `--force`: cada PR va a su propia rama. Mientras staging está en `staging-pr-<n>`, los push a `main` no la
+pisan; al volver a `main`, coge lo último.
 
 1. Si el PR trae migración, pegar en el editor SQL de staging **el mismo archivo** de `docs/deploy/` que irá
    a producción y pasar `check-applied.sql`.
@@ -102,11 +117,8 @@ Sin `--force`: cada PR va a su propia rama.
    repetir.
 3. Coolify → `wacrm-staging` → *Git Source* → campo *Branch* = `staging-pr-<n>` → *Save changes* → *Redeploy*
    (se llama *Deploy* si la aplicación está parada). En *Deployment Logs* el despliegue muestra la rama.
-4. Al cerrar el PR: volver a poner la rama `staging` en Coolify, *Redeploy*, y `git push origin --delete
+4. Al cerrar el PR: volver a poner la rama `main` en Coolify, *Redeploy*, y `git push origin --delete
    staging-pr-<n>`.
-
-Para poner `staging` al día con `main`: `git push origin origin/main:refs/heads/staging` (avanza sin forzar,
-porque `staging` nunca recibe commits propios).
 
 Si la aplicación de staging arranca sin una migración que necesita, `/api/health` responde 503 y Coolify conserva
 la versión anterior: también es parte del ensayo.

@@ -23,6 +23,12 @@ diff y súbelo junto con la migración que lo causó.
 
 ## Ruleset de `main` (preparado, sin activar)
 
+> **Activo en parte desde el 21-12-2026.** En GitHub hay un *ruleset* `main protegido` activo con
+> borrado, *force-push* y PR obligatorio (0 aprobaciones, sin excepciones), **sin** comprobaciones
+> obligatorias: «Pruebas con base real» y E2E fallan al arrancar Supabase en CI (`LOCK TABLE can only
+> be used in transaction blocks`, migraciones 073 y 082). Cuando pasen en verde, se añaden las
+> comprobaciones de `.github/rulesets/main.json` al *ruleset* existente (no se importa otro).
+
 `.github/rulesets/main.json` exige PR, los cuatro checks de la tabla, sin force-push
 y sin borrado de la rama. No exige aprobación de terceros: con un solo mantenedor
 bloquearía el trabajo. Está con `"enforcement": "disabled"`: importarlo no cambia nada.
