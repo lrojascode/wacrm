@@ -89,6 +89,13 @@ const DealsSettings = dynamic(
     import('@/components/settings/deals-settings').then((m) => m.DealsSettings),
   { loading }
 );
+const CatalogSettings = dynamic(
+  () =>
+    import('@/components/settings/catalog-settings').then(
+      (m) => m.CatalogSettings
+    ),
+  { loading }
+);
 const AdsSettings = dynamic(
   () => import('@/components/settings/ads-settings').then((m) => m.AdsSettings),
   { loading }
@@ -213,6 +220,7 @@ function SettingsPageInner() {
     hours: <BusinessHoursSettings onOpenTimeZone={() => go('overview')} />,
     fields: <FieldsAndTagsPanel />,
     deals: <DealsSettings />,
+    catalog: <CatalogSettings />,
     ads: <AdsSettings />,
     conversions: <ConversionsSettings />,
     members: <MembersTab />,

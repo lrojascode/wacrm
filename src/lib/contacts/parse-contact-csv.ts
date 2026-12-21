@@ -63,9 +63,28 @@ export interface ParseContactCsvResult {
  */
 const HEADERS = {
   phone: [
-    'phone', 'phone number', 'mobile', 'mobile phone', 'mobile number', 'cell phone', 'whatsapp', 'whatsapp number',
-    'telefono', 'numero de telefono', 'telefono movil', 'telefono celular', 'celular', 'numero de celular',
-    'movil', 'numero movil', 'numero de whatsapp', '전화번호', '전화', '휴대폰', '휴대폰 번호', '휴대전화',
+    'phone',
+    'phone number',
+    'mobile',
+    'mobile phone',
+    'mobile number',
+    'cell phone',
+    'whatsapp',
+    'whatsapp number',
+    'telefono',
+    'numero de telefono',
+    'telefono movil',
+    'telefono celular',
+    'celular',
+    'numero de celular',
+    'movil',
+    'numero movil',
+    'numero de whatsapp',
+    '전화번호',
+    '전화',
+    '휴대폰',
+    '휴대폰 번호',
+    '휴대전화',
   ],
   /** Only when nothing else names the phone: it may number the rows. */
   number: ['numero', 'number', '번호'],
@@ -75,7 +94,7 @@ const HEADERS = {
   tags: ['tags', 'etiquetas', '태그'],
 };
 
-function headerKey(header: string): string {
+export function headerKey(header: string): string {
   return header
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -86,7 +105,7 @@ function headerKey(header: string): string {
 }
 
 /** The export protects cells from spreadsheet formulas with a leading `'`. */
-function cleanCell(value: string | undefined): string {
+export function cleanCell(value: string | undefined): string {
   return (value ?? '').trim().replace(/^'/, '');
 }
 
@@ -104,9 +123,13 @@ export function decodeCsv(bytes: ArrayBuffer): string {
 
 export function parseContactCsv(text: string): ParseContactCsvResult {
   const content = text.replace(/^﻿/, '');
-  const [header = [], ...records] = parseRecords(content, detectDelimiter(content));
+  const [header = [], ...records] = parseRecords(
+    content,
+    detectDelimiter(content)
+  );
   const keys = header.map((cell) => headerKey(cleanCell(cell)));
-  const column = (names: string[]) => keys.findIndex((key) => names.includes(key));
+  const column = (names: string[]) =>
+    keys.findIndex((key) => names.includes(key));
 
   const named = column(HEADERS.phone);
   const phoneIdx = named >= 0 ? named : column(HEADERS.number);
@@ -129,11 +152,16 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
   records.forEach((values, i) => {
     if (values.every((value) => !value.trim())) return;
     const line = i + 2;
-    const cell = (index: number) => (index >= 0 ? cleanCell(values[index]) : '');
+    const cell = (index: number) =>
+      index >= 0 ? cleanCell(values[index]) : '';
     const phone = cleanPhone(cell(phoneIdx));
     const name = cell(nameIdx) || undefined;
     if (!phone || !isValidContactPhone(phone)) {
-      rejected.push({ line, reason: phone ? 'invalidPhone' : 'missingPhone', value: phone || name || '' });
+      rejected.push({
+        line,
+        reason: phone ? 'invalidPhone' : 'missingPhone',
+        value: phone || name || '',
+      });
       return;
     }
 
@@ -154,14 +182,16 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
 }
 
 /** Excel separates with semicolons where the comma is the decimal sign. */
-function detectDelimiter(text: string): string {
+export function detectDelimiter(text: string): string {
   const header = text.slice(0, text.search(/\r?\n|$/)).replace(/"[^"]*"/g, '');
   const count = (delimiter: string) => header.split(delimiter).length;
-  return [',', ';', '\t'].reduce((best, next) => (count(next) > count(best) ? next : best));
+  return [',', ';', '\t'].reduce((best, next) =>
+    count(next) > count(best) ? next : best
+  );
 }
 
 /** CSV records (RFC 4180): quoted cells may hold separators, `""` and line breaks. */
-function parseRecords(text: string, delimiter: string): string[][] {
+export function parseRecords(text: string, delimiter: string): string[][] {
   const records: string[][] = [];
   let record: string[] = [];
   let current = '';

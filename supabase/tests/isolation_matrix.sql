@@ -115,6 +115,8 @@ INSERT INTO casos VALUES
   ('deals', 'viewer', 'agent', 'agent', 'agent', '{"title": "$n"}'),
   ('deal_loss_reasons', NULL, NULL, NULL, NULL, '{"label": "$n"}'),
   ('deal_transitions', NULL, NULL, NULL, NULL, '{"request_id": "00000000-0000-4000-8000-000000000005", "action": "reopen"}'),
+  -- Catálogo: lo lee cualquiera de la empresa; solo escribe el servidor.
+  ('products', 'viewer', NULL, NULL, NULL, '{"name": "$n", "unit_price": 1, "currency": "USD"}'),
   -- Campañas, automatizaciones y flujos.
   ('broadcasts', 'viewer', 'admin', 'admin', 'admin', '{"name": "$n", "template_name": "x"}'),
   ('broadcast_recipients', 'viewer', 'admin', 'admin', 'admin', '{}'),

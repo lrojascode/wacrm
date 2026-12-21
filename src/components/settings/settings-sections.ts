@@ -6,6 +6,7 @@ import {
   KeyRound,
   LayoutGrid,
   Megaphone,
+  Package,
   Palette,
   PhoneCall,
   PlugZap,
@@ -40,6 +41,7 @@ export const SETTINGS_SECTIONS = [
   'hours',
   'fields',
   'deals',
+  'catalog',
   'ads',
   'conversions',
   'members',
@@ -146,6 +148,12 @@ export const SECTION_META: Record<SettingsSection, SectionMeta> = {
     id: 'deals',
     label: 'Deals & currency',
     icon: Coins,
+    group: 'workspace',
+  },
+  catalog: {
+    id: 'catalog',
+    label: 'Catalog',
+    icon: Package,
     group: 'workspace',
   },
   ads: {

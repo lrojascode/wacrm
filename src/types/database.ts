@@ -4477,6 +4477,75 @@ export type Database = {
           }
         ]
       }
+      products: {
+        Row: {
+          id: string
+          account_id: string
+          name: string
+          sku: string | null
+          description: string | null
+          unit_price: number
+          currency: string
+          unit: string
+          image_url: string | null
+          is_active: boolean
+          sort_order: number
+          repurchase_days: number | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          name: string
+          sku?: string | null
+          description?: string | null
+          unit_price: number
+          currency: string
+          unit?: string
+          image_url?: string | null
+          is_active?: boolean
+          sort_order?: number
+          repurchase_days?: number | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          name?: string
+          sku?: string | null
+          description?: string | null
+          unit_price?: number
+          currency?: string
+          unit?: string
+          image_url?: string | null
+          is_active?: boolean
+          sort_order?: number
+          repurchase_days?: number | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       profiles: {
         Row: {
           id: string

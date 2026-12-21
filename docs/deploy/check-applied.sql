@@ -611,6 +611,11 @@ WITH checks AS (
     'supabase/migrations/101_loss_analysis.sql'
   UNION ALL
   SELECT
+    '102 product catalog',
+    to_regclass('public.products') IS NOT NULL,
+    'supabase/migrations/102_product_catalog.sql'
+  UNION ALL
+  SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la
     -- aplicacion anterior siga usando esta base. MISSING aqui es normal
     -- durante la transicion y no debe serlo despues. Comprueba ausencias:

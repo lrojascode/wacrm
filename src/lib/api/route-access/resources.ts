@@ -154,6 +154,14 @@ export function resourcesOf(company: Company) {
         ...own,
         label: `${mark}-${randomUUID().slice(0, 8)}`,
       }),
+    product: (fields: Row = {}) =>
+      add('products', {
+        ...own,
+        name: mark,
+        unit_price: 10,
+        currency: 'USD',
+        ...fields,
+      }),
     /** Un análisis ya terminado, para leerlo o pararlo sin efecto. */
     lossRun: () =>
       add('loss_analysis_runs', {
@@ -541,6 +549,7 @@ export async function fillCompany(r: Resources): Promise<void> {
     r.closedDeal,
     r.conversionToRetry,
     r.lossReason,
+    r.product,
     r.lossRun,
     r.trackedLink,
     r.template,

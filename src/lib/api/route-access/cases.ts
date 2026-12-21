@@ -733,22 +733,52 @@ export const ROUTES: Record<string, RouteCase> = {
     access: admin,
     call: byId((r) => r.lossReason(), { body: { allows_note: true } }),
   },
+  // --- Catálogo
+  'products#POST': {
+    access: admin,
+    call: () => ({ body: { name: 'Producto', unit_price: '10.00' } }),
+  },
+  'products/[id]#PATCH': {
+    access: admin,
+    call: byId((r) => r.product(), { body: { name: 'Otro' } }),
+  },
+  'products/[id]#DELETE': {
+    access: admin,
+    call: byId((r) => r.product()),
+  },
+  'products/import#POST': {
+    access: admin,
+    call: () => ({
+      body: {
+        mode: 'skip',
+        rows: [{ name: `Importado ${uuid()}`, unit_price: '5.00' }],
+      },
+    }),
+  },
   // --- Informes
   'reports/losses#GET': {
     access: reports,
-    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+    call: async (_own, other) => ({
+      query: `?pipeline=${await other.pipeline()}`,
+    }),
   },
   'reports/losses/deals#GET': {
     access: reports,
-    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+    call: async (_own, other) => ({
+      query: `?pipeline=${await other.pipeline()}`,
+    }),
   },
   'reports/losses/export#GET': {
     access: reports,
-    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+    call: async (_own, other) => ({
+      query: `?pipeline=${await other.pipeline()}`,
+    }),
   },
   'reports/losses/analysis#GET': {
     access: analysts,
-    call: async (_own, other) => ({ query: `?pipeline=${await other.pipeline()}` }),
+    call: async (_own, other) => ({
+      query: `?pipeline=${await other.pipeline()}`,
+    }),
   },
   'reports/losses/analysis#POST': {
     access: admin,
