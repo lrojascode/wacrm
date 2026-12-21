@@ -112,3 +112,43 @@ describe('un documento con un texto largo', () => {
     expect(label).toHaveClass('wrap-anywhere');
   });
 });
+
+describe('una imagen o un vídeo con texto', () => {
+  const caption =
+    'Cotización 0042. Aquí va el detalle de lo que hablamos, con el total y la vigencia';
+
+  it('el texto de una imagen no ensancha la burbuja', () => {
+    show({
+      content_type: 'image',
+      content_text: caption,
+      media_url: 'https://example.com/cotizacion.png',
+    });
+    const text = screen.getByText(caption);
+    const box = text.parentElement as HTMLElement;
+    expect(box).toHaveClass('w-fit', 'max-w-60', 'flex', 'flex-col');
+    expect(text).toHaveClass('w-full');
+  });
+
+  it('una imagen estrecha queda centrada', () => {
+    show({
+      content_type: 'image',
+      content_text: caption,
+      media_url: 'https://example.com/cotizacion.png',
+    });
+    const image = screen.getByRole('img', { name: caption });
+    expect(image.closest('.self-center')).not.toBeNull();
+  });
+
+  it('el texto de un vídeo no ensancha la burbuja y el vídeo queda centrado', () => {
+    show({
+      content_type: 'video',
+      content_text: caption,
+      media_url: 'https://example.com/video.mp4',
+    });
+    const text = screen.getByText(caption);
+    expect(text.parentElement).toHaveClass('w-fit', 'max-w-60', 'flex-col');
+    expect(text).toHaveClass('w-full');
+    const video = document.querySelector('video') as HTMLElement;
+    expect(video).toHaveClass('self-center');
+  });
+});

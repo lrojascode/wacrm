@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import type { Quote } from '@/lib/quotes/types';
 
 import {
   admin,
@@ -101,10 +102,7 @@ async function draftQuote(
 }
 
 const row = async (id: string) =>
-  (await must(admin.from('quotes').select('*').eq('id', id)))[0] as Record<
-    string,
-    any
-  >;
+  (await must(admin.from('quotes').select('*').eq('id', id)))[0] as Quote;
 
 beforeAll(async () => {
   a = await createCompany('qi-a');
@@ -185,9 +183,9 @@ test('la segunda vista previa conserva el número y cambia de archivo', async ()
       .eq('account_id', a.accountId)
       .eq('kind', 'storage.delete')
   );
-  expect(jobs.map((j: any) => j.payload.paths)).toContainEqual([
-    first.quote.file_path,
-  ]);
+  expect(
+    jobs.map((j: { payload: { paths: string[] } }) => j.payload.paths)
+  ).toContainEqual([first.quote.file_path]);
 });
 
 test('sin líneas → 409 quote_empty y sin número', async () => {
@@ -302,7 +300,7 @@ test('en días vale hasta el último segundo del último día en la hora de la e
   const saved = await row(q.id);
   const local = saved.doc_settings.valid_until_local as string;
   expect(local).toMatch(/T23:59$/);
-  const until = new Date(saved.valid_until);
+  const until = new Date(saved.valid_until ?? '');
   // 23:59:59 en Lima (UTC-5, sin horario de verano) = 04:59:59 UTC.
   expect(until.toISOString()).toMatch(/T04:59:59\.000Z$/);
   const issuedLocal = (saved.doc_settings.issued_local as string).slice(0, 10);
@@ -318,7 +316,8 @@ test('en horas vale desde la emisión', async () => {
   });
   await issue(q.id);
   const saved = await row(q.id);
-  const diff = Date.parse(saved.valid_until) - Date.parse(saved.issued_at);
+  const diff =
+    Date.parse(saved.valid_until ?? '') - Date.parse(saved.issued_at ?? '');
   expect(diff).toBe(24 * 3600 * 1000);
 });
 

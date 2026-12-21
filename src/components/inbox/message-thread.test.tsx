@@ -23,7 +23,10 @@ vi.mock('next-intl', () => ({
   useFormatter: () => mocks.format,
 }));
 vi.mock('@/hooks/use-auth', () => ({
-  useAuth: () => ({ user: { id: 'user' } }),
+  useAuth: () => ({
+    user: { id: 'user' },
+    workspacePermissions: new Set(['conversations.write']),
+  }),
 }));
 vi.mock('@/hooks/use-presence', () => ({
   usePresence: () => ({
@@ -96,14 +99,35 @@ vi.mock('./message-actions', () => ({
     </div>
   ),
 }));
+vi.mock('@/components/quotes/quote-builder-dialog', () => ({
+  QuoteBuilderDialog: ({ onSent }: { onSent?: (message: Message) => void }) => (
+    <button
+      onClick={() =>
+        onSent?.({
+          id: 'quote-message',
+          conversation_id: 'A',
+          sender_type: 'agent',
+          content_type: 'image',
+          content_text: 'Cotización 0042',
+          created_at: '2026-10-06T12:30:00Z',
+          status: 'sent',
+        } as Message)
+      }
+    >
+      quote sent
+    </button>
+  ),
+}));
 vi.mock('./message-composer', () => ({
   MessageComposer: ({
     onSend,
+    onOpenQuote,
     draftText,
     onDraftChange,
     loading,
   }: {
     onSend: (text: string) => void;
+    onOpenQuote?: () => void;
     draftText?: string;
     onDraftChange?: (text: string) => void;
     loading?: boolean;
@@ -122,6 +146,7 @@ vi.mock('./message-composer', () => ({
           }
         />
         <button onClick={() => onSend(draftText ?? draft)}>send</button>
+        {onOpenQuote && <button onClick={onOpenQuote}>open quote</button>}
       </>
     );
   },
@@ -227,6 +252,19 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('quotes sent from the chat', () => {
+  it('una cotización enviada aparece en el hilo sin recargar', async () => {
+    await openThread();
+    expect(screen.queryByTestId('quote-message')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'open quote' }));
+    // El diálogo pasa el mensaje ya guardado a `onSent`, y llega al hilo.
+    fireEvent.click(await screen.findByRole('button', { name: 'quote sent' }));
+    expect(await screen.findByTestId('quote-message')).toHaveTextContent(
+      'Cotización 0042'
+    );
+  });
 });
 
 describe('thread synchronization', () => {

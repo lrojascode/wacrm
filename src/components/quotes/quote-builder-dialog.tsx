@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink, Loader2, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -31,7 +31,13 @@ import {
   MAX_NOTE,
   MAX_QUOTE_LINES,
 } from '@/lib/quotes/limits';
-import { quoteNumberLabel } from '@/lib/quotes/status';
+import {
+  captionVars,
+  fallbackCaption,
+  renderCaption,
+} from '@/lib/quotes/caption';
+import { defaultCaptionTemplate } from '@/lib/quotes/labels';
+import { formatLocalStamp, quoteNumberLabel } from '@/lib/quotes/status';
 import { parseDecimalInput, toCents } from '@/lib/quotes/money';
 import { computeTotals } from '@/lib/quotes/totals';
 import type {
@@ -41,6 +47,7 @@ import type {
   QuoteLine,
 } from '@/lib/quotes/types';
 import { createClient } from '@/lib/supabase/client';
+import type { Message } from '@/types';
 import {
   customLine,
   lineFromProduct,
@@ -68,7 +75,15 @@ export interface QuoteBuilderProps {
   contact: { id: string; name?: string | null; phone?: string | null };
   /** Cotización que se reabre; null: buscar un borrador propio de este chat o empezar una nueva. */
   quoteId: string | null;
-  /** Algo cambió (guardado, borrado): quien lista cotizaciones recarga. */
+  /** 'review': abrir en el paso 3 (cotización `issued`, `sent` o `accepted`). Por defecto, 'products'. */
+  startAt?: 'products' | 'review';
+  /** Ventana de 24 h cerrada, si quien abre ya lo sabe. Sin definir: el diálogo lo averigua. */
+  sessionExpired?: boolean;
+  /** «Enviar plantilla»: el diálogo se cierra y quien lo abrió muestra las plantillas. */
+  onOpenTemplates?: () => void;
+  /** El mensaje ya guardado, para pintarlo sin esperar al tiempo real. */
+  onSent?: (message: Message) => void;
+  /** Algo cambió (guardado, enviado, borrado): quien lista cotizaciones recarga. */
   onChanged?: () => void;
   /** Móvil: alto en px que la hoja tapa por abajo (0 cerrada o completa). */
   onCoverChange?: (px: number) => void;
@@ -125,6 +140,10 @@ export function QuoteBuilderDialog({
   conversationId,
   contact,
   quoteId,
+  startAt = 'products',
+  sessionExpired,
+  onOpenTemplates,
+  onSent,
   onChanged,
   onCoverChange,
 }: QuoteBuilderProps) {
@@ -132,6 +151,8 @@ export function QuoteBuilderDialog({
   const tErrors = useTranslations('Quotes.errors');
   const tUi = useTranslations('Ui');
   const tStatus = useTranslations('Quotes.status');
+  const tList = useTranslations('Quotes.list');
+  const locale = useLocale();
   const { user, accountRole, defaultCurrency, canEditSettings } = useAuth();
   const mobile = useMediaQuery(MOBILE_QUERY);
   const { products, loading: productsLoading } = useProducts({
@@ -178,6 +199,37 @@ export function QuoteBuilderDialog({
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [sheet, setSheet] = useState<SnapHeight>('half');
+  const [caption, setCaption] = useState('');
+  const captionTouched = useRef(false);
+  const idempotencyKey = useRef('');
+  const sendingRef = useRef(false);
+  const [sending, setSending] = useState(false);
+  const [retry, setRetry] = useState(false);
+  // Ventana de 24 h: lo que dijo quien abre, o lo que se lee del último mensaje.
+  const [windowLookup, setWindowLookup] = useState<boolean | null>(null);
+  const [serverClosed, setServerClosed] = useState(false);
+  const windowClosed =
+    serverClosed || (sessionExpired ?? windowLookup ?? false) === true;
+  const windowKnown = sessionExpired !== undefined || windowLookup !== null;
+
+  // Mensaje de la cotización: el de la empresa o el estándar, con sus variables.
+  const buildCaption = useCallback(
+    (target: Quote) => {
+      const lang = target.doc_settings?.locale ?? locale;
+      const custom = settings.caption_template?.trim();
+      try {
+        return (
+          renderCaption(
+            custom ? custom : defaultCaptionTemplate(lang),
+            captionVars(target, lang)
+          ).trim() || fallbackCaption(target, lang)
+        );
+      } catch {
+        return fallbackCaption(target, lang);
+      }
+    },
+    [locale, settings.caption_template]
+  );
 
   // Lo guardado: el borrador pedido o el propio de este chat.
   useEffect(() => {
@@ -229,6 +281,35 @@ export function QuoteBuilderDialog({
     };
   }, [open, fetched, quoteId, conversationId, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!open || sessionExpired !== undefined) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data, error: failure } = await createClient()
+          .from('messages')
+          .select('created_at')
+          .eq('conversation_id', conversationId)
+          .eq('sender_type', 'customer')
+          .order('created_at', { ascending: false })
+          .limit(1);
+        if (failure) throw failure;
+        if (cancelled) return;
+        const last = ((data ?? [])[0] as { created_at?: string } | undefined)
+          ?.created_at;
+        setWindowLookup(
+          !last || Date.now() - Date.parse(last) >= 24 * 3600 * 1000
+        );
+      } catch {
+        // Sin saber, se deja intentar: el servidor es quien decide.
+        if (!cancelled) setWindowLookup(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, sessionExpired, conversationId]);
+
   const applyQuote = useCallback(
     (found: Quote, saved: QuoteLine[], catalog: Product[]) => {
       setQuote(found);
@@ -253,6 +334,27 @@ export function QuoteBuilderDialog({
     if (fetched.quote) {
       applyQuote(fetched.quote, fetched.lines, products);
       setContinuing(quoteId === null);
+      // Una enviada, aceptada o anulada solo tiene el paso 3; una emitida,
+      // si quien abre lo pide. El archivo que ya hay se ve sin llamar al servidor.
+      const found = fetched.quote;
+      if (
+        quoteIsLocked(found) ||
+        (startAt === 'review' && found.status !== 'draft' && found.file_path)
+      ) {
+        if (found.file_path) {
+          setFileUrl(
+            createClient()
+              .storage.from('chat-media')
+              .getPublicUrl(found.file_path).data.publicUrl
+          );
+          setFileFormat(found.file_format === 'pdf' ? 'pdf' : 'image');
+          setGeneratedRevision(found.revision);
+        }
+        setCaption(buildCaption(found));
+        idempotencyKey.current = crypto.randomUUID();
+        setStep(3);
+        setMaxStep(3);
+      }
     } else {
       setValidityUnit(settings.validity_unit);
       setValidityAmount(String(settings.validity_amount));
@@ -265,7 +367,9 @@ export function QuoteBuilderDialog({
     products,
     settings,
     quoteId,
+    startAt,
     applyQuote,
+    buildCaption,
   ]);
 
   const currency = quote?.currency ?? defaultCurrency;
@@ -392,9 +496,9 @@ export function QuoteBuilderDialog({
     else onOpenChange(false);
   };
 
-  const errorText = (code: string | null | undefined) =>
+  const errorText = (code: string | null | undefined, detail = '') =>
     code && tErrors.has(code as never)
-      ? tErrors(code as never)
+      ? (tErrors as (key: string, values?: object) => string)(code, { detail })
       : tErrors('generic');
 
   /** Guarda (POST o PUT). Devuelve la cotización del servidor, o null si falló. */
@@ -505,6 +609,9 @@ export function QuoteBuilderDialog({
         setGeneratedRevision(issued.revision);
         setReplacedChars(Number(result.replaced_chars) || 0);
         setStaleFile(false);
+        if (!captionTouched.current) setCaption(buildCaption(issued));
+        idempotencyKey.current = crypto.randomUUID();
+        setRetry(false);
         onChanged?.();
       }
       setStep(3);
@@ -513,6 +620,59 @@ export function QuoteBuilderDialog({
       setError(errorText(null));
     } finally {
       setIssuing(false);
+      setBusy(false);
+    }
+  }
+
+  async function send() {
+    if (sendingRef.current || !quote || busy || staleFile || windowClosed)
+      return;
+    sendingRef.current = true;
+    setBusy(true);
+    setSending(true);
+    setError(null);
+    try {
+      let response: Response;
+      try {
+        response = await fetch(`/api/quotes/${quote.id}/send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            caption,
+            idempotency_key: idempotencyKey.current,
+          }),
+        });
+      } catch {
+        // Puede que haya llegado: se reintenta con la misma clave.
+        setError(tErrors('send_unconfirmed'));
+        setRetry(true);
+        return;
+      }
+      const result = await response.json().catch(() => null);
+      if (response.ok) {
+        toast.success(t('sent'));
+        if (result?.message) onSent?.(result.message as Message);
+        onChanged?.();
+        onOpenChange(false);
+        return;
+      }
+      const code = failureCode(response, result);
+      if (response.status === 504) {
+        setError(tErrors('send_unconfirmed'));
+        setRetry(true);
+        return;
+      }
+      if (code === 'quote_window_closed') {
+        setServerClosed(true);
+        return;
+      }
+      idempotencyKey.current = crypto.randomUUID();
+      setRetry(true);
+      // Para `meta_error`, el motivo de Meta tal cual, como en `failure-reason`.
+      setError(errorText(code, String(result?.error ?? '')));
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
       setBusy(false);
     }
   }
@@ -549,7 +709,18 @@ export function QuoteBuilderDialog({
           onClick: () => goTo(2),
         }
       : step === 3
-        ? undefined
+        ? quote && quote.status !== 'voided'
+          ? {
+              label: sending ? t('sending') : retry ? t('retry') : t('send'),
+              disabled:
+                staleFile ||
+                windowClosed ||
+                !windowKnown ||
+                !fileUrl ||
+                caption.length > 1024,
+              onClick: () => void send(),
+            }
+          : undefined
         : previewButton;
   const secondary =
     step === 3 &&
@@ -877,6 +1048,63 @@ export function QuoteBuilderDialog({
           )}
         </div>
       )}
+      {quote && !editableValidity && quote.status !== 'voided' && (
+        <p className="text-muted-foreground text-sm">
+          {tList('validUntil', {
+            date: formatLocalStamp(
+              quote.doc_settings?.valid_until_local,
+              locale,
+              quote.doc_settings?.validity_unit ?? quote.validity_unit
+            ),
+          })}
+        </p>
+      )}
+      {quote && quote.status !== 'voided' && (
+        <div className="space-y-1.5">
+          <Label
+            htmlFor={`${unitId}-caption`}
+            className="text-muted-foreground"
+          >
+            {t('caption')}
+          </Label>
+          <Textarea
+            id={`${unitId}-caption`}
+            rows={3}
+            maxLength={1024}
+            disabled={busy}
+            value={caption}
+            onChange={(event) => {
+              captionTouched.current = true;
+              setCaption(event.target.value);
+            }}
+          />
+          <p className="text-muted-foreground text-right text-xs tabular-nums">
+            {t('captionCount', { count: caption.length })}
+          </p>
+        </div>
+      )}
+      {windowClosed && (
+        <div
+          role="status"
+          className="border-warning/40 bg-warning/10 space-y-2 rounded-lg border p-3 text-sm"
+        >
+          <p>{t('windowClosed')}</p>
+          {onOpenTemplates && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onOpenChange(false);
+                onOpenTemplates();
+              }}
+              className="pointer-coarse:min-h-11"
+            >
+              {t('sendTemplate')}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 
@@ -893,11 +1121,6 @@ export function QuoteBuilderDialog({
       {error && (
         <p role="alert" className="text-destructive mb-3 text-sm">
           {error}
-        </p>
-      )}
-      {locked && (
-        <p role="alert" className="text-destructive mb-3 text-sm">
-          {errorText('quote_locked')}
         </p>
       )}
       {step === 1 ? productsBlock : step === 2 ? adjustBlock : reviewBlock}

@@ -4426,7 +4426,15 @@
       "edit": "Editar",
       "validityChanged": "Cambiaste la vigencia. Actualiza la vista previa antes de enviar.",
       "regenerate": "Actualizar vista previa",
-      "stepReview": "Revisar y enviar"
+      "stepReview": "Revisar y enviar",
+      "caption": "Mensaje",
+      "captionCount": "{count} de 1024",
+      "windowClosed": "La ventana de 24 horas está cerrada: WhatsApp no deja enviar archivos hasta que el cliente responda. Envía una plantilla; cuando conteste, la cotización estará aquí, lista para enviar.",
+      "sendTemplate": "Enviar plantilla",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "retry": "Reintentar",
+      "sent": "Cotización enviada"
     },
     "errors": {
       "quote_invalid_validity": "La vigencia debe estar entre 1 y 365 días o entre 1 y 720 horas.",
@@ -4452,7 +4460,16 @@
       "quote_empty": "Añade al menos un producto.",
       "quote_changed": "Alguien cambió esta cotización mientras se generaba. Vuelve a pedir la vista previa.",
       "quote_render_failed": "No se pudo generar el archivo. Tu cotización está guardada; inténtalo de nuevo.",
-      "quote_file_too_large": "El archivo quedó demasiado grande. Quita productos o acorta los textos."
+      "quote_file_too_large": "El archivo quedó demasiado grande. Quita productos o acorta los textos.",
+      "quote_not_sendable": "Esta cotización no se puede enviar en su estado actual.",
+      "quote_no_conversation": "El chat original se eliminó. Duplica la cotización desde el chat actual.",
+      "quote_no_contact": "El contacto de esta cotización ya no existe.",
+      "quote_file_missing": "El archivo ya no existe. Duplica la cotización para generar uno nuevo.",
+      "quote_window_closed": "La ventana de 24 horas está cerrada.",
+      "quote_not_numbered": "Un borrador sin número se elimina, no se anula.",
+      "send_unconfirmed": "WhatsApp no confirmó el envío y puede que haya llegado. Revisa el chat antes de reintentar.",
+      "meta_error": "WhatsApp rechazó el envío: {detail}",
+      "whatsapp_not_configured": "WhatsApp no está conectado en esta empresa."
     },
     "status": {
       "draft": "Borrador",
@@ -4479,6 +4496,33 @@
       "taxIncluded": "Incluye {label} ({rate} %)",
       "note": "Nota",
       "page": "Página {page} de {pages}"
+    },
+    "list": {
+      "title": "Cotizaciones",
+      "new": "Nueva cotización",
+      "empty": "Sin cotizaciones",
+      "loadFailed": "No se pudieron cargar las cotizaciones.",
+      "noNumber": "Sin número",
+      "validUntil": "Válida hasta {date}",
+      "expiredOn": "Venció el {date}",
+      "continue": "Continuar",
+      "editAction": "Editar",
+      "sendAction": "Enviar",
+      "resend": "Reenviar",
+      "viewFile": "Ver archivo",
+      "duplicate": "Duplicar",
+      "duplicated": "Cotización duplicada con los precios de hoy",
+      "droppedLines": "{count} productos ya no están disponibles y no se copiaron.",
+      "delete": "Eliminar borrador",
+      "deleted": "Borrador eliminado",
+      "void": "Anular",
+      "voidTitle": "¿Anular esta cotización?",
+      "voidBody": "Conserva su número y queda como anulada. El mensaje ya enviado no se borra del chat.",
+      "voidReason": "Motivo (opcional)",
+      "voidConfirm": "Anular cotización",
+      "voided": "Cotización anulada",
+      "cancel": "Cancelar",
+      "actions": "Acciones de la cotización {number}"
     }
   }
 }

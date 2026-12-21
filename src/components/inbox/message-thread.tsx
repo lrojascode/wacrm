@@ -2075,6 +2075,9 @@ export function MessageThread({
           conversationId={conversationId}
           contact={contact}
           quoteId={quoteBuilder.quoteId}
+          sessionExpired={sessionExpired}
+          onOpenTemplates={handleOpenTemplates}
+          onSent={handleOwnMessage}
           onCoverChange={setSheetCover}
           onOpenChange={(open) => {
             if (!open) {

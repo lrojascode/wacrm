@@ -40,3 +40,19 @@ export function documentLabels(locale: string): DocumentLabels {
   if (locale !== 'es') return base;
   return { ...base, ...catalogLabels('es') };
 }
+
+// Plantillas del mensaje que acompaña al archivo. Van aquí y no en los
+// catálogos: sus dobles llaves son variables de `renderCaption`, y
+// `src/i18n/messages.test.ts` no las admite (§4.6).
+const CAPTION_TEMPLATES: Record<'es' | 'en' | 'ko', string> = {
+  es: 'Hola {{nombre}}, te envío la cotización {{numero}} por {{total}}. Es válida hasta el {{vigencia}}. Te atiende {{asesor}}.',
+  en: 'Hi {{nombre}}, here is quote {{numero}} for {{total}}. It is valid until {{vigencia}}. Your advisor: {{asesor}}.',
+  ko: '{{nombre}}님, 안녕하세요. 견적서 {{numero}}({{total}})를 보내드립니다. {{vigencia}}까지 유효합니다. 담당자: {{asesor}}',
+};
+
+/** Plantilla por defecto del idioma; uno desconocido, la de `en`. */
+export function defaultCaptionTemplate(locale: string): string {
+  return locale === 'es' || locale === 'ko'
+    ? CAPTION_TEMPLATES[locale]
+    : CAPTION_TEMPLATES.en;
+}

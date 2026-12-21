@@ -4426,7 +4426,15 @@
       "edit": "수정",
       "validityChanged": "유효 기간을 변경했습니다. 전송하기 전에 미리 보기를 업데이트하세요.",
       "regenerate": "미리 보기 업데이트",
-      "stepReview": "확인 및 전송"
+      "stepReview": "확인 및 전송",
+      "caption": "메시지",
+      "captionCount": "{count}/1024",
+      "windowClosed": "24시간 창이 닫혔습니다. 고객이 답장할 때까지 WhatsApp에서 파일을 보낼 수 없습니다. 템플릿을 보내세요. 고객이 답하면 견적서를 바로 전송할 수 있습니다.",
+      "sendTemplate": "템플릿 보내기",
+      "send": "전송",
+      "sending": "전송 중…",
+      "retry": "다시 시도",
+      "sent": "견적서를 전송했습니다"
     },
     "errors": {
       "quote_invalid_validity": "유효 기간은 1~365일 또는 1~720시간이어야 합니다.",
@@ -4452,7 +4460,16 @@
       "quote_empty": "상품을 하나 이상 추가하세요.",
       "quote_changed": "생성하는 동안 다른 사람이 이 견적서를 변경했습니다. 미리 보기를 다시 요청하세요.",
       "quote_render_failed": "파일을 생성하지 못했습니다. 견적서는 저장되어 있으니 다시 시도하세요.",
-      "quote_file_too_large": "파일이 너무 큽니다. 상품을 줄이거나 문구를 짧게 하세요."
+      "quote_file_too_large": "파일이 너무 큽니다. 상품을 줄이거나 문구를 짧게 하세요.",
+      "quote_not_sendable": "현재 상태에서는 이 견적서를 전송할 수 없습니다.",
+      "quote_no_conversation": "원래 채팅이 삭제되었습니다. 현재 채팅에서 견적서를 복제하세요.",
+      "quote_no_contact": "이 견적서의 연락처가 더 이상 없습니다.",
+      "quote_file_missing": "파일이 더 이상 없습니다. 견적서를 복제해 새로 생성하세요.",
+      "quote_window_closed": "24시간 창이 닫혔습니다.",
+      "quote_not_numbered": "번호가 없는 임시 저장본은 취소 처리가 아니라 삭제합니다.",
+      "send_unconfirmed": "WhatsApp이 전송을 확인하지 않았으며 이미 전달되었을 수 있습니다. 다시 시도하기 전에 채팅을 확인하세요.",
+      "meta_error": "WhatsApp이 전송을 거부했습니다: {detail}",
+      "whatsapp_not_configured": "이 회사에 WhatsApp이 연결되어 있지 않습니다."
     },
     "status": {
       "draft": "임시 저장",
@@ -4479,6 +4496,33 @@
       "taxIncluded": "{label}({rate}%) 포함",
       "note": "메모",
       "page": "{page}/{pages}쪽"
+    },
+    "list": {
+      "title": "견적서",
+      "new": "새 견적서",
+      "empty": "견적서 없음",
+      "loadFailed": "견적서를 불러오지 못했습니다.",
+      "noNumber": "번호 없음",
+      "validUntil": "{date}까지 유효",
+      "expiredOn": "{date}에 만료됨",
+      "continue": "계속",
+      "editAction": "수정",
+      "sendAction": "전송",
+      "resend": "다시 보내기",
+      "viewFile": "파일 보기",
+      "duplicate": "복제",
+      "duplicated": "오늘 가격으로 견적서를 복제했습니다",
+      "droppedLines": "더 이상 판매하지 않는 상품 {count}개는 복사되지 않았습니다.",
+      "delete": "임시 저장본 삭제",
+      "deleted": "임시 저장본이 삭제되었습니다",
+      "void": "취소 처리",
+      "voidTitle": "이 견적서를 취소할까요?",
+      "voidBody": "번호는 유지되고 취소된 상태로 남습니다. 이미 보낸 메시지는 채팅에서 삭제되지 않습니다.",
+      "voidReason": "사유(선택)",
+      "voidConfirm": "견적서 취소",
+      "voided": "견적서가 취소되었습니다",
+      "cancel": "닫기",
+      "actions": "견적서 {number} 작업"
     }
   }
 }

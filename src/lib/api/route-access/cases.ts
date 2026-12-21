@@ -789,6 +789,20 @@ export const ROUTES: Record<string, RouteCase> = {
     access: { role: 'agent', permission: 'conversations.write' },
     call: byId((r) => r.quote()),
   },
+  'quotes/[id]/send#POST': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: byId((r) => r.quote('issued'), {
+      body: { caption: 'Hola', idempotency_key: uuid() },
+    }),
+  },
+  'quotes/[id]/void#POST': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: byId((r) => r.quote('issued'), { body: {} }),
+  },
+  'quotes/[id]/duplicate#POST': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: byId((r) => r.quote('issued'), { body: {} }),
+  },
   // --- Informes
   'reports/losses#GET': {
     access: reports,

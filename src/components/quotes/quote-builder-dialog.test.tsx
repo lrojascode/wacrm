@@ -54,7 +54,18 @@ vi.mock('@/lib/supabase/client', async () => {
   const { fakeDb } = await import('@/components/contacts/testing');
   const fake = fakeDb((call) => db.answer(call));
   db.calls = fake.calls;
-  return { createClient: () => fake.client };
+  return {
+    createClient: () => ({
+      ...fake.client,
+      storage: {
+        from: (bucket: string) => ({
+          getPublicUrl: (path: string) => ({
+            data: { publicUrl: `https://files.test/${bucket}/${path}` },
+          }),
+        }),
+      },
+    }),
+  };
 });
 vi.mock('@/components/inbox/pdf-pages', () => ({
   PdfPages: ({ url }: { url: string }) => (
@@ -823,4 +834,258 @@ it('en móvil el paso 3 pone la hoja completa y bloqueada', async () => {
       name: 'Bajar la cotización para ver el chat',
     })
   ).toBeNull();
+});
+
+// ---- PR 5: envío desde el chat ----
+
+const reviewQuote = (extra: Record<string, unknown> = {}) =>
+  savedQuote({
+    status: 'issued',
+    number: 42,
+    customer_name: 'Ana',
+    total: 15,
+    file_path: 'quotes/q1.png',
+    file_format: 'image',
+    doc_settings: {
+      locale: 'es',
+      seller_name: 'Luis',
+      validity_unit: 'days',
+      valid_until_local: '2026-12-30T10:30',
+    },
+    ...extra,
+  });
+
+/** Abre una cotización ya emitida directamente en el paso 3. */
+function openReview(
+  extra: Record<string, unknown> = {},
+  props: Partial<React.ComponentProps<typeof QuoteBuilderDialog>> = {}
+) {
+  db.answer = (call) => {
+    if (call.table === 'quotes') return { data: [reviewQuote(extra)] };
+    if (call.table === 'quote_lines') return { data: [savedLine] };
+    return undefined;
+  };
+  return open({
+    quoteId: 'q1',
+    startAt: 'review',
+    sessionExpired: false,
+    ...props,
+  });
+}
+
+const sendButton = () => screen.findByRole('button', { name: 'Enviar' });
+const sentMessage = { id: 'm1', content_type: 'image', content_text: 'hola' };
+const sendCalls = () =>
+  fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/send'));
+const sendBody = (index: number) =>
+  JSON.parse((sendCalls()[index][1] as RequestInit).body as string);
+
+it('reabrir en el paso 3 usa la URL pública y no llama al servidor', async () => {
+  openReview();
+  const image = await screen.findByRole('img', {
+    name: /Cotización N\.º 0042/,
+  });
+  expect(image).toHaveAttribute(
+    'src',
+    'https://files.test/chat-media/quotes/q1.png'
+  );
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(
+    screen.queryByPlaceholderText('Buscar producto por nombre o código')
+  ).toBeNull();
+});
+
+it('el mensaje viene relleno con la plantilla', async () => {
+  openReview();
+  const caption = (await screen.findByLabelText(
+    'Mensaje'
+  )) as HTMLTextAreaElement;
+  // La plantilla estándar cambia de idioma; las cinco variables, no.
+  expect(caption.value).toContain('Ana');
+  expect(caption.value).toContain('0042');
+  expect(caption.value).toContain('30/12/2026');
+  expect(caption.value).toContain('Luis');
+  expect(caption.value).not.toContain('{{');
+  expect(caption).toHaveAttribute('maxLength', '1024');
+  expect(screen.getByText(`${caption.value.length} de 1024`)).toBeTruthy();
+});
+
+it('la plantilla de la empresa manda sobre la de por defecto', async () => {
+  quoteSettings.value = {
+    ...quoteSettings.value,
+    caption_template: 'Buenas {{nombre}}, cotización {{numero}}',
+  };
+  openReview();
+  expect(
+    await screen.findByDisplayValue('Buenas Ana, cotización 0042')
+  ).toBeTruthy();
+});
+
+it('Enviar se deshabilita mientras envía: dos clics, un solo fetch', async () => {
+  let finish: (r: Response) => void = () => {};
+  fetchMock.mockImplementation(
+    () => new Promise<Response>((resolve) => (finish = resolve))
+  );
+  openReview();
+  const button = await sendButton();
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(sendCalls()).toHaveLength(1);
+  expect(
+    await screen.findByRole('button', { name: /Enviando/ })
+  ).toBeDisabled();
+  await act(async () =>
+    finish(Response.json({ success: true, message: sentMessage }))
+  );
+});
+
+it('al enviarse llama a onSent con el mensaje, avisa y se cierra', async () => {
+  fetchMock.mockResolvedValue(
+    Response.json({ success: true, message: sentMessage })
+  );
+  const onSent = vi.fn();
+  const onChanged = vi.fn();
+  openReview({}, { onSent, onChanged });
+  const caption = (await screen.findByLabelText(
+    'Mensaje'
+  )) as HTMLTextAreaElement;
+  fireEvent.change(caption, { target: { value: 'Te la mando' } });
+  fireEvent.click(await sendButton());
+  await waitFor(() => expect(onSent).toHaveBeenCalledWith(sentMessage));
+  expect(onChanged).toHaveBeenCalled();
+  expect(onOpenChange).toHaveBeenCalledWith(false);
+  expect(toast.success).toHaveBeenCalledWith('Cotización enviada');
+  const [url, init] = sendCalls()[0];
+  expect(url).toBe('/api/quotes/q1/send');
+  expect((init as RequestInit).method).toBe('POST');
+  expect(sendBody(0).caption).toBe('Te la mando');
+  expect(typeof sendBody(0).idempotency_key).toBe('string');
+});
+
+it('un 504 conserva la clave y un 502 la cambia', async () => {
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json({ code: 'idempotency_in_progress' }, { status: 504 })
+    )
+    .mockResolvedValueOnce(
+      Response.json(
+        { error: 'Bad number', code: 'meta_error' },
+        { status: 502 }
+      )
+    )
+    .mockResolvedValueOnce(
+      Response.json({ code: 'meta_error', error: 'x' }, { status: 502 })
+    );
+  openReview();
+  fireEvent.click(await sendButton());
+  expect(
+    await screen.findByText(
+      /WhatsApp no confirmó el envío y puede que haya llegado/
+    )
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(
+    await screen.findByText('WhatsApp rechazó el envío: Bad number')
+  ).toBeTruthy();
+  expect(sendBody(1).idempotency_key).toBe(sendBody(0).idempotency_key);
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  await waitFor(() => expect(sendCalls()).toHaveLength(3));
+  expect(sendBody(2).idempotency_key).not.toBe(sendBody(1).idempotency_key);
+  // Nada se cierra ni se avisa de enviado.
+  expect(onOpenChange).not.toHaveBeenCalled();
+});
+
+it('un error de red conserva la clave', async () => {
+  fetchMock
+    .mockRejectedValueOnce(new TypeError('network'))
+    .mockResolvedValueOnce(
+      Response.json({ success: true, message: sentMessage })
+    );
+  openReview();
+  fireEvent.click(await sendButton());
+  expect(await screen.findByText(/no confirmó el envío/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  await waitFor(() => expect(sendCalls()).toHaveLength(2));
+  expect(sendBody(1).idempotency_key).toBe(sendBody(0).idempotency_key);
+});
+
+it('un 429 avisa de demasiados intentos', async () => {
+  fetchMock.mockResolvedValue(Response.json({}, { status: 429 }));
+  openReview();
+  fireEvent.click(await sendButton());
+  expect(
+    await screen.findByText('Demasiados intentos seguidos. Espera un momento.')
+  ).toBeTruthy();
+});
+
+it('con la ventana cerrada no se puede enviar y se ofrece la plantilla', async () => {
+  const onOpenTemplates = vi.fn();
+  openReview({}, { sessionExpired: true, onOpenTemplates });
+  expect(
+    await screen.findByText(/La ventana de 24 horas está cerrada: WhatsApp/)
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar plantilla' }));
+  expect(onOpenChange).toHaveBeenCalledWith(false);
+  expect(onOpenTemplates).toHaveBeenCalledOnce();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('sin onOpenTemplates no hay botón de plantilla', async () => {
+  openReview({}, { sessionExpired: true });
+  await screen.findByText(/La ventana de 24 horas está cerrada/);
+  expect(screen.queryByRole('button', { name: 'Enviar plantilla' })).toBeNull();
+});
+
+it('si no se sabe, averigua la ventana con el último mensaje del cliente', async () => {
+  const recent = new Date(Date.now() - 3 * 3600_000).toISOString();
+  const stale = new Date(Date.now() - 25 * 3600_000).toISOString();
+  const answer = (created_at: string) => (call: DbCall) => {
+    if (call.table === 'quotes') return { data: [reviewQuote()] };
+    if (call.table === 'quote_lines') return { data: [savedLine] };
+    if (call.table === 'messages') return { data: [{ created_at }] };
+    return undefined;
+  };
+  db.answer = answer(stale);
+  const first = open({ quoteId: 'q1', startAt: 'review' });
+  expect(
+    await screen.findByText(/La ventana de 24 horas está cerrada/)
+  ).toBeTruthy();
+  first.unmount();
+  db.answer = answer(recent);
+  open({ quoteId: 'q1', startAt: 'review' });
+  await screen.findByLabelText('Mensaje');
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled()
+  );
+  expect(screen.queryByText(/La ventana de 24 horas está cerrada/)).toBeNull();
+});
+
+it('un 409 de ventana cerrada hace aparecer el aviso', async () => {
+  fetchMock.mockResolvedValue(
+    Response.json({ code: 'quote_window_closed' }, { status: 409 })
+  );
+  openReview();
+  fireEvent.click(await sendButton());
+  expect(
+    await screen.findByText(/La ventana de 24 horas está cerrada: WhatsApp/)
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
+});
+
+it('una enviada se reabre en el paso 3, con la vigencia como texto y sin Editar', async () => {
+  openReview({ status: 'sent', sent_at: '2026-12-21T10:00:00Z' });
+  expect(await screen.findByText('Válida hasta 30/12/2026')).toBeTruthy();
+  expect(screen.queryByLabelText('Cantidad de la vigencia')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
+  expect(
+    screen.queryByRole('list', { name: 'Pasos de la cotización' })
+  ).toBeNull();
+  expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled();
+});
+
+it('una emitida sí deja editar la vigencia y volver al paso 1', async () => {
+  openReview();
+  expect(await screen.findByLabelText('Cantidad de la vigencia')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Editar' })).toBeTruthy();
 });

@@ -4426,7 +4426,15 @@
       "edit": "Edit",
       "validityChanged": "You changed the validity. Update the preview before sending.",
       "regenerate": "Update preview",
-      "stepReview": "Review and send"
+      "stepReview": "Review and send",
+      "caption": "Message",
+      "captionCount": "{count} of 1024",
+      "windowClosed": "The 24-hour window is closed: WhatsApp does not allow sending files until the customer replies. Send a template; when they answer, the quote will be here, ready to send.",
+      "sendTemplate": "Send template",
+      "send": "Send",
+      "sending": "Sending…",
+      "retry": "Retry",
+      "sent": "Quote sent"
     },
     "errors": {
       "quote_invalid_validity": "Validity must be between 1 and 365 days or between 1 and 720 hours.",
@@ -4452,7 +4460,16 @@
       "quote_empty": "Add at least one product.",
       "quote_changed": "Someone changed this quote while it was being generated. Ask for the preview again.",
       "quote_render_failed": "The file could not be generated. Your quote is saved; try again.",
-      "quote_file_too_large": "The file came out too large. Remove products or shorten the texts."
+      "quote_file_too_large": "The file came out too large. Remove products or shorten the texts.",
+      "quote_not_sendable": "This quote cannot be sent in its current state.",
+      "quote_no_conversation": "The original chat was deleted. Duplicate the quote from the current chat.",
+      "quote_no_contact": "The contact of this quote no longer exists.",
+      "quote_file_missing": "The file no longer exists. Duplicate the quote to generate a new one.",
+      "quote_window_closed": "The 24-hour window is closed.",
+      "quote_not_numbered": "A draft without a number is deleted, not voided.",
+      "send_unconfirmed": "WhatsApp did not confirm the message and it may have been delivered. Check the chat before retrying.",
+      "meta_error": "WhatsApp rejected the message: {detail}",
+      "whatsapp_not_configured": "WhatsApp is not connected for this company."
     },
     "status": {
       "draft": "Draft",
@@ -4479,6 +4496,33 @@
       "taxIncluded": "Includes {label} ({rate}%)",
       "note": "Note",
       "page": "Page {page} of {pages}"
+    },
+    "list": {
+      "title": "Quotes",
+      "new": "New quote",
+      "empty": "No quotes",
+      "loadFailed": "The quotes could not be loaded.",
+      "noNumber": "No number",
+      "validUntil": "Valid until {date}",
+      "expiredOn": "Expired on {date}",
+      "continue": "Continue",
+      "editAction": "Edit",
+      "sendAction": "Send",
+      "resend": "Resend",
+      "viewFile": "View file",
+      "duplicate": "Duplicate",
+      "duplicated": "Quote duplicated with today's prices",
+      "droppedLines": "{count} products are no longer available and were not copied.",
+      "delete": "Delete draft",
+      "deleted": "Draft deleted",
+      "void": "Void",
+      "voidTitle": "Void this quote?",
+      "voidBody": "It keeps its number and stays as voided. The message already sent is not removed from the chat.",
+      "voidReason": "Reason (optional)",
+      "voidConfirm": "Void quote",
+      "voided": "Quote voided",
+      "cancel": "Cancel",
+      "actions": "Actions for quote {number}"
     }
   }
 }
