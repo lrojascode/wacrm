@@ -70,7 +70,10 @@ export function LossDealsSheet({
           { cache: 'no-store', signal: own.signal }
         );
         if (id !== counter.current) return;
-        if (!response.ok) throw new Error('failed');
+        if (!response.ok) {
+          setState((current) => ({ ...current, status: 'failed' }));
+          return;
+        }
         const page = (await response.json()) as LossDealsPage;
         if (id !== counter.current) return;
         setState((current) => ({
