@@ -22,6 +22,10 @@ pnpm run supabase:start:test          # aplica supabase/migrations y supabase/se
 supabase status -o env                # claves y URLs
 ```
 
+En local, `supabase start` se detiene en la 073: la CLI aplica cada migración sin transacción y
+la 073 la necesita. CI las envuelve antes (ver `docs/testing/ci-y-ruleset.md`); en local, usa el
+método sin Docker: un Postgres 17 propio que aplica cada migración con `psql` en una transacción.
+
 `.env.local` (no se sube) necesita cuatro variables:
 
 ```

@@ -214,6 +214,12 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f docs/deploy/full-install.sql
 npx supabase db reset --local
 ```
 
+> `supabase db reset` se detiene en la 073 (`LOCK TABLE can only be used in transaction
+> blocks`): la CLI aplica cada migración sin transacción, y desde la 070 se escriben para el SQL
+> Editor, que sí la abre. CI las envuelve antes de arrancar (`docs/testing/ci-y-ruleset.md`). En
+> local, aplica las migraciones una a una con `psql --single-transaction` sobre un Postgres 17
+> propio.
+
 Comparando tablas, columnas, políticas, funciones, índices y restricciones,
 ambos caminos deben dar exactamente el mismo resultado.
 

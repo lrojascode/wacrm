@@ -67,6 +67,11 @@ jobs:
         with:
           version: 2.117.0
 
+      # La CLI aplica cada migración sin transacción; producción las pega en el
+      # SQL Editor, que sí la abre. Solo cambia la copia del runner (plan 18).
+      - name: Migraciones en transacción, como en producción
+        run: node scripts/ci/migraciones-en-transaccion.mjs
+
       # Applies supabase/migrations/* and supabase/seed.sql. If this step
       # fails, the cause is almost always a migration that is not
       # idempotent — the same failure a customer would hit on a fresh

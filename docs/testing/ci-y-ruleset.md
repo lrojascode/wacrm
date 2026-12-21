@@ -14,6 +14,21 @@ Todos los flujos declaran `permissions: contents: read` y fijan cada acción por
 caracteres, con la versión en un comentario. Dependabot (`github-actions`) propone las
 actualizaciones; no cambies un SHA a mano sin comprobar que corresponde a la etiqueta anotada.
 
+### Migraciones en transacción
+
+En producción, cada migración se pega en el SQL Editor de Supabase, que ejecuta el texto en una
+transacción. `supabase start` aplica cada archivo sin abrirla: un `LOCK TABLE` de primer nivel no
+se admite (la 073 se detenía ahí) y un `SET LOCAL` no tiene efecto. Por eso «Pruebas con base
+real» y la E2E ejecutan antes `scripts/ci/migraciones-en-transaccion.mjs` (plan 18), que envuelve
+en `BEGIN;` … `COMMIT;` cada migración desde la 070 sin `BEGIN;` propio.
+
+- Desde la 070 las migraciones se escriben para el editor; las anteriores pasan tal cual, y la
+  060 (`ALTER TYPE … ADD VALUE`) no admite transacción.
+- Solo cambia la copia del runner, que se tira al terminar. El script se niega a correr sin
+  `CI=true`, para no dejar migraciones modificadas en una copia de verdad.
+- Una migración nueva no necesita nada: sin `BEGIN;` propio, se envuelve. Si trae `COMMIT;` sin
+  `BEGIN;`, el paso falla y nombra el archivo.
+
 ### Bundles de `docs/deploy`
 
 `pnpm check:bundles` (`scripts/deploy/check-bundles.sh`) vuelve a generar cada bundle a partir de
@@ -21,14 +36,22 @@ la línea de regeneración de su propia cabecera, regenera el puente de compatib
 `git diff` no está vacío. Si falla: ejecuta `./scripts/deploy/build-wacrm-next.sh`, revisa el
 diff y súbelo junto con la migración que lo causó.
 
-## Ruleset de `main` (preparado, sin activar)
+## Ruleset de `main`
 
 `.github/rulesets/main.json` exige PR, los cuatro checks de la tabla, sin force-push
 y sin borrado de la rama. No exige aprobación de terceros: con un solo mantenedor
 bloquearía el trabajo. Está con `"enforcement": "disabled"`: importarlo no cambia nada.
 
-**No lo actives hasta que Actions vuelva a crear ejecuciones.** Un check obligatorio que nunca
-llega deja todos los merges pendientes para siempre (OPS-001 y OPS-002).
+**Estado (21-12-2026).** El ruleset vivo «main protegido» está activo, pero **sin checks
+obligatorios**: Actions estuvo parado desde octubre y, al volver, «Pruebas con base real» y la E2E
+fallaban en todos los PR (plan 18). Para exigirlos, cuando un PR salga con los cinco checks en
+verde: Settings → Rules → Rulesets → main protegido → Require status checks to pass, con los
+nombres exactos «Lint, typecheck, test, build», «Pruebas con base real», «Auditoría de
+dependencias» y «Playwright (desktop + mobile)». Un PR desde un fork necesita que se apruebe la
+ejecución de Actions; sin esa aprobación los checks no llegan y el merge queda bloqueado.
+
+**No exijas un check que no llega.** Un check obligatorio que nunca llega deja todos los merges
+pendientes para siempre (OPS-001 y OPS-002).
 
 ### Pasos, con la cuenta propietaria
 
