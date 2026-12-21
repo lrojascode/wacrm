@@ -803,6 +803,14 @@ export const ROUTES: Record<string, RouteCase> = {
     access: { role: 'agent', permission: 'conversations.write' },
     call: byId((r) => r.quote('issued'), { body: {} }),
   },
+  'quotes/[id]/accept#POST': {
+    access: { role: 'agent', permission: 'pipeline.write' },
+    call: byId((r) => r.quote('sent')),
+  },
+  'quotes/[id]/accept#DELETE': {
+    access: { role: 'agent', permission: 'pipeline.write' },
+    call: byId((r) => r.quote('accepted')),
+  },
   // --- Informes
   'reports/losses#GET': {
     access: reports,

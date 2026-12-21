@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { announceDealChange } from '@/lib/deals/events';
 import { useAuth } from '@/hooks/use-auth';
 import { useContactQuotes } from '@/hooks/use-contact-quotes';
 import { useQuoteSettings } from '@/hooks/use-quote-settings';
@@ -35,6 +36,7 @@ import {
 } from '@/lib/quotes/status';
 import type { Quote, QuoteDisplayStatus } from '@/lib/quotes/types';
 import { createClient } from '@/lib/supabase/client';
+import { AcceptQuoteDialog } from './accept-quote-dialog';
 import { QuoteBuilderDialog } from './quote-builder-dialog';
 
 export type QuoteAction =
@@ -44,6 +46,8 @@ export type QuoteAction =
   | 'editAction'
   | 'viewFile'
   | 'resend'
+  | 'accept'
+  | 'unaccept'
   | 'duplicate'
   | 'void';
 
@@ -53,6 +57,8 @@ interface ActionContext {
   /** La cotización sigue teniendo un chat desde el que trabajar. */
   hasConversation: boolean;
   canWrite: boolean;
+  /** Puede cambiar negocios (`pipeline.write`): hace falta para aceptar. */
+  canAccept: boolean;
 }
 
 /** Qué se puede hacer con una cotización según el estado que se muestra (§4.5.4). */
@@ -60,13 +66,13 @@ export function quoteActions(
   status: QuoteDisplayStatus,
   context: ActionContext
 ): QuoteAction[] {
-  const { hasNumber, hasFile, hasConversation, canWrite } = context;
+  const { hasNumber, hasFile, hasConversation, canWrite, canAccept } = context;
   const table: Record<QuoteDisplayStatus, QuoteAction[]> = {
     draft: hasNumber ? ['continue', 'void'] : ['continue', 'delete'],
     issued: ['sendAction', 'editAction', 'viewFile', 'void'],
-    sent: ['viewFile', 'resend', 'duplicate', 'void'],
-    expired: ['viewFile', 'resend', 'duplicate', 'void'],
-    accepted: ['viewFile', 'resend', 'duplicate'],
+    sent: ['viewFile', 'resend', 'accept', 'duplicate', 'void'],
+    expired: ['viewFile', 'resend', 'accept', 'duplicate', 'void'],
+    accepted: ['viewFile', 'resend', 'unaccept', 'duplicate'],
     voided: ['viewFile', 'duplicate'],
   };
   const needsChat: QuoteAction[] = [
@@ -79,6 +85,8 @@ export function quoteActions(
   return table[status].filter((action) => {
     if (action === 'viewFile') return hasFile;
     if (!canWrite) return false;
+    if ((action === 'accept' || action === 'unaccept') && !canAccept)
+      return false;
     return hasConversation || !needsChat.includes(action);
   });
 }
@@ -96,7 +104,11 @@ interface BuilderTarget {
 }
 
 /** Las cotizaciones del contacto, en su ficha, con lo que se puede hacer con cada una. */
-export function ContactQuotes({ contact, conversationId }: ContactQuotesProps) {
+export function ContactQuotes({
+  contact,
+  conversationId,
+  onDealChanged,
+}: ContactQuotesProps) {
   const t = useTranslations('Quotes.list');
   const tStatus = useTranslations('Quotes.status');
   const tErrors = useTranslations('Quotes.errors');
@@ -105,11 +117,16 @@ export function ContactQuotes({ contact, conversationId }: ContactQuotesProps) {
   const { isViewer } = useAuth();
   const { can } = useWorkspacePermissions();
   const canWrite = can('conversations.write') && !isViewer;
+  const canAccept = can('pipeline.write');
   const { quotes, failed, reload } = useContactQuotes(contact.id);
   const { settings } = useQuoteSettings();
   const [builder, setBuilder] = useState<BuilderTarget | null>(null);
   const [voiding, setVoiding] = useState<Quote | null>(null);
   const [reason, setReason] = useState('');
+  const [accepting, setAccepting] = useState<{
+    quote: Quote;
+    expired: boolean;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const errorText = (code: string | null | undefined) =>
@@ -182,6 +199,24 @@ export function ContactQuotes({ contact, conversationId }: ContactQuotesProps) {
     if (created?.id) setBuilder({ quoteId: created.id, startAt: 'products' });
   }
 
+  function dealChanged() {
+    reload();
+    onDealChanged?.();
+    announceDealChange(contact.id);
+  }
+
+  async function unaccept(quote: Quote) {
+    if (!window.confirm(t('unacceptConfirm'))) return;
+    setBusy(true);
+    const { ok } = await call(`/api/quotes/${quote.id}/accept`, {
+      method: 'DELETE',
+    });
+    setBusy(false);
+    if (!ok) return;
+    toast.success(t('unaccepted'));
+    dealChanged();
+  }
+
   function viewFile(quote: Quote) {
     if (!quote.file_path) return;
     const url = createClient()
@@ -200,6 +235,13 @@ export function ContactQuotes({ contact, conversationId }: ContactQuotesProps) {
         return setBuilder({ quoteId: quote.id, startAt: 'review' });
       case 'viewFile':
         return viewFile(quote);
+      case 'accept':
+        return setAccepting({
+          quote,
+          expired: effectiveStatus(quote, new Date()) === 'expired',
+        });
+      case 'unaccept':
+        return void unaccept(quote);
       case 'duplicate':
         return void duplicate(quote);
       case 'delete':
@@ -252,6 +294,7 @@ export function ContactQuotes({ contact, conversationId }: ContactQuotesProps) {
               hasFile: Boolean(quote.file_path),
               hasConversation: Boolean(conversationId),
               canWrite,
+              canAccept,
             });
             let total = String(quote.total);
             try {
@@ -332,6 +375,19 @@ export function ContactQuotes({ contact, conversationId }: ContactQuotesProps) {
           quoteId={builder.quoteId}
           startAt={builder.startAt}
           onChanged={reload}
+        />
+      )}
+
+      {accepting && (
+        <AcceptQuoteDialog
+          quote={accepting.quote}
+          contactName={contact.name || contact.phone || ''}
+          expired={accepting.expired}
+          onClose={() => setAccepting(null)}
+          onDone={() => {
+            setAccepting(null);
+            dealChanged();
+          }}
         />
       )}
 

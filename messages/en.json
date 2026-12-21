@@ -4487,7 +4487,10 @@
       "quote_not_numbered": "A draft without a number is deleted, not voided.",
       "send_unconfirmed": "WhatsApp did not confirm the message and it may have been delivered. Check the chat before retrying.",
       "meta_error": "WhatsApp rejected the message: {detail}",
-      "whatsapp_not_configured": "WhatsApp is not connected for this company."
+      "whatsapp_not_configured": "WhatsApp is not connected for this company.",
+      "quote_not_sent": "Only a sent quote can be accepted.",
+      "quote_not_accepted": "This quote is not accepted.",
+      "quote_deal_closed": "The deal of this quote is already closed. Reopen it from the pipeline before changing the quote."
     },
     "status": {
       "draft": "Draft",
@@ -4540,7 +4543,24 @@
       "voidConfirm": "Void quote",
       "voided": "Quote voided",
       "cancel": "Cancel",
-      "actions": "Actions for quote {number}"
+      "actions": "Actions for quote {number}",
+      "accept": "Mark as accepted",
+      "unaccept": "Undo acceptance",
+      "unacceptConfirm": "The quote will go back to “Sent” and the deal amount will be recalculated. Continue?",
+      "unaccepted": "Acceptance undone"
+    },
+    "accept": {
+      "title": "Mark quote No. {number} as accepted",
+      "body": "The open deal for {contact} will take the amount of the accepted quotes. This one adds {total}. If there is no open deal, one is created.",
+      "expiredWarning": "This quote expired on {date}. You can still accept it.",
+      "cancel": "Cancel",
+      "confirm": "Mark as accepted",
+      "saving": "Saving…",
+      "doneCreated": "Quote accepted. A deal was created with its amount.",
+      "doneUpdated": "Quote accepted. The deal is now {amount}.",
+      "doneCurrencyMismatch": "Quote accepted. The open deal uses another currency: fix its amount by hand.",
+      "doneNoPipeline": "Quote accepted. There is no pipeline to create the deal in.",
+      "doneNoContact": "Quote accepted. Its contact no longer exists, so it was not linked to a deal."
     }
   }
 }

@@ -5,14 +5,22 @@ import type { Quote } from '@/lib/quotes/types';
 
 const auth = vi.hoisted(() => ({ isViewer: false }));
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => auth }));
-const perms = vi.hoisted(() => ({ write: true }));
+const perms = vi.hoisted(() => ({ write: true, pipeline: true }));
 vi.mock('@/hooks/use-workspace-permissions', () => ({
   useWorkspacePermissions: () => ({
-    can: (p: string) => p === 'conversations.write' && perms.write,
+    can: (p: string) =>
+      (p === 'conversations.write' && perms.write) ||
+      (p === 'pipeline.write' && perms.pipeline),
     loading: false,
   }),
 }));
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  warning: vi.fn(),
+}));
+const announce = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/deals/events', () => ({ announceDealChange: announce }));
 vi.mock('sonner', () => ({ toast }));
 const list = vi.hoisted(() => ({
   quotes: [] as unknown[],
@@ -63,12 +71,14 @@ const quote = (extra: Partial<Quote>): Quote =>
   }) as Quote;
 
 const fetchMock = vi.fn();
+const onDealChanged = vi.fn();
 function show(quotes: Quote[], conversationId: string | undefined = 'c1') {
   list.quotes = quotes;
   return renderEs(
     <ContactQuotes
       contact={{ id: 'k1', name: 'Ana', phone: '+51999000111' }}
       conversationId={conversationId}
+      onDealChanged={onDealChanged}
     />
   );
 }
@@ -88,6 +98,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   auth.isViewer = false;
   perms.write = true;
+  perms.pipeline = true;
   list.quotes = [];
   list.failed = false;
   builder.props = null;
@@ -128,12 +139,13 @@ it('vacío y fallo de carga', () => {
   ).toBeTruthy();
 });
 
-// La tabla de §4.5.4 sin lo del PR 6 (aceptar y deshacer la aceptación).
+// La tabla de §4.5.4.
 const WITH_FILE = {
   hasNumber: true,
   hasFile: true,
   hasConversation: true,
   canWrite: true,
+  canAccept: true,
 };
 it.each([
   [
@@ -154,14 +166,36 @@ it.each([
     WITH_FILE,
     ['sendAction', 'editAction', 'viewFile', 'void'],
   ],
-  ['sent', 'sent', WITH_FILE, ['viewFile', 'resend', 'duplicate', 'void']],
+  [
+    'sent',
+    'sent',
+    WITH_FILE,
+    ['viewFile', 'resend', 'accept', 'duplicate', 'void'],
+  ],
   [
     'expired',
     'expired',
     WITH_FILE,
+    ['viewFile', 'resend', 'accept', 'duplicate', 'void'],
+  ],
+  [
+    'accepted',
+    'accepted',
+    WITH_FILE,
+    ['viewFile', 'resend', 'unaccept', 'duplicate'],
+  ],
+  [
+    'sent sin pipeline.write',
+    'sent',
+    { ...WITH_FILE, canAccept: false },
     ['viewFile', 'resend', 'duplicate', 'void'],
   ],
-  ['accepted', 'accepted', WITH_FILE, ['viewFile', 'resend', 'duplicate']],
+  [
+    'accepted sin pipeline.write',
+    'accepted',
+    { ...WITH_FILE, canAccept: false },
+    ['viewFile', 'resend', 'duplicate'],
+  ],
   ['voided con archivo', 'voided', WITH_FILE, ['viewFile', 'duplicate']],
   [
     'voided sin archivo',
@@ -173,7 +207,7 @@ it.each([
     'sent sin chat',
     'sent',
     { ...WITH_FILE, hasConversation: false },
-    ['viewFile', 'void'],
+    ['viewFile', 'accept', 'void'],
   ],
 ] as const)(
   'las acciones dependen del estado: %s',
@@ -189,6 +223,7 @@ it('sin conversación no hay continuar, enviar, reenviar ni duplicar', () => {
       hasFile: true,
       hasConversation: false,
       canWrite: true,
+      canAccept: true,
     });
   for (const status of [
     'draft',
@@ -282,4 +317,86 @@ it('eliminar un borrador sin número llama a DELETE', async () => {
   await waitFor(() =>
     expect(toast.success).toHaveBeenCalledWith('Borrador eliminado')
   );
+});
+
+it('sin pipeline.write el menú no ofrece aceptar', async () => {
+  perms.pipeline = false;
+  show([quote({})]);
+  await openMenu();
+  expect(itemNames()).not.toContain('Marcar aceptada');
+});
+
+it('Marcar aceptada abre el diálogo; al terminar recarga y avisa del negocio', async () => {
+  fetchMock.mockResolvedValue(
+    Response.json({ quote: { id: 'q1' }, deal: { deal: 'created' } })
+  );
+  show([quote({})]);
+  await openMenu();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Marcar aceptada' }));
+  expect(fetchMock).not.toHaveBeenCalled();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Marcar aceptada' })
+  );
+  await waitFor(() => expect(onDealChanged).toHaveBeenCalledOnce());
+  expect(list.reload).toHaveBeenCalled();
+  expect(announce).toHaveBeenCalledWith('k1');
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/quotes/q1/accept');
+});
+
+it('una vencida abre el diálogo con el aviso', async () => {
+  show([
+    quote({
+      valid_until: '2020-01-01T00:00:00Z',
+      doc_settings: {
+        valid_until_local: '2020-01-01T10:30',
+        validity_unit: 'days',
+      },
+    }),
+  ]);
+  await openMenu();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Marcar aceptada' }));
+  expect(await screen.findByText(/Puedes aceptarla igualmente/)).toBeTruthy();
+});
+
+it('Deshacer aceptación pide confirmación y llama a DELETE', async () => {
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+  vi.stubGlobal('confirm', confirm);
+  fetchMock.mockResolvedValue(Response.json({ quote: { id: 'q1' } }));
+  show([quote({ status: 'accepted' })]);
+  await openMenu();
+  fireEvent.click(
+    screen.getByRole('menuitem', { name: 'Deshacer aceptación' })
+  );
+  expect(fetchMock).not.toHaveBeenCalled();
+  await openMenu();
+  fireEvent.click(
+    screen.getByRole('menuitem', { name: 'Deshacer aceptación' })
+  );
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/quotes/q1/accept');
+  expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith('Aceptación deshecha')
+  );
+  expect(list.reload).toHaveBeenCalled();
+  expect(onDealChanged).toHaveBeenCalledOnce();
+  expect(announce).toHaveBeenCalledWith('k1');
+});
+
+it('Deshacer con el negocio cerrado muestra su texto y no recarga', async () => {
+  vi.stubGlobal('confirm', vi.fn().mockReturnValue(true));
+  fetchMock.mockResolvedValue(
+    Response.json({ code: 'quote_deal_closed' }, { status: 409 })
+  );
+  show([quote({ status: 'accepted' })]);
+  await openMenu();
+  fireEvent.click(
+    screen.getByRole('menuitem', { name: 'Deshacer aceptación' })
+  );
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      'El negocio de esta cotización ya está cerrado. Reábrelo desde el embudo antes de cambiarla.'
+    )
+  );
+  expect(onDealChanged).not.toHaveBeenCalled();
 });

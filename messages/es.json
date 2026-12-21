@@ -4487,7 +4487,10 @@
       "quote_not_numbered": "Un borrador sin número se elimina, no se anula.",
       "send_unconfirmed": "WhatsApp no confirmó el envío y puede que haya llegado. Revisa el chat antes de reintentar.",
       "meta_error": "WhatsApp rechazó el envío: {detail}",
-      "whatsapp_not_configured": "WhatsApp no está conectado en esta empresa."
+      "whatsapp_not_configured": "WhatsApp no está conectado en esta empresa.",
+      "quote_not_sent": "Solo se puede aceptar una cotización enviada.",
+      "quote_not_accepted": "Esta cotización no está aceptada.",
+      "quote_deal_closed": "El negocio de esta cotización ya está cerrado. Reábrelo desde el embudo antes de cambiarla."
     },
     "status": {
       "draft": "Borrador",
@@ -4540,7 +4543,24 @@
       "voidConfirm": "Anular cotización",
       "voided": "Cotización anulada",
       "cancel": "Cancelar",
-      "actions": "Acciones de la cotización {number}"
+      "actions": "Acciones de la cotización {number}",
+      "accept": "Marcar aceptada",
+      "unaccept": "Deshacer aceptación",
+      "unacceptConfirm": "La cotización volverá a «Enviada» y el monto del negocio se recalculará. ¿Continuar?",
+      "unaccepted": "Aceptación deshecha"
+    },
+    "accept": {
+      "title": "Marcar aceptada la cotización N.º {number}",
+      "body": "El negocio abierto de {contact} tomará el monto de las cotizaciones aceptadas. Esta suma {total}. Si no tiene negocio abierto, se crea uno.",
+      "expiredWarning": "Esta cotización venció el {date}. Puedes aceptarla igualmente.",
+      "cancel": "Cancelar",
+      "confirm": "Marcar aceptada",
+      "saving": "Guardando…",
+      "doneCreated": "Cotización aceptada. Se creó un negocio con su monto.",
+      "doneUpdated": "Cotización aceptada. El negocio quedó en {amount}.",
+      "doneCurrencyMismatch": "Cotización aceptada. El negocio abierto está en otra moneda: corrige su monto a mano.",
+      "doneNoPipeline": "Cotización aceptada. No hay ningún embudo donde crear el negocio.",
+      "doneNoContact": "Cotización aceptada. Su contacto ya no existe, así que no se enlazó a ningún negocio."
     }
   }
 }

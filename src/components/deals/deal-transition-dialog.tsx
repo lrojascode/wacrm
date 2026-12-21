@@ -18,6 +18,7 @@ import { isClosingStage } from '@/components/pipelines/stages';
 import { parseAmount } from '@/lib/deals/amount';
 import { announceDealChange } from '@/lib/deals/events';
 import { postDeal } from '@/lib/deals/client';
+import { createClient } from '@/lib/supabase/client';
 import { useDealConversions } from './use-deal-conversions';
 import type { Deal, PipelineStage } from '@/types';
 
@@ -85,6 +86,24 @@ export function DealTransitionDialog({
       ['sent', 'sending', 'unknown'].includes(e.status)
   );
   const tConversions = useTranslations('Conversions.deal');
+
+  // «Productos» sale de las cotizaciones aceptadas del negocio, si nadie escribió antes.
+  const dealId = deal?.id;
+  useEffect(() => {
+    if (action !== 'won' || !dealId) return;
+    let current = true;
+    void Promise.resolve(
+      createClient().rpc('quote_products_note', { p_deal: dealId })
+    )
+      .then(({ data }) => {
+        if (!current || typeof data !== 'string' || !data) return;
+        setNote((text) => (text === '' ? data.slice(0, 500) : text));
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [action, dealId]);
 
   useEffect(() => {
     if (action !== 'lost') return;

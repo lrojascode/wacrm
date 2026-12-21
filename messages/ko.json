@@ -4487,7 +4487,10 @@
       "quote_not_numbered": "번호가 없는 임시 저장본은 취소 처리가 아니라 삭제합니다.",
       "send_unconfirmed": "WhatsApp이 전송을 확인하지 않았으며 이미 전달되었을 수 있습니다. 다시 시도하기 전에 채팅을 확인하세요.",
       "meta_error": "WhatsApp이 전송을 거부했습니다: {detail}",
-      "whatsapp_not_configured": "이 회사에 WhatsApp이 연결되어 있지 않습니다."
+      "whatsapp_not_configured": "이 회사에 WhatsApp이 연결되어 있지 않습니다.",
+      "quote_not_sent": "전송된 견적서만 수락할 수 있습니다.",
+      "quote_not_accepted": "이 견적서는 수락 상태가 아닙니다.",
+      "quote_deal_closed": "이 견적서의 거래는 이미 종료되었습니다. 변경하려면 파이프라인에서 거래를 다시 여세요."
     },
     "status": {
       "draft": "임시 저장",
@@ -4540,7 +4543,24 @@
       "voidConfirm": "견적서 취소",
       "voided": "견적서가 취소되었습니다",
       "cancel": "닫기",
-      "actions": "견적서 {number} 작업"
+      "actions": "견적서 {number} 작업",
+      "accept": "수락으로 표시",
+      "unaccept": "수락 취소",
+      "unacceptConfirm": "견적서가 '전송됨'으로 돌아가고 거래 금액이 다시 계산됩니다. 계속할까요?",
+      "unaccepted": "수락을 취소했습니다"
+    },
+    "accept": {
+      "title": "견적서 {number}호를 수락으로 표시",
+      "body": "{contact}의 진행 중인 거래 금액이 수락된 견적서의 합계로 바뀝니다. 이 견적서는 {total}입니다. 진행 중인 거래가 없으면 새로 만듭니다.",
+      "expiredWarning": "이 견적서는 {date}에 만료되었습니다. 그래도 수락할 수 있습니다.",
+      "cancel": "닫기",
+      "confirm": "수락으로 표시",
+      "saving": "저장 중…",
+      "doneCreated": "견적서를 수락했습니다. 해당 금액으로 거래를 만들었습니다.",
+      "doneUpdated": "견적서를 수락했습니다. 거래 금액이 {amount}이 되었습니다.",
+      "doneCurrencyMismatch": "견적서를 수락했습니다. 진행 중인 거래의 통화가 달라 금액을 직접 수정해야 합니다.",
+      "doneNoPipeline": "견적서를 수락했습니다. 거래를 만들 파이프라인이 없습니다.",
+      "doneNoContact": "견적서를 수락했습니다. 연락처가 더 이상 없어 거래와 연결되지 않았습니다."
     }
   }
 }

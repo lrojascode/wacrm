@@ -573,6 +573,10 @@ function ContactSidebarContent({
               <ContactQuotes
                 contact={contact}
                 conversationId={conversationId ?? undefined}
+                onDealChanged={() => {
+                  setReload((n) => n + 1);
+                  onDealSaved?.();
+                }}
               />
 
               {/* Divider */}

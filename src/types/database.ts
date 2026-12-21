@@ -4888,6 +4888,8 @@ export type Database = {
           void_reason: string | null
           created_at: string
           updated_at: string
+          deal_previous_value: number | null
+          deal_created: boolean
         }
         Insert: {
           id?: string
@@ -4933,6 +4935,8 @@ export type Database = {
           void_reason?: string | null
           created_at?: string
           updated_at?: string
+          deal_previous_value?: number | null
+          deal_created?: boolean
         }
         Update: {
           id?: string
@@ -4978,6 +4982,8 @@ export type Database = {
           void_reason?: string | null
           created_at?: string
           updated_at?: string
+          deal_previous_value?: number | null
+          deal_created?: boolean
         }
         Relationships: [
           {
@@ -5599,6 +5605,10 @@ export type Database = {
         Args: { s: string }
         Returns: string[]
       }
+      accept_quote: {
+        Args: { p_account: string; p_quote: string; p_user: string }
+        Returns: Json
+      }
       account_chat_pipeline: {
         Args: { p_account: string }
         Returns: string
@@ -6087,6 +6097,14 @@ export type Database = {
         Args: { p_account: string; p_user: string }
         Returns: boolean
       }
+      quote_deal_stage: {
+        Args: { p_account: string }
+        Returns: Record<string, unknown>
+      }
+      quote_products_note: {
+        Args: { p_deal: string }
+        Returns: string
+      }
       recalculate_quote: {
         Args: { p_quote: string }
         Returns: undefined
@@ -6255,6 +6273,10 @@ export type Database = {
         Args: { p_account: string }
         Returns: undefined
       }
+      sync_quote_deal: {
+        Args: { p_account: string; p_deal: string }
+        Returns: undefined
+      }
       touch_presence: {
         Args: { p_status?: string }
         Returns: undefined
@@ -6270,6 +6292,10 @@ export type Database = {
       transfer_flow_conversation: {
         Args: { p_account: string; p_conversation: string; p_target: string; p_summary: string }
         Returns: string[]
+      }
+      unaccept_quote: {
+        Args: { p_account: string; p_quote: string; p_user: string }
+        Returns: undefined
       }
       unused_chat_media: {
         Args: { p_account: string; p_paths: string[] }
