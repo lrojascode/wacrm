@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { ImageResponse } from 'next/og';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactElement, ReactNode } from 'react';
 
 import {
   COLUMNS,
@@ -701,32 +701,50 @@ function QuotePage({
   );
 }
 
+/** Las páginas del documento, listas para pintarse, con su tamaño en píxeles. */
+export function quotePages(doc: QuoteDocument): {
+  elements: ReactNode[];
+  width: number;
+  height: number;
+} {
+  const isPdf = doc.format === 'pdf';
+  const scale = isPdf ? PDF_PAGE_PX.width / W : 1;
+  const width = isPdf ? PDF_PAGE_PX.width : W;
+  const height = isPdf ? PDF_PAGE_PX.height : imageHeight(doc);
+  const pages = paginate(doc);
+  return {
+    width,
+    height,
+    elements: pages.map((lineIndexes, i) => (
+      <QuotePage
+        key={i}
+        doc={doc}
+        lineIndexes={lineIndexes}
+        page={i + 1}
+        pages={pages.length}
+        scale={scale}
+        width={width}
+        height={height}
+      />
+    )),
+  };
+}
+
 /** Un PNG por página. En formato image, exactamente uno. */
 export async function renderQuotePages(
   doc: QuoteDocument,
   options?: { fonts?: NonNullable<FontOptions> }
 ): Promise<Buffer[]> {
   const fonts = options?.fonts ?? (await loadFonts());
-  const isPdf = doc.format === 'pdf';
-  const scale = isPdf ? PDF_PAGE_PX.width / W : 1;
-  const width = isPdf ? PDF_PAGE_PX.width : W;
-  const height = isPdf ? PDF_PAGE_PX.height : imageHeight(doc);
-  const pages = paginate(doc);
+  const { elements, width, height } = quotePages(doc);
   const out: Buffer[] = [];
   // En serie: la memoria no se multiplica por el número de páginas.
-  for (let i = 0; i < pages.length; i++) {
-    const response = new ImageResponse(
-      <QuotePage
-        doc={doc}
-        lineIndexes={pages[i]}
-        page={i + 1}
-        pages={pages.length}
-        scale={scale}
-        width={width}
-        height={height}
-      />,
-      { width, height, fonts }
-    );
+  for (const element of elements) {
+    const response = new ImageResponse(element as ReactElement, {
+      width,
+      height,
+      fonts,
+    });
     out.push(Buffer.from(await response.arrayBuffer()));
   }
   return out;
