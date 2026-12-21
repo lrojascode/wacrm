@@ -7,6 +7,8 @@ export const MAX_IMPORT_FILE_BYTES = 1_048_576;
 
 export const MAX_QUOTE_LINES = 60;
 export const MAX_IMAGE_LINES = 15;
+/** Hasta el PR 4 el cotizador no deja pasar de 15 líneas (solo hay imagen). */
+export const MAX_BUILDER_LINES = 15;
 
 export const MAX_NAME = 120;
 export const MAX_SKU = 40;

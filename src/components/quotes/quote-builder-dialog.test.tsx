@@ -189,7 +189,8 @@ it('el descuento se oculta si el tope es 0 y no puede cambiar precios', async ()
   expect(await screen.findByLabelText('Nota')).toBeTruthy();
   expect(screen.queryByLabelText('Descuento')).toBeNull();
   expect(screen.getByRole('button', { name: 'Guardar borrador' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Vista previa' })).toBeNull();
+  // Sin descuento, el paso 1 salta el 2: el botón principal es la vista previa.
+  expect(screen.getByRole('button', { name: 'Vista previa' })).toBeTruthy();
 });
 
 it('la vendedora sin permiso de precios no ve Importe fijo', async () => {
@@ -439,7 +440,7 @@ it('en móvil abre a media altura y pasar al paso 2 la pone completa', async () 
   mobile();
   open();
   const dialog = await screen.findByRole('dialog');
-  expect(screen.getByText('Paso 1 de 2')).toBeTruthy();
+  expect(screen.getByText('Paso 1 de 3')).toBeTruthy();
   expect(
     screen.queryByRole('list', { name: 'Pasos de la cotización' })
   ).toBeNull();
@@ -507,4 +508,252 @@ it('onCoverChange informa el alto a media altura y 0 al cerrar', async () => {
   await waitFor(() => expect(coverChanges).toContain(380));
   view.rerender(<div />);
   await waitFor(() => expect(coverChanges.at(-1)).toBe(0));
+});
+
+// ---- PR 3: vista previa y paso 3 ----
+
+const savedQuote = (extra: Record<string, unknown> = {}) => ({
+  id: 'q1',
+  status: 'draft',
+  number: null,
+  revision: 1,
+  currency: 'PEN',
+  note: null,
+  discount_type: 'none',
+  discount_value: 0,
+  validity_unit: 'days',
+  validity_amount: 7,
+  doc_settings: {},
+  file_path: null,
+  file_format: null,
+  ...extra,
+});
+const savedLine = {
+  id: 'l1',
+  quote_id: 'q1',
+  position: 1,
+  product_id: 'p2',
+  name: 'Gorra',
+  sku: null,
+  description: null,
+  unit: '',
+  quantity: 1,
+  list_price: 15,
+  unit_price: 15,
+  line_total: 15,
+};
+const issuedBody = (replaced = 0, revision = 1) => ({
+  quote: savedQuote({
+    status: 'issued',
+    number: 1,
+    revision,
+    file_path: 'quotes/q1.png',
+    file_format: 'image',
+  }),
+  lines: [savedLine],
+  file_url: 'https://files.test/q1.png',
+  replaced_chars: replaced,
+});
+const calls = () =>
+  fetchMock.mock.calls.map(
+    ([url, init]) => `${(init as RequestInit)?.method ?? 'GET'} ${url}`
+  );
+
+function serverAnswers(
+  issue: () => Response = () => Response.json(issuedBody())
+) {
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/issue')) return issue();
+    return Response.json(
+      {
+        quote: savedQuote({ revision: init?.method === 'PUT' ? 2 : 1 }),
+        lines: [savedLine],
+      },
+      { status: init?.method === 'PUT' ? 200 : 201 }
+    );
+  });
+}
+
+async function toReview() {
+  fireEvent.click(await option(/Gorra/));
+  fireEvent.click(next());
+  fireEvent.click(await screen.findByRole('button', { name: 'Vista previa' }));
+  return screen.findByRole('img', { name: /Cotización N\.º 0001/ });
+}
+
+it('Vista previa guarda y luego pide el archivo', async () => {
+  serverAnswers();
+  open();
+  await toReview();
+  expect(calls()).toEqual(['POST /api/quotes', 'POST /api/quotes/q1/issue']);
+  expect(
+    screen.getByRole('list', { name: 'Pasos de la cotización' })
+  ).toBeTruthy();
+});
+
+it('mientras genera, los botones están deshabilitados', async () => {
+  let finish: (r: Response) => void = () => {};
+  const pending = new Promise<Response>((resolve) => (finish = resolve));
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith('/issue')
+      ? pending
+      : Response.json(
+          { quote: savedQuote(), lines: [savedLine] },
+          { status: 201 }
+        )
+  );
+  open();
+  fireEvent.click(await option(/Gorra/));
+  fireEvent.click(next());
+  fireEvent.click(await screen.findByRole('button', { name: 'Vista previa' }));
+  const live = await screen.findByText('Generando la cotización…');
+  expect(live.closest('[aria-live="polite"]')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Guardar borrador' })
+  ).toBeDisabled();
+  expect(screen.getByRole('button', { name: /Vista previa/ })).toBeDisabled();
+  await act(async () => finish(Response.json(issuedBody())));
+  expect(
+    await screen.findByRole('img', { name: /Cotización N\.º 0001/ })
+  ).toBeTruthy();
+  expect(screen.queryByText('Generando la cotización…')).toBeNull();
+});
+
+it('muestra la imagen que devolvió el servidor', async () => {
+  serverAnswers();
+  open();
+  const image = await toReview();
+  expect(image).toHaveAttribute('src', 'https://files.test/q1.png');
+  const link = screen.getByRole('link', { name: 'Abrir archivo' });
+  expect(link).toHaveAttribute('href', 'https://files.test/q1.png');
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(screen.queryByRole('status', { name: /caracteres/ })).toBeNull();
+});
+
+it('avisa de los caracteres quitados', async () => {
+  serverAnswers(() => Response.json(issuedBody(3)));
+  open();
+  await toReview();
+  expect(
+    screen.getByText(
+      /Se quitaron 3 caracteres que el documento no puede mostrar/
+    )
+  ).toHaveAttribute('role', 'status');
+});
+
+it('un error al generar deja el paso en que estaba y muestra su texto', async () => {
+  serverAnswers(() =>
+    Response.json({ code: 'quote_render_failed' }, { status: 500 })
+  );
+  open();
+  fireEvent.click(await option(/Gorra/));
+  fireEvent.click(next());
+  fireEvent.click(await screen.findByRole('button', { name: 'Vista previa' }));
+  expect(await screen.findByText(/No se pudo generar el archivo/)).toBeTruthy();
+  expect(screen.getByLabelText('Nota')).toBeTruthy();
+  expect(screen.queryByRole('img')).toBeNull();
+});
+
+it('Editar vuelve al paso 1 sin llamar al servidor', async () => {
+  serverAnswers();
+  open();
+  await toReview();
+  fetchMock.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+  expect(await screen.findByRole('combobox')).toBeTruthy();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('si nada cambió, volver al paso 3 no regenera', async () => {
+  serverAnswers();
+  open();
+  await toReview();
+  fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Siguiente' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Vista previa' }));
+  expect(
+    await screen.findByRole('img', { name: /Cotización N\.º 0001/ })
+  ).toBeTruthy();
+  expect(calls()).toEqual(['POST /api/quotes', 'POST /api/quotes/q1/issue']);
+});
+
+it('cambiar la vigencia en el paso 3 avisa, deshabilita lo que sigue y Actualizar vista previa guarda y regenera con el mismo número', async () => {
+  serverAnswers();
+  open();
+  await toReview();
+  fetchMock.mockClear();
+  serverAnswers(() => Response.json(issuedBody(0, 2)));
+  const amount = screen.getByLabelText('Cantidad de la vigencia');
+  fireEvent.change(amount, { target: { value: '10' } });
+  expect(
+    screen.getByText(
+      'Cambiaste la vigencia. Actualiza la vista previa antes de enviar.'
+    )
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Actualizar vista previa' })
+  );
+  await waitFor(() =>
+    expect(calls()).toEqual(['PUT /api/quotes/q1', 'POST /api/quotes/q1/issue'])
+  );
+  const put = JSON.parse(
+    (fetchMock.mock.calls[0][1] as RequestInit).body as string
+  );
+  expect(put.validity_amount).toBe(10);
+  await waitFor(() =>
+    expect(
+      screen.queryByText(
+        'Cambiaste la vigencia. Actualiza la vista previa antes de enviar.'
+      )
+    ).toBeNull()
+  );
+  expect(
+    screen.getByRole('img', { name: /Cotización N\.º 0001/ })
+  ).toBeTruthy();
+});
+
+it('con 15 líneas no deja añadir más', async () => {
+  db.answer = (call) => {
+    if (call.table === 'quotes') return { data: [savedQuote()] };
+    if (call.table === 'quote_lines')
+      return {
+        data: Array.from({ length: 15 }, (_, i) => ({
+          ...savedLine,
+          id: `l${i}`,
+          position: i + 1,
+          product_id: null,
+          name: `Servicio ${i + 1}`,
+        })),
+      };
+    return undefined;
+  };
+  open();
+  expect(
+    await screen.findByText(
+      'Por ahora una cotización admite hasta 15 productos.'
+    )
+  ).toBeTruthy();
+  expect(screen.getByRole('combobox')).toBeDisabled();
+});
+
+it('en móvil el paso 3 pone la hoja completa y bloqueada', async () => {
+  mobile();
+  serverAnswers();
+  open();
+  fireEvent.click(await option(/Gorra/));
+  fireEvent.click(next());
+  fireEvent.click(await screen.findByRole('button', { name: 'Vista previa' }));
+  await screen.findByRole('img', { name: /Cotización N\.º 0001/ });
+  expect(
+    await screen.findByText('Cotización a pantalla completa.')
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Ver la cotización completa' })
+  ).toBeNull();
+  expect(
+    screen.queryByRole('button', {
+      name: 'Bajar la cotización para ver el chat',
+    })
+  ).toBeNull();
 });

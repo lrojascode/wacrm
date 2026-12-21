@@ -172,6 +172,10 @@ export const RATE_LIMITS = {
    *  while still bounding accidental abuse from a script run in a
    *  loop or a compromised admin session spamming role flips. */
   adminAction: { limit: 30, windowMs: 60_000 },
+  /** Vista previa de una cotización: genera y sube un archivo. Por persona. */
+  quoteIssue: { limit: 10, windowMs: 60_000 },
+  /** Lo mismo, por empresa: acota el uso de CPU de un equipo entero. */
+  quoteIssueAccount: { limit: 30, windowMs: 60_000 },
   /** Importación del catálogo: lotes de 200 filas. */
   productImport: { limit: 20, windowMs: 60_000 },
   /** Public REST API (`/api/v1/*`), keyed per API key. 120/min ≈ 2

@@ -4413,7 +4413,17 @@
       "sheetFullAnnounce": "견적서를 전체 화면으로 표시합니다.",
       "discountValue": "할인 값",
       "savingDraft": "저장 중…",
-      "loadFailed": "견적서를 불러오지 못했습니다."
+      "loadFailed": "견적서를 불러오지 못했습니다.",
+      "preview": "미리 보기",
+      "generating": "견적서를 생성하는 중…",
+      "previewTitle": "견적서 {number}호",
+      "replacedChars": "문서에 표시할 수 없는 문자 {count}개(이모지 또는 다른 문자)를 제거했습니다. 결과를 확인하세요.",
+      "openFile": "파일 열기",
+      "edit": "수정",
+      "validityChanged": "유효 기간을 변경했습니다. 전송하기 전에 미리 보기를 업데이트하세요.",
+      "regenerate": "미리 보기 업데이트",
+      "stepReview": "확인 및 전송",
+      "maxLinesImage": "현재 견적서에는 상품을 최대 15개까지 넣을 수 있습니다."
     },
     "errors": {
       "quote_invalid_validity": "유효 기간은 1~365일 또는 1~720시간이어야 합니다.",
@@ -4434,7 +4444,12 @@
       "quote_conversation_not_found": "채팅이 더 이상 없습니다.",
       "quote_locked": "이미 전송된 견적서는 변경할 수 없습니다. 복제해서 새로 만드세요.",
       "quote_product_unavailable": "더 이상 판매하지 않는 상품이 있습니다. 견적서에서 제거하세요.",
-      "quote_currency_mismatch": "통화가 다른 상품이 있습니다."
+      "quote_currency_mismatch": "통화가 다른 상품이 있습니다.",
+      "rate_limited": "연속으로 너무 많이 시도했습니다. 잠시 기다려 주세요.",
+      "quote_empty": "상품을 하나 이상 추가하세요.",
+      "quote_changed": "생성하는 동안 다른 사람이 이 견적서를 변경했습니다. 미리 보기를 다시 요청하세요.",
+      "quote_render_failed": "파일을 생성하지 못했습니다. 견적서는 저장되어 있으니 다시 시도하세요.",
+      "quote_file_too_large": "파일이 너무 큽니다. 상품을 줄이거나 문구를 짧게 하세요."
     },
     "status": {
       "draft": "임시 저장",
@@ -4443,6 +4458,24 @@
       "expired": "만료됨",
       "accepted": "수락됨",
       "voided": "취소됨"
+    },
+    "document": {
+      "title": "견적서",
+      "number": "번호 {number}",
+      "date": "작성일: {date}",
+      "validUntil": "유효 기간: {date}",
+      "customer": "고객",
+      "seller": "담당자",
+      "item": "품목",
+      "quantity": "수량",
+      "unitPrice": "단가",
+      "amount": "금액",
+      "subtotal": "소계",
+      "discount": "할인",
+      "total": "합계",
+      "taxIncluded": "{label}({rate}%) 포함",
+      "note": "메모",
+      "page": "{page}/{pages}쪽"
     }
   }
 }

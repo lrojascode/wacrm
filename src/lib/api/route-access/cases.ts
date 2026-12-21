@@ -785,6 +785,10 @@ export const ROUTES: Record<string, RouteCase> = {
     access: { role: 'agent', permission: 'conversations.write' },
     call: byId((r) => r.quote()),
   },
+  'quotes/[id]/issue#POST': {
+    access: { role: 'agent', permission: 'conversations.write' },
+    call: byId((r) => r.quote()),
+  },
   // --- Informes
   'reports/losses#GET': {
     access: reports,

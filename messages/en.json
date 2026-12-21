@@ -4413,7 +4413,17 @@
       "sheetFullAnnounce": "Quote in full screen.",
       "discountValue": "Discount value",
       "savingDraft": "Saving…",
-      "loadFailed": "The quote could not be loaded."
+      "loadFailed": "The quote could not be loaded.",
+      "preview": "Preview",
+      "generating": "Generating the quote…",
+      "previewTitle": "Quote No. {number}",
+      "replacedChars": "{count} characters the document cannot show (emojis or other alphabets) were removed. Check the result.",
+      "openFile": "Open file",
+      "edit": "Edit",
+      "validityChanged": "You changed the validity. Update the preview before sending.",
+      "regenerate": "Update preview",
+      "stepReview": "Review and send",
+      "maxLinesImage": "For now a quote can have up to 15 products."
     },
     "errors": {
       "quote_invalid_validity": "Validity must be between 1 and 365 days or between 1 and 720 hours.",
@@ -4434,7 +4444,12 @@
       "quote_conversation_not_found": "The chat no longer exists.",
       "quote_locked": "This quote was already sent and cannot be changed. Duplicate it to make another.",
       "quote_product_unavailable": "A product is no longer available. Remove it from the quote.",
-      "quote_currency_mismatch": "A product uses another currency."
+      "quote_currency_mismatch": "A product uses another currency.",
+      "rate_limited": "Too many attempts in a row. Wait a moment.",
+      "quote_empty": "Add at least one product.",
+      "quote_changed": "Someone changed this quote while it was being generated. Ask for the preview again.",
+      "quote_render_failed": "The file could not be generated. Your quote is saved; try again.",
+      "quote_file_too_large": "The file came out too large. Remove products or shorten the texts."
     },
     "status": {
       "draft": "Draft",
@@ -4443,6 +4458,24 @@
       "expired": "Expired",
       "accepted": "Accepted",
       "voided": "Voided"
+    },
+    "document": {
+      "title": "Quote",
+      "number": "No. {number}",
+      "date": "Date: {date}",
+      "validUntil": "Valid until: {date}",
+      "customer": "Customer",
+      "seller": "Advisor",
+      "item": "Description",
+      "quantity": "Qty",
+      "unitPrice": "Unit price",
+      "amount": "Amount",
+      "subtotal": "Subtotal",
+      "discount": "Discount",
+      "total": "Total",
+      "taxIncluded": "Includes {label} ({rate}%)",
+      "note": "Note",
+      "page": "Page {page} of {pages}"
     }
   }
 }

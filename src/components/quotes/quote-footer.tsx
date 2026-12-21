@@ -23,6 +23,8 @@ interface QuoteFooterProps {
   onSaveDraft: () => void;
   /** Botón principal del paso; sin él solo queda guardar. */
   primary?: { label: string; disabled: boolean; onClick: () => void };
+  /** Botón secundario del paso, junto al principal (el paso 3: Editar). */
+  secondary?: { label: string; disabled?: boolean; onClick: () => void };
   /** Lo que sustituye al pie (confirmación de descartar). */
   replacement?: ReactNode;
 }
@@ -48,6 +50,7 @@ export function QuoteFooter({
   saveDisabled,
   onSaveDraft,
   primary,
+  secondary,
   replacement,
 }: QuoteFooterProps) {
   const t = useTranslations('Quotes.builder');
@@ -98,6 +101,17 @@ export function QuoteFooter({
           )}
           {!iconSave && t('saveDraft')}
         </Button>
+        {secondary && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || secondary.disabled}
+            onClick={secondary.onClick}
+            className="pointer-coarse:min-h-11"
+          >
+            {secondary.label}
+          </Button>
+        )}
         {primary && (
           <Button
             type="button"

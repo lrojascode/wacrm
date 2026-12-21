@@ -1,0 +1,232 @@
+import sharp from 'sharp';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+
+import { allowedCodePoints } from './charset';
+import {
+  buildQuoteDocument,
+  imageHeight,
+  type QuoteDocument,
+} from './document';
+import { generateQuoteFile, QuoteRenderError } from './generate';
+import * as render from './render';
+import type { Quote, QuoteLine } from './types';
+
+// Sin simular `next/og` ni `sharp`: se dibuja de verdad.
+
+function quote(overrides: Partial<Quote> = {}): Quote {
+  return {
+    id: 'q1',
+    account_id: 'a1',
+    number: 42,
+    status: 'draft',
+    revision: 1,
+    contact_id: 'c1',
+    conversation_id: null,
+    deal_id: null,
+    created_by: null,
+    currency: 'PEN',
+    customer_name: 'Ana',
+    note: null,
+    discount_type: 'none',
+    discount_value: 0,
+    subtotal: 59.7,
+    discount_total: 0,
+    total: 59.7,
+    tax_mode: 'hidden',
+    tax_label: '',
+    tax_rate: 0,
+    tax_amount: 0,
+    validity_unit: 'days',
+    validity_amount: 7,
+    valid_until: null,
+    doc_settings: {
+      business_name: 'Tienda Demo',
+      theme: 'violet',
+      locale: 'es',
+      issued_local: '2026-12-26T10:15',
+      valid_until_local: '2027-01-02T23:59',
+    },
+    file_format: 'image',
+    ...overrides,
+  } as Quote;
+}
+
+const lines = (n: number, name = 'Polo básico M'): QuoteLine[] =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `l${i}`,
+    quote_id: 'q1',
+    position: i,
+    product_id: null,
+    name: `${name} ${i}`,
+    sku: 'PB-M',
+    description: 'Algodón peinado',
+    unit: 'un',
+    quantity: 2,
+    list_price: null,
+    unit_price: 19.9,
+    line_total: 39.8,
+  }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const noNetwork = () => {
+  const spy = vi.fn(() => Promise.reject(new Error('sin red')));
+  vi.stubGlobal('fetch', spy);
+  return spy;
+};
+
+describe('generateQuoteFile', () => {
+  test('el archivo es un PNG válido', async () => {
+    const doc = buildQuoteDocument(quote(), lines(3), null);
+    const file = await generateQuoteFile(doc);
+    expect([...file.bytes.subarray(0, 8)]).toEqual([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+    const meta = await sharp(file.bytes).metadata();
+    expect(meta.format).toBe('png');
+    expect(meta.width).toBe(1080);
+    expect(meta.height).toBe(imageHeight(doc));
+    expect(file).toMatchObject({
+      format: 'image',
+      contentType: 'image/png',
+      extension: 'png',
+      pages: 1,
+    });
+  }, 60_000);
+
+  test('pesa menos que el límite de WhatsApp', async () => {
+    const logoPng = await sharp({
+      create: {
+        width: 320,
+        height: 140,
+        channels: 3,
+        background: { r: 109, g: 40, b: 217 },
+      },
+    })
+      .png()
+      .toBuffer();
+    const doc = buildQuoteDocument(
+      quote({
+        note: 'Entrega en 48 horas\nPago contra entrega\nGarantía de 30 días',
+        doc_settings: {
+          ...quote().doc_settings,
+          business_details: 'Av. Ejemplo 123\nLima\nTel. 000 000 000',
+          footer_text: 'Gracias por su compra\nSíguenos en redes',
+          seller_name: 'Luisa Demo',
+        },
+      }),
+      lines(15),
+      {
+        dataUri: `data:image/png;base64,${logoPng.toString('base64')}`,
+        width: 320,
+        height: 140,
+      }
+    );
+    const file = await generateQuoteFile(doc);
+    expect(file.bytes.length).toBeLessThan(5 * 1024 * 1024);
+    const meta = await sharp(file.bytes).metadata();
+    expect(meta.height).toBeLessThanOrEqual(4096);
+    expect(meta.width).toBe(1080);
+  }, 60_000);
+
+  test('generar no sale a Internet', async () => {
+    const fetchSpy = noNetwork();
+    const all = String.fromCodePoint(...allowedCodePoints());
+    const chunks = all.match(/[\s\S]{1,40}/gu) ?? [];
+    const doc: QuoteDocument = {
+      ...buildQuoteDocument(quote(), lines(2), null),
+      businessName: chunks[0] ?? '',
+      businessDetails: chunks.slice(1, 5),
+      note: chunks.slice(5, 9),
+      footer: chunks.slice(9, 14),
+    };
+    // Todos los puntos de código admitidos, repartidos entre los textos.
+    const rest = chunks.slice(14);
+    doc.lines = rest.slice(0, 12).map((chunk, i) => ({
+      ...doc.lines[0],
+      index: String(i + 1),
+      nameLines: [chunk],
+    }));
+    await generateQuoteFile(doc);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  }, 120_000);
+
+  test('un texto con emojis y cirílico tampoco sale a Internet', async () => {
+    const fetchSpy = noNetwork();
+    const doc = buildQuoteDocument(
+      quote({
+        customer_name: 'Ана 😀 Pérez',
+        note: 'Нота 🙏',
+        doc_settings: {
+          ...quote().doc_settings,
+          business_name: 'Тест 🏪 Demo',
+          seller_label: 'Менеджер',
+        },
+      }),
+      lines(2, 'Камера 📷'),
+      null
+    );
+    expect(doc.replacedChars).toBeGreaterThan(0);
+    await generateQuoteFile(doc);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  }, 60_000);
+
+  test('dos a la vez se generan una detrás de otra', async () => {
+    const events: string[] = [];
+    const gates: (() => void)[] = [];
+    vi.spyOn(render, 'renderQuotePages').mockImplementation(async () => {
+      const n = gates.length;
+      events.push(`start ${n}`);
+      await new Promise<void>((resolve) => gates.push(resolve));
+      events.push(`end ${n}`);
+      return [
+        await sharp({
+          create: { width: 4, height: 4, channels: 3, background: '#fff' },
+        })
+          .png()
+          .toBuffer(),
+      ];
+    });
+    const doc = buildQuoteDocument(quote(), lines(1), null);
+    const first = generateQuoteFile(doc);
+    const second = generateQuoteFile(doc);
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(events).toEqual(['start 0']);
+    gates[0]();
+    await first;
+    await vi.waitFor(() => expect(gates).toHaveLength(2));
+    gates[1]();
+    await second;
+    expect(events).toEqual(['start 0', 'end 0', 'start 1', 'end 1']);
+  });
+
+  test('si el render falla, el error es quote_render_failed y el candado se libera', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = vi
+      .spyOn(render, 'renderQuotePages')
+      .mockRejectedValueOnce(new Error('boom'));
+    const doc = buildQuoteDocument(quote(), lines(1), null);
+    await expect(generateQuoteFile(doc)).rejects.toMatchObject({
+      name: 'QuoteRenderError',
+      code: 'quote_render_failed',
+    });
+    spy.mockRestore();
+    const file = await generateQuoteFile(doc);
+    expect(file.format).toBe('image');
+  }, 60_000);
+
+  test('formato pdf todavía no', async () => {
+    const doc = buildQuoteDocument(
+      quote({ file_format: 'pdf' }),
+      lines(1),
+      null
+    );
+    const error = await generateQuoteFile(doc).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(QuoteRenderError);
+    expect((error as QuoteRenderError).code).toBe('quote_render_failed');
+  });
+});

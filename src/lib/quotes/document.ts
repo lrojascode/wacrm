@@ -1,0 +1,315 @@
+import { sanitizeForDocument } from './charset';
+import { documentLabels } from './labels';
+import { formatDocMoney, formatQuantity } from './money';
+import { formatLocalStamp, quoteNumberLabel } from './status';
+import type { Quote, QuoteFormat, QuoteLine } from './types';
+
+export interface DocLine {
+  index: string;
+  nameLines: string[];
+  detail: string;
+  quantity: string;
+  unitPrice: string;
+  total: string;
+}
+export interface DocTotalRow {
+  label: string;
+  value: string;
+  kind: 'plain' | 'total' | 'info';
+}
+export interface QuoteDocument {
+  format: QuoteFormat;
+  locale: string;
+  accent: string;
+  title: string;
+  numberText: string;
+  dateText: string;
+  validText: string;
+  businessName: string;
+  businessDetails: string[];
+  logo: { dataUri: string; width: number; height: number } | null;
+  customerLabel: string;
+  customerName: string;
+  sellerLabel: string;
+  sellerName: string;
+  columns: {
+    item: string;
+    quantity: string;
+    unitPrice: string;
+    amount: string;
+  };
+  lines: DocLine[];
+  totals: DocTotalRow[];
+  noteLabel: string;
+  note: string[];
+  footer: string[];
+  pageLabel: string;
+  replacedChars: number;
+}
+
+// Medidas lógicas (imagen de 1080 px de ancho). `render.tsx` no define otras.
+export const W = 1080;
+export const PAD = 48;
+export const HEADER_H = 232;
+export const RULE_H = 20;
+export const CUSTOMER_H = 84;
+export const TABLE_HEAD_H = 48;
+export const ROW_H = 96;
+export const TOTAL_ROW_H = 40;
+export const TOTAL_MAIN_H = 60;
+export const TOTAL_INFO_H = 32;
+export const TOTALS_GAP = 24;
+export const NOTE_HEAD_H = 36;
+export const NOTE_LINE_H = 28;
+export const NOTE_GAP = 16;
+export const FOOTER_GAP = 24;
+export const FOOTER_LINE_H = 26;
+export const PAGE_LABEL_H = 28;
+export const MINI_HEADER_H = 56;
+export const PAGE_H = 1527;
+export const COLUMNS = {
+  index: 40,
+  name: 484,
+  quantity: 110,
+  unitPrice: 170,
+  amount: 180,
+} as const;
+
+const ACCENTS: Record<string, string> = {
+  violet: '#6D28D9',
+  emerald: '#047857',
+  cobalt: '#1D4ED8',
+  amber: '#B45309',
+  rose: '#BE123C',
+};
+const DEFAULT_ACCENT = '#111827';
+
+/** Todas las líneas de un texto (varios párrafos), sin límite. */
+function wrapAll(text: string, maxChars: number): string[] {
+  const out: string[] = [];
+  for (const paragraph of text.split('\n')) {
+    let current = '';
+    const flush = () => {
+      if (current) out.push(current);
+      current = '';
+    };
+    for (const word of paragraph.split(' ').filter(Boolean)) {
+      let rest = word;
+      while (rest.length > maxChars) {
+        flush();
+        out.push(rest.slice(0, maxChars));
+        rest = rest.slice(maxChars);
+      }
+      if (!rest) continue;
+      if (!current) current = rest;
+      else if (current.length + 1 + rest.length <= maxChars)
+        current += ` ${rest}`;
+      else {
+        flush();
+        current = rest;
+      }
+    }
+    flush();
+  }
+  return out;
+}
+
+function limitLines(lines: string[], maxChars: number, maxLines: number) {
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  kept[maxLines - 1] = kept[maxLines - 1].slice(0, maxChars - 1) + '…';
+  return kept;
+}
+
+/** Parte el texto por palabras en líneas de `maxChars` como mucho; si sobran líneas, la última acaba en «…». */
+export function wrapText(
+  text: string,
+  maxChars: number,
+  maxLines: number
+): string[] {
+  return limitLines(wrapAll(text, maxChars), maxChars, maxLines);
+}
+
+function clip(text: string, max: number): string {
+  const chars = Array.from(text);
+  return chars.length <= max ? text : chars.slice(0, max - 1).join('') + '…';
+}
+
+export function buildQuoteDocument(
+  quote: Quote,
+  lines: QuoteLine[],
+  logo: QuoteDocument['logo'],
+  options?: { hangul?: boolean }
+): QuoteDocument {
+  const settings = quote.doc_settings ?? {};
+  const locale = settings.locale ?? 'en';
+  const labels = documentLabels(locale);
+  let replacedChars = 0;
+  /** Texto de un solo renglón: sin saltos de línea. */
+  const clean = (value: string | null | undefined, keepBreaks = false) => {
+    const { text, replaced } = sanitizeForDocument(value ?? '', options);
+    replacedChars += replaced;
+    return keepBreaks ? text : text.replace(/\n+/g, ' ').trim();
+  };
+  const unit = settings.validity_unit ?? 'days';
+  const currency = quote.currency;
+
+  const totals: DocTotalRow[] = [];
+  if (Number(quote.discount_total) > 0) {
+    const percent =
+      quote.discount_type === 'percent'
+        ? ` (${formatQuantity(quote.discount_value)} %)`
+        : '';
+    totals.push(
+      {
+        label: labels.subtotal,
+        value: formatDocMoney(quote.subtotal, currency),
+        kind: 'plain',
+      },
+      {
+        label: labels.discount + percent,
+        value: '- ' + formatDocMoney(quote.discount_total, currency),
+        kind: 'plain',
+      }
+    );
+  }
+  totals.push({
+    label: labels.total,
+    value: formatDocMoney(quote.total, currency),
+    kind: 'total',
+  });
+  if (quote.tax_mode === 'included' && Number(quote.tax_amount) > 0) {
+    totals.push({
+      label: labels.taxIncluded
+        .replace('{label}', clean(quote.tax_label))
+        .replace('{rate}', formatQuantity(quote.tax_rate)),
+      value: formatDocMoney(quote.tax_amount, currency),
+      kind: 'info',
+    });
+  }
+
+  const details = limitLines(
+    wrapAll(clean(settings.business_details, true), 52),
+    52,
+    4
+  );
+  const sellerLabel = clean(settings.seller_label) || labels.seller;
+
+  return {
+    format: quote.file_format ?? 'image',
+    locale,
+    accent: ACCENTS[settings.theme ?? ''] ?? DEFAULT_ACCENT,
+    title: labels.title,
+    numberText: labels.number.replace('{number}', quoteNumberLabel(quote)),
+    dateText: labels.date.replace(
+      '{date}',
+      formatLocalStamp(settings.issued_local, locale, 'days')
+    ),
+    validText: labels.validUntil.replace(
+      '{date}',
+      formatLocalStamp(settings.valid_until_local, locale, unit)
+    ),
+    businessName: clean(settings.business_name),
+    businessDetails: details,
+    logo,
+    customerLabel: labels.customer,
+    customerName: clip(clean(quote.customer_name), 60),
+    sellerLabel,
+    sellerName: clip(clean(settings.seller_name), 40),
+    columns: {
+      item: labels.item,
+      quantity: labels.quantity,
+      unitPrice: labels.unitPrice,
+      amount: labels.amount,
+    },
+    lines: lines.map((l, i) => {
+      const lineUnit = clean(l.unit);
+      return {
+        index: String(i + 1),
+        nameLines: wrapText(clean(l.name), 34, 2),
+        detail: clip(
+          [clean(l.sku), clean(l.description)].filter(Boolean).join(' · '),
+          46
+        ),
+        quantity: formatQuantity(l.quantity) + (lineUnit ? ` ${lineUnit}` : ''),
+        unitPrice: formatDocMoney(l.unit_price, currency),
+        total: formatDocMoney(l.line_total, currency),
+      };
+    }),
+    totals,
+    noteLabel: labels.note,
+    note: limitLines(wrapAll(clean(quote.note, true), 80), 80, 4),
+    footer: limitLines(wrapAll(clean(settings.footer_text, true), 80), 80, 5),
+    pageLabel: labels.page,
+    replacedChars,
+  };
+}
+
+const totalRowHeight = (kind: DocTotalRow['kind']) =>
+  kind === 'total'
+    ? TOTAL_MAIN_H
+    : kind === 'info'
+      ? TOTAL_INFO_H
+      : TOTAL_ROW_H;
+
+/** Alto del bloque final (totales + nota + pie), en unidades lógicas. */
+export function tailHeight(
+  doc: Pick<QuoteDocument, 'totals' | 'note' | 'footer'>
+): number {
+  return (
+    TOTALS_GAP +
+    doc.totals.reduce((sum, row) => sum + totalRowHeight(row.kind), 0) +
+    (doc.note.length
+      ? NOTE_HEAD_H + NOTE_LINE_H * doc.note.length + NOTE_GAP
+      : 0) +
+    (doc.footer.length ? FOOTER_GAP + FOOTER_LINE_H * doc.footer.length : 0)
+  );
+}
+
+/** Alto en píxeles de la imagen (formato image). */
+export function imageHeight(doc: QuoteDocument): number {
+  return (
+    PAD +
+    HEADER_H +
+    RULE_H +
+    CUSTOMER_H +
+    TABLE_HEAD_H +
+    ROW_H * doc.lines.length +
+    tailHeight(doc) +
+    PAD
+  );
+}
+
+const FIRST = Math.floor(
+  (PAGE_H -
+    2 * PAD -
+    HEADER_H -
+    RULE_H -
+    CUSTOMER_H -
+    TABLE_HEAD_H -
+    PAGE_LABEL_H) /
+    ROW_H
+);
+const REST = Math.floor(
+  (PAGE_H - 2 * PAD - MINI_HEADER_H - TABLE_HEAD_H - PAGE_LABEL_H) / ROW_H
+);
+
+/** Índices de línea por página. En imagen: una sola página con todas. */
+export function paginate(
+  doc: Pick<QuoteDocument, 'format' | 'lines' | 'totals' | 'note' | 'footer'>
+): number[][] {
+  const indexes = doc.lines.map((_, i) => i);
+  if (doc.format !== 'pdf') return [indexes];
+  const pages: number[][] = [];
+  let at = 0;
+  while (at < indexes.length || pages.length === 0) {
+    const capacity = pages.length === 0 ? FIRST : REST;
+    pages.push(indexes.slice(at, at + capacity));
+    at += capacity;
+  }
+  const last = pages[pages.length - 1];
+  const capacity = pages.length === 1 ? FIRST : REST;
+  if (last.length + Math.ceil(tailHeight(doc) / ROW_H) > capacity)
+    pages.push([]);
+  return pages;
+}

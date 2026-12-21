@@ -9,13 +9,15 @@ import {
   useState,
   type FocusEvent,
 } from 'react';
-import { ChevronDown, ChevronUp, Loader2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, Loader2, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { SnapSheet, type SnapHeight } from '@/components/layout/snap-sheet';
 import { useAuth } from '@/hooks/use-auth';
@@ -23,7 +25,12 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import { useProducts } from '@/hooks/use-products';
 import { useQuoteSettings } from '@/hooks/use-quote-settings';
 import { hasMinRole } from '@/lib/auth/roles';
-import { MAX_IMAGE_LINES, MAX_NOTE } from '@/lib/quotes/limits';
+import {
+  MAX_BUILDER_LINES,
+  MAX_IMAGE_LINES,
+  MAX_NOTE,
+} from '@/lib/quotes/limits';
+import { quoteNumberLabel } from '@/lib/quotes/status';
 import { parseDecimalInput, toCents } from '@/lib/quotes/money';
 import { computeTotals } from '@/lib/quotes/totals';
 import type {
@@ -66,7 +73,7 @@ export interface QuoteBuilderProps {
   onCoverChange?: (px: number) => void;
 }
 
-type Step = 1 | 2;
+type Step = 1 | 2 | 3;
 
 const MOBILE_QUERY = '(max-width: 63.99rem)';
 
@@ -81,6 +88,10 @@ function isTextField(target: EventTarget): boolean {
   return !['checkbox', 'radio', 'button', 'submit', 'range'].includes(
     target.type
   );
+}
+
+function failureCode(response: Response, body: { code?: string } | null) {
+  return response.status === 429 ? 'rate_limited' : body?.code;
 }
 
 function sameCents(a: string | null, b: string | null): boolean {
@@ -104,6 +115,7 @@ export function QuoteBuilderDialog({
   const t = useTranslations('Quotes.builder');
   const tErrors = useTranslations('Quotes.errors');
   const tUi = useTranslations('Ui');
+  const tStatus = useTranslations('Quotes.status');
   const { user, accountRole, defaultCurrency, canEditSettings } = useAuth();
   const mobile = useMediaQuery(MOBILE_QUERY);
   const { products, loading: productsLoading } = useProducts({
@@ -138,6 +150,14 @@ export function QuoteBuilderDialog({
   const [continuing, setContinuing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [issuing, setIssuing] = useState(false);
+  const [fileUrl, setFileUrl] = useState<string | null>(null);
+  const [generatedRevision, setGeneratedRevision] = useState<number | null>(
+    null
+  );
+  const [staleFile, setStaleFile] = useState(false);
+  const [replacedChars, setReplacedChars] = useState(0);
+  const reviewTitleRef = useRef<HTMLHeadingElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [sheet, setSheet] = useState<SnapHeight>('half');
@@ -331,10 +351,18 @@ export function QuoteBuilderDialog({
     setContinuing(false);
     setDirty(false);
     setError(null);
+    setFileUrl(null);
+    setGeneratedRevision(null);
+    setStaleFile(false);
+    setReplacedChars(0);
     setStep(1);
   };
 
   const goTo = (target: number) => {
+    if (target === 3) {
+      void preview();
+      return;
+    }
     const next = target === 2 ? 2 : 1;
     setStep(next);
     setMaxStep((current) => (next > current ? next : current));
@@ -351,10 +379,8 @@ export function QuoteBuilderDialog({
       ? tErrors(code as never)
       : tErrors('generic');
 
-  async function saveDraft() {
-    if (busy || invalid || locked) return;
-    setBusy(true);
-    setError(null);
+  /** Guarda (POST o PUT). Devuelve la cotización del servidor, o null si falló. */
+  async function persist(): Promise<Quote | null> {
     const body = {
       contact_id: contact.id,
       conversation_id: conversationId,
@@ -398,8 +424,8 @@ export function QuoteBuilderDialog({
       );
       const result = await response.json().catch(() => null);
       if (!response.ok) {
-        setError(errorText(result?.code));
-        return;
+        setError(errorText(failureCode(response, result)));
+        return null;
       }
       applyQuote(
         result.quote as Quote,
@@ -407,11 +433,67 @@ export function QuoteBuilderDialog({
         products
       );
       setDirty(false);
-      toast.success(t('draftSaved'));
       onChanged?.();
+      return result.quote as Quote;
+    } catch {
+      setError(errorText(null));
+      return null;
+    }
+  }
+
+  async function saveDraft() {
+    if (busy || invalid || locked) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (await persist()) toast.success(t('draftSaved'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Guarda lo que haga falta y pide el archivo; solo entonces pasa al paso 3. */
+  async function preview() {
+    if (busy || invalid || locked || lines.length === 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      let current = quote;
+      const mustSave = dirty || !current || current.status === 'draft';
+      if (mustSave) {
+        current = await persist();
+        if (!current) return;
+      }
+      const upToDate =
+        fileUrl !== null &&
+        current!.revision === generatedRevision &&
+        !(mustSave && dirty);
+      if (!upToDate) {
+        setIssuing(true);
+        const response = await fetch(`/api/quotes/${current!.id}/issue`, {
+          method: 'POST',
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) {
+          setError(errorText(failureCode(response, result)));
+          return;
+        }
+        const issued = result.quote as Quote;
+        if (Array.isArray(result.lines))
+          applyQuote(issued, result.lines as QuoteLine[], products);
+        else setQuote(issued);
+        setFileUrl(result.file_url as string);
+        setGeneratedRevision(issued.revision);
+        setReplacedChars(Number(result.replaced_chars) || 0);
+        setStaleFile(false);
+        onChanged?.();
+      }
+      setStep(3);
+      setMaxStep(3);
     } catch {
       setError(errorText(null));
     } finally {
+      setIssuing(false);
       setBusy(false);
     }
   }
@@ -419,10 +501,11 @@ export function QuoteBuilderDialog({
   const steps = [
     { id: 1, label: t('stepProducts') },
     { id: 2, label: t('stepAdjust') },
+    { id: 3, label: t('stepReview') },
   ];
   const reachable =
     lines.length > 0 && !invalid
-      ? [1, 2]
+      ? [1, 2, 3]
       : steps.map((s) => s.id).filter((id) => id <= maxStep);
 
   const height: SnapHeight = step === 1 && !locked ? sheet : 'full';
@@ -434,6 +517,11 @@ export function QuoteBuilderDialog({
       setSheet('full');
   };
 
+  const previewButton = {
+    label: t('preview'),
+    disabled: invalid || lines.length === 0,
+    onClick: () => void preview(),
+  };
   const primary =
     step === 1 && showDiscount
       ? {
@@ -441,7 +529,22 @@ export function QuoteBuilderDialog({
           disabled: invalid,
           onClick: () => goTo(2),
         }
+      : step === 3
+        ? undefined
+        : previewButton;
+  const secondary =
+    step === 3 &&
+    quote &&
+    (quote.status === 'draft' || quote.status === 'issued')
+      ? { label: t('edit'), onClick: () => goTo(1) }
       : undefined;
+  const atLineLimit = lines.length >= MAX_BUILDER_LINES;
+  useEffect(() => {
+    if (step === 3) reviewTitleRef.current?.focus();
+  }, [step]);
+  const reviewTitle = t('previewTitle', {
+    number: quote ? quoteNumberLabel(quote) : '',
+  });
 
   const header = (
     <div className="flex items-start gap-2 pr-8 lg:pr-8">
@@ -449,12 +552,16 @@ export function QuoteBuilderDialog({
         {mobile ? (
           <h2
             id={titleId}
-            className="font-heading text-base leading-none font-medium"
+            ref={reviewTitleRef}
+            tabIndex={-1}
+            className="font-heading text-base leading-none font-medium outline-none"
           >
-            {t('title')}
+            {step === 3 ? reviewTitle : t('title')}
           </h2>
         ) : (
-          <DialogTitle id={titleId}>{t('title')}</DialogTitle>
+          <DialogTitle id={titleId} ref={reviewTitleRef} tabIndex={-1}>
+            {step === 3 ? reviewTitle : t('title')}
+          </DialogTitle>
         )}
         {compact ? (
           <p className="text-muted-foreground text-xs">
@@ -523,11 +630,16 @@ export function QuoteBuilderDialog({
             </Button>
           </div>
         )}
+        {atLineLimit && (
+          <p role="status" className="text-warning text-sm">
+            {t('maxLinesImage')}
+          </p>
+        )}
         <QuoteProductPicker
           products={products}
           currency={currency}
           lines={lines}
-          disabled={busy || locked}
+          disabled={busy || locked || atLineLimit}
           loading={productsLoading}
           autoFocus={!mobile}
           canAddCustom={canEditPrices}
@@ -676,6 +788,78 @@ export function QuoteBuilderDialog({
     </div>
   );
 
+  const editableValidity =
+    quote !== null && (quote.status === 'draft' || quote.status === 'issued');
+  const reviewBlock = (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {quote && <Badge variant="secondary">{tStatus(quote.status)}</Badge>}
+        {fileUrl && (
+          <a
+            href={fileUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary inline-flex items-center gap-1 text-sm underline underline-offset-2 pointer-coarse:min-h-11"
+          >
+            <ExternalLink className="size-3.5" aria-hidden />
+            {t('openFile')}
+          </a>
+        )}
+      </div>
+      {fileUrl && (
+        <div className="bg-muted/40 max-h-[60vh] overflow-y-auto rounded-lg border">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={fileUrl}
+            alt={reviewTitle}
+            className={cn('w-full', staleFile && 'opacity-50')}
+          />
+        </div>
+      )}
+      {replacedChars > 0 && (
+        <p role="status" className="text-warning text-sm">
+          {t('replacedChars', { count: replacedChars })}
+        </p>
+      )}
+      {editableValidity && (
+        <div className="space-y-2">
+          <QuoteValidityField
+            id={`${unitId}-review-validity`}
+            unit={validityUnit}
+            amount={validityAmount}
+            disabled={busy}
+            onChange={(next) => {
+              edit();
+              setStaleFile(true);
+              setValidityUnit(next.unit);
+              setValidityAmount(next.amount);
+            }}
+          />
+          {staleFile && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p role="status" className="text-warning text-sm">
+                {t('validityChanged')}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy || validityInvalid}
+                onClick={() => void preview()}
+                className="pointer-coarse:min-h-11"
+              >
+                {issuing && (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                )}
+                {t('regenerate')}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   const body = !ready ? (
     <div className="text-muted-foreground flex items-center justify-center gap-2 py-10 text-sm">
       {loadFailed ? (
@@ -696,7 +880,7 @@ export function QuoteBuilderDialog({
           {errorText('quote_locked')}
         </p>
       )}
-      {step === 1 ? productsBlock : adjustBlock}
+      {step === 1 ? productsBlock : step === 2 ? adjustBlock : reviewBlock}
     </>
   );
 
@@ -749,6 +933,17 @@ export function QuoteBuilderDialog({
       <p aria-live="polite" className="sr-only">
         {announce}
       </p>
+      <p
+        aria-live="polite"
+        className="text-muted-foreground flex items-center gap-2 text-sm empty:hidden"
+      >
+        {issuing && (
+          <>
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+            {t('generating')}
+          </>
+        )}
+      </p>
       <QuoteFooter
         currency={currency}
         subtotal={totals.subtotal}
@@ -766,9 +961,10 @@ export function QuoteBuilderDialog({
         compact={compact}
         iconSave={mobile}
         busy={busy}
-        saveDisabled={invalid || locked || !ready}
+        saveDisabled={invalid || locked || !ready || step === 3}
         onSaveDraft={() => void saveDraft()}
         primary={primary}
+        secondary={secondary}
         replacement={discardBlock}
       />
     </div>
