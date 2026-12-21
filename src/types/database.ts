@@ -3736,6 +3736,225 @@ export type Database = {
           }
         ]
       }
+      loss_analysis_items: {
+        Row: {
+          id: string
+          run_id: string
+          account_id: string
+          seq: number
+          deal_id: string | null
+          conversation_id: string
+          window_start: string
+          window_end: string
+          reason_id: string | null
+          tokens_estimated: number
+          status: string
+          attempts: number
+          error_code: string | null
+          category: string | null
+          secondary: string | null
+          label: string | null
+          quote: string | null
+          agrees: string | null
+          confidence: string | null
+          tokens_used: number
+          finished_at: string | null
+        }
+        Insert: {
+          id?: string
+          run_id: string
+          account_id: string
+          seq: number
+          deal_id?: string | null
+          conversation_id: string
+          window_start: string
+          window_end: string
+          reason_id?: string | null
+          tokens_estimated?: number
+          status?: string
+          attempts?: number
+          error_code?: string | null
+          category?: string | null
+          secondary?: string | null
+          label?: string | null
+          quote?: string | null
+          agrees?: string | null
+          confidence?: string | null
+          tokens_used?: number
+          finished_at?: string | null
+        }
+        Update: {
+          id?: string
+          run_id?: string
+          account_id?: string
+          seq?: number
+          deal_id?: string | null
+          conversation_id?: string
+          window_start?: string
+          window_end?: string
+          reason_id?: string | null
+          tokens_estimated?: number
+          status?: string
+          attempts?: number
+          error_code?: string | null
+          category?: string | null
+          secondary?: string | null
+          label?: string | null
+          quote?: string | null
+          agrees?: string | null
+          confidence?: string | null
+          tokens_used?: number
+          finished_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loss_analysis_items_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loss_analysis_items_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loss_analysis_items_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loss_analysis_items_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "loss_analysis_runs"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      loss_analysis_runs: {
+        Row: {
+          id: string
+          account_id: string
+          request_id: string
+          origin: string
+          requested_by: string | null
+          period_from: string
+          period_to: string
+          pipeline_id: string | null
+          status: string
+          stop_reason: string | null
+          lost_total: number
+          eligible_total: number
+          sample_total: number
+          tokens_estimated: number
+          token_budget: number
+          provider: string | null
+          model: string | null
+          heartbeat_at: string | null
+          created_at: string
+          started_at: string | null
+          finished_at: string | null
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          request_id: string
+          origin?: string
+          requested_by?: string | null
+          period_from: string
+          period_to: string
+          pipeline_id?: string | null
+          status?: string
+          stop_reason?: string | null
+          lost_total?: number
+          eligible_total?: number
+          sample_total?: number
+          tokens_estimated?: number
+          token_budget: number
+          provider?: string | null
+          model?: string | null
+          heartbeat_at?: string | null
+          created_at?: string
+          started_at?: string | null
+          finished_at?: string | null
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          request_id?: string
+          origin?: string
+          requested_by?: string | null
+          period_from?: string
+          period_to?: string
+          pipeline_id?: string | null
+          status?: string
+          stop_reason?: string | null
+          lost_total?: number
+          eligible_total?: number
+          sample_total?: number
+          tokens_estimated?: number
+          token_budget?: number
+          provider?: string | null
+          model?: string | null
+          heartbeat_at?: string | null
+          created_at?: string
+          started_at?: string | null
+          finished_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loss_analysis_runs_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      loss_analysis_settings: {
+        Row: {
+          account_id: string
+          enabled: boolean
+          weekly_enabled: boolean
+          sample_size: number
+          token_budget: number
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          enabled?: boolean
+          weekly_enabled?: boolean
+          sample_size?: number
+          token_budget?: number
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          enabled?: boolean
+          weekly_enabled?: boolean
+          sample_size?: number
+          token_budget?: number
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loss_analysis_settings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       member_presence: {
         Row: {
           user_id: string
@@ -5297,6 +5516,14 @@ export type Database = {
         Args: { p_account: string; p_wamid: string }
         Returns: undefined
       }
+      loss_analysis_plan: {
+        Args: { p_account: string; p_from: string; p_to: string; p_pipeline: string; p_sample: number; p_budget: number }
+        Returns: Json
+      }
+      loss_analysis_result: {
+        Args: { p_account: string; p_run: string; p_with_chat?: boolean }
+        Returns: Json
+      }
       loss_report: {
         Args: { p_account: string; p_from: string; p_to: string; p_pipeline?: string; p_assignee?: string; p_unassigned?: boolean }
         Returns: Json
@@ -5560,6 +5787,10 @@ export type Database = {
       start_broadcast: {
         Args: { p_account: string; p_broadcast: string }
         Returns: boolean
+      }
+      start_loss_analysis: {
+        Args: { p_account: string; p_actor: string; p_request: string; p_from: string; p_to: string; p_pipeline?: string; p_origin?: string }
+        Returns: Json
       }
       stop_ai_summary_run: {
         Args: { p_account: string }

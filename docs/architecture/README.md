@@ -1,6 +1,6 @@
 # Arquitectura de WACRM
 
-Cómo funciona la aplicación: piezas, recorridos de datos y dónde está cada cosa. Describe `main`, con las migraciones 001 a 100.
+Cómo funciona la aplicación: piezas, recorridos de datos y dónde está cada cosa. Describe `main`, con las migraciones 001 a 101.
 
 ## Qué es
 
@@ -101,7 +101,7 @@ El webhook de llamadas crea una sesión. `src/hooks/use-incoming-calls.ts` avisa
 
 ### Cola de trabajos
 
-`src/lib/jobs/` guarda trabajos durables en `background_jobs` (migración 078): reintentos con espera creciente, límites de concurrencia por tipo y por empresa, orden por clave y reservas que caducan si el proceso muere. La entrega es *al menos una vez*, así que un manejador que alcanza a un cliente comprueba antes qué está hecho. Los manejadores se registran en `src/lib/jobs/handlers.ts`: mensajes entrantes, estados y llamadas, envío de campañas, entrega de webhooks salientes, guardado diferido de mensajes y borrado de archivos de Storage. `account_job_settings.queue_enabled` enciende la cola por empresa; apagada, los entrantes se procesan como antes pero se escriben primero. Quien drena es `after()` al recibir y `GET /api/jobs/cron` como respaldo.
+`src/lib/jobs/` guarda trabajos durables en `background_jobs` (migración 078): reintentos con espera creciente, límites de concurrencia por tipo y por empresa, orden por clave y reservas que caducan si el proceso muere. La entrega es *al menos una vez*, así que un manejador que alcanza a un cliente comprueba antes qué está hecho. Los manejadores se registran en `src/lib/jobs/handlers.ts`: mensajes entrantes, estados y llamadas, envío de campañas, entrega de webhooks salientes, guardado diferido de mensajes, borrado de archivos de Storage y análisis de pérdidas con IA. `account_job_settings.queue_enabled` enciende la cola por empresa; apagada, los entrantes se procesan como antes pero se escriben primero. Quien drena es `after()` al recibir y `GET /api/jobs/cron` como respaldo.
 
 ### Ciclo de los datos
 
@@ -118,7 +118,7 @@ Borrar el acceso de una persona no borra datos de la empresa: su autoría pasa a
 | Mensajes programados | `src/lib/scheduled-messages/`, `src/lib/inbox/schedule-window.ts` |
 | Automatizaciones | `src/lib/automations/`, `src/components/automations/` |
 | Flujos visuales | `src/lib/flows/`, `src/components/flows/` |
-| IA | `src/lib/ai/`: respuesta, contexto, conocimiento, adjuntos, resúmenes (automáticos y a petición, con «Generar notas») y memoria |
+| IA | `src/lib/ai/`: respuesta, contexto, conocimiento, adjuntos, resúmenes (automáticos y a petición, con «Generar notas») y memoria, y análisis de pérdidas (`src/lib/reports/loss-analysis*.ts`) |
 | Horario de atención y aviso fuera de horario | `src/lib/business-hours/` |
 | Anuncios y atribución | `src/lib/ads/`, `src/lib/attribution/`, enlaces `/l/[slug]`; tarjeta del anuncio en el chat: `src/components/inbox/message-ad.tsx` |
 | Llamadas | `src/lib/calls/`, `src/lib/whatsapp/call-webhook.ts` |
@@ -132,7 +132,7 @@ Borrar el acceso de una persona no borra datos de la empresa: su autoría pasa a
 | Auditoría | `src/lib/audit/`, tabla `audit_log` |
 | Exportación | `src/lib/export/`, `/api/export/full` |
 | Licencias | `scripts/licenses/`, `THIRD_PARTY_NOTICES.md`, `/more/licenses` |
-| Base de datos | `supabase/migrations/` (001 a 100); tipos en `src/types/database.ts` |
+| Base de datos | `supabase/migrations/` (001 a 101); tipos en `src/types/database.ts` |
 
 ## Tareas programadas
 

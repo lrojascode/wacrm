@@ -59,7 +59,8 @@ export function estimateMinutes(row: StatusRow, now = Date.now()): number {
     : (own + row.ahead) / NOTES_PER_MINUTE))
 }
 
-async function readiness(db: SupabaseClient, accountId: string): Promise<SummaryRunReadiness> {
+/** Whether the company's AI can be used: a readable key and the master switch on. */
+export async function aiReadiness(db: SupabaseClient, accountId: string): Promise<SummaryRunReadiness> {
   const { data, error } = await db.from('ai_configs')
     .select('is_active, api_key').eq('account_id', accountId).maybeSingle()
   if (error) throw error
@@ -82,7 +83,7 @@ export async function readSummaryRun(
   days: SummaryRunPeriod,
 ): Promise<SummaryRunStatus> {
   const [ai, { data, error }] = await Promise.all([
-    readiness(db, accountId),
+    aiReadiness(db, accountId),
     db.rpc('ai_summary_run_status', { p_account: accountId, p_since: since(days) }).single(),
   ])
   if (error) throw error
@@ -108,7 +109,7 @@ export async function readSummaryRun(
 
 /** Asking again while one is under way changes nothing. False: the AI cannot be used. */
 export async function startSummaryRun(db: SupabaseClient, accountId: string, days: SummaryRunPeriod) {
-  if (await readiness(db, accountId) !== 'ready') return false
+  if (await aiReadiness(db, accountId) !== 'ready') return false
   const { error } = await db.rpc('start_ai_summary_run', { p_account: accountId, p_since: since(days) })
   if (error) throw error
   return true
