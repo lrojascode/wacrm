@@ -1,11 +1,14 @@
 import type { Conversation } from '@/types';
 import { matchesContactFilters } from './conversations';
 import type { InboxQueue, InboxView } from './store';
+import type { ChatStates } from './user-state';
 
 /** Who is looking: some queues depend on it. */
 export interface Viewer {
   userId?: string;
   hasAi: boolean;
+  /** Lo que esta persona marcó como no leído cuenta en el filtro «sin leer». */
+  chatStates?: ChatStates;
 }
 
 export function inQueue(
@@ -43,7 +46,11 @@ export function matchesView(
   viewer: Viewer
 ): boolean {
   if (view.filter === 'unread') {
-    if (!(row.unread_count > 0)) return false;
+    if (
+      !(row.unread_count > 0) &&
+      !viewer.chatStates?.get(row.id)?.marked_unread_at
+    )
+      return false;
   } else if (view.filter === 'snoozed') {
     if (row.status !== 'pending' || !row.snoozed_until) return false;
   } else if (view.filter !== 'all' && row.status !== view.filter) return false;

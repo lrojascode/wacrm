@@ -600,7 +600,16 @@
       "deleteSuccess": "Conversación borrada",
       "deleteError": "No se pudo borrar la conversación",
       "assignedTo": "Asignada a {name}",
-      "moreActionsFor": "Más acciones de {name}"
+      "moreActionsFor": "Más acciones de {name}",
+      "pinAction": "Fijar chat",
+      "unpinAction": "Desfijar chat",
+      "markUnreadAction": "Marcar como no leído",
+      "clearUnreadAction": "Quitar marca de no leído",
+      "pinnedGroup": "Fijados",
+      "pinnedLabel": "Chat fijado",
+      "markedUnreadLabel": "Marcado como no leído",
+      "pinLimit": "Solo puedes fijar {count} chats. Desfija uno para fijar otro.",
+      "chatStateError": "No se pudo guardar el cambio. Inténtalo de nuevo."
     },
     "messageThread": {
       "loadingConversation": "Cargando conversación…",

@@ -102,6 +102,8 @@ INSERT INTO casos VALUES
   ('contact_tasks', 'viewer', 'agent', 'admin', 'admin', '{"title": "$n", "due_at": "2099-01-01", "assigned_user_id": null, "call_session_id": null}'),
   -- Conversaciones.
   ('conversations', 'viewer', 'agent', 'agent', 'owner', '{"ai_paused_by": null}'),
+  -- Lo que cada persona fijó o marcó. La fila de muestra es del propietario: solo él la lee.
+  ('conversation_user_state', 'owner', NULL, NULL, NULL, '{}'),
   ('messages', 'viewer', NULL, NULL, NULL, '{"sender_type": "agent", "content_text": "x"}'),
   -- La fila de muestra la escribió el propietario: solo él la cambia (REACTIONS-OWNER).
   ('message_reactions', 'viewer', 'agent', 'owner', 'owner', '{"actor_type": "agent", "emoji": "$n"}'),

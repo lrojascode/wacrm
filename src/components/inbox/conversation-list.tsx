@@ -1,6 +1,14 @@
 'use client';
 
-import { memo, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  Fragment,
+  memo,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import { ContactForm } from '@/components/contacts/contact-form';
 import { useWorkspacePermissions } from '@/hooks/use-workspace-permissions';
 import { useAuth } from '@/hooks/use-auth';
@@ -31,10 +39,27 @@ import {
   Inbox,
   Settings,
   Users,
+  Pin,
+  PinOff,
+  MessageSquareDot,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
-import { ActionSheet, SheetOptions } from '@/components/layout/mobile-sheet';
+import { toast } from 'sonner';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import { leaveChat } from '@/lib/inbox/navigation';
+import {
+  isMarkedUnread,
+  isPinned,
+  MAX_PINNED,
+  pinnedFirst,
+} from '@/lib/inbox/user-state';
+import {
+  ActionSheet,
+  SheetItem,
+  SheetOptions,
+} from '@/components/layout/mobile-sheet';
+import { useLongPress } from './use-long-press';
 import { useBackToClose } from '@/lib/inbox/back-layers';
 import { shortTimeAgo } from '@/lib/inbox/short-time';
 import { ContactAvatar } from './contact-avatar';
@@ -56,6 +81,7 @@ import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -160,6 +186,9 @@ export const ConversationList = memo(function ConversationList({
   const dealStates = useInboxSlice(store, (state) => state.dealStates);
   const tags = useInboxSlice(store, (state) => state.tags);
   const hasAi = useInboxSlice(store, (state) => state.hasAi);
+  const chatStates = useInboxSlice(store, (state) => state.chatStates);
+  const isMobile = useMediaQuery('(max-width: 63.99rem)');
+  const [rowMenu, setRowMenu] = useState<Conversation | null>(null);
   const { setView } = store;
   const [sortOpen, setSortOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
@@ -199,8 +228,8 @@ export const ConversationList = memo(function ConversationList({
   }, [tags]);
 
   const viewer = useMemo(
-    () => ({ userId: user?.id, hasAi }),
-    [user?.id, hasAi]
+    () => ({ userId: user?.id, hasAi, chatStates }),
+    [user?.id, hasAi, chatStates]
   );
   const queueCounts = useMemo(() => {
     if (serverCounts)
@@ -213,8 +242,54 @@ export const ConversationList = memo(function ConversationList({
   }, [conversations, viewer, serverCounts, hasAi]);
   const visibleConversations = useMemo(() => {
     const result = conversations.filter((c) => matchesView(c, view, viewer));
-    return oldestFirst ? result.toReversed() : result;
-  }, [conversations, view, viewer, oldestFirst]);
+    const ordered = oldestFirst ? result.toReversed() : result;
+    // With a search there is no pinned group: results keep their order.
+    if (search.trim()) return ordered;
+    const { pinned, rest } = pinnedFirst(ordered, chatStates);
+    return pinned.length ? [...pinned, ...rest] : ordered;
+  }, [conversations, view, viewer, oldestFirst, search, chatStates]);
+  const pinnedShown = useMemo(
+    () =>
+      search.trim()
+        ? 0
+        : visibleConversations.filter((c) => isPinned(chatStates, c.id)).length,
+    [visibleConversations, chatStates, search]
+  );
+
+  const changeChatState = useCallback(
+    async (
+      conversation: Conversation,
+      change: { pinned?: boolean; markedUnread?: boolean }
+    ) => {
+      // Marked while open, it could never be cleared "on opening".
+      if (change.markedUnread && conversation.id === activeConversationId)
+        leaveChat();
+      const result = await store.setChatState(conversation.id, change);
+      if (result === 'pin_limit')
+        toast.error(t('pinLimit', { count: MAX_PINNED }));
+      else if (result === 'failed') toast.error(t('chatStateError'));
+    },
+    [store, activeConversationId, t]
+  );
+  // They read the state on click so their identity does not change with it
+  // (the rows are memoized).
+  const togglePin = useCallback(
+    (conversation: Conversation) =>
+      void changeChatState(conversation, {
+        pinned: !isPinned(store.getState().chatStates, conversation.id),
+      }),
+    [changeChatState, store]
+  );
+  const toggleUnread = useCallback(
+    (conversation: Conversation) =>
+      void changeChatState(conversation, {
+        markedUnread: !isMarkedUnread(
+          store.getState().chatStates,
+          conversation.id
+        ),
+      }),
+    [changeChatState, store]
+  );
 
   const { viewportRef, onScroll, shown } = useListPosition(
     store,
@@ -606,32 +681,52 @@ export const ConversationList = memo(function ConversationList({
               className="flex flex-col max-lg:px-1.5 max-lg:pb-1.5"
               data-testid="conversation-list"
             >
-              {shown.map((conv) => (
-                <ConversationItem
-                  key={conv.id}
-                  conversation={conv}
-                  scheduledAt={scheduledAt?.get(conv.id)}
-                  isActive={conv.id === activeConversationId}
-                  onSelect={onSelect}
-                  onRequestDelete={onRequestDelete}
-                  agentName={
-                    conv.assigned_agent_id
-                      ? agents.get(conv.assigned_agent_id) || t('unknown')
-                      : undefined
-                  }
-                  stageLabel={
-                    readPipeline ? stages.get(conv.contact_id) : undefined
-                  }
-                  dealState={
-                    readPipeline ? dealStates.get(conv.contact_id) : undefined
-                  }
-                  showAi={
-                    hasAi &&
-                    !conv.assigned_agent_id &&
-                    !conv.ai_autoreply_disabled
-                  }
-                  minute={minute}
-                />
+              {shown.map((conv, index) => (
+                <Fragment key={conv.id}>
+                  {pinnedShown > 0 && index === 0 && (
+                    <p
+                      id="pinned-chats"
+                      className="text-muted-foreground px-3 pt-2 pb-1 text-[10px] font-semibold tracking-wide uppercase max-lg:px-1.5"
+                    >
+                      {t('pinnedGroup')}
+                    </p>
+                  )}
+                  <ConversationItem
+                    conversation={conv}
+                    scheduledAt={scheduledAt?.get(conv.id)}
+                    isActive={conv.id === activeConversationId}
+                    onSelect={onSelect}
+                    onRequestDelete={onRequestDelete}
+                    agentName={
+                      conv.assigned_agent_id
+                        ? agents.get(conv.assigned_agent_id) || t('unknown')
+                        : undefined
+                    }
+                    stageLabel={
+                      readPipeline ? stages.get(conv.contact_id) : undefined
+                    }
+                    dealState={
+                      readPipeline ? dealStates.get(conv.contact_id) : undefined
+                    }
+                    showAi={
+                      hasAi &&
+                      !conv.assigned_agent_id &&
+                      !conv.ai_autoreply_disabled
+                    }
+                    minute={minute}
+                    pinned={isPinned(chatStates, conv.id)}
+                    markedUnread={isMarkedUnread(chatStates, conv.id)}
+                    onTogglePin={togglePin}
+                    onToggleUnread={toggleUnread}
+                    onLongPress={isMobile ? setRowMenu : undefined}
+                  />
+                  {pinnedShown > 0 && index === pinnedShown - 1 && (
+                    <div
+                      role="separator"
+                      className="border-border mx-3 my-1 border-b max-lg:mx-1.5"
+                    />
+                  )}
+                </Fragment>
               ))}
               {moreFailed && (
                 <MoreFailed
@@ -712,6 +807,45 @@ export const ConversationList = memo(function ConversationList({
             icon: ArrowDownUp,
           }))}
         />
+      </ActionSheet>
+      <ActionSheet
+        title={
+          rowMenu
+            ? t('moreActionsFor', {
+                name:
+                  rowMenu.contact?.name ||
+                  rowMenu.contact?.phone ||
+                  t('unknown'),
+              })
+            : ''
+        }
+        open={rowMenu !== null}
+        onOpenChange={(open) => {
+          if (!open) setRowMenu(null);
+        }}
+      >
+        {rowMenu && (
+          <>
+            <SheetItem
+              icon={isPinned(chatStates, rowMenu.id) ? PinOff : Pin}
+              onClick={() => togglePin(rowMenu)}
+            >
+              {t(
+                isPinned(chatStates, rowMenu.id) ? 'unpinAction' : 'pinAction'
+              )}
+            </SheetItem>
+            <SheetItem
+              icon={MessageSquareDot}
+              onClick={() => toggleUnread(rowMenu)}
+            >
+              {t(
+                isMarkedUnread(chatStates, rowMenu.id)
+                  ? 'clearUnreadAction'
+                  : 'markUnreadAction'
+              )}
+            </SheetItem>
+          </>
+        )}
       </ActionSheet>
       <Dialog open={queueOpen} onOpenChange={setQueueOpen}>
         <DialogContent className="bg-background data-open:zoom-in-100 data-open:slide-in-from-left data-closed:zoom-out-100 data-closed:slide-out-to-left top-0 left-0 flex h-dvh w-[85vw] max-w-sm translate-x-0 translate-y-0 flex-col gap-0 overflow-y-auto rounded-none pt-[max(1rem,env(safe-area-inset-top))] pr-4 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] shadow-[0_0_0_100vmax_rgb(16_19_27/0.35)] lg:hidden">
@@ -839,6 +973,12 @@ interface ConversationItemProps {
   stageLabel?: string;
   dealState?: DealListState;
   agentName?: string;
+  pinned: boolean;
+  markedUnread: boolean;
+  onTogglePin: (conversation: Conversation) => void;
+  onToggleUnread: (conversation: Conversation) => void;
+  /** Phone only: touch and hold opens the actions of the chat. */
+  onLongPress?: (conversation: Conversation) => void;
 }
 
 const ConversationItem = memo(function ConversationItem({
@@ -851,6 +991,11 @@ const ConversationItem = memo(function ConversationItem({
   dealState,
   agentName,
   showAi,
+  pinned,
+  markedUnread,
+  onTogglePin,
+  onToggleUnread,
+  onLongPress,
 }: ConversationItemProps) {
   const t = useTranslations('Inbox.conversationList');
   const tCalls = useTranslations('Calls');
@@ -866,6 +1011,7 @@ const ConversationItem = memo(function ConversationItem({
       })
     : undefined;
   const locale = useLocale();
+  const longPress = useLongPress(() => onLongPress?.(conversation));
   const contact = conversation.contact;
   const displayName =
     contact?.name ||
@@ -956,14 +1102,19 @@ const ConversationItem = memo(function ConversationItem({
         onClick={handleClick}
         data-conversation-id={conversation.id}
         aria-current={isActive ? 'true' : undefined}
+        {...(onLongPress ? longPress : undefined)}
+        onContextMenu={
+          onLongPress ? (event) => event.preventDefault() : undefined
+        }
         className={cn(
+          'max-lg:select-none max-lg:[-webkit-touch-callout:none] max-lg:[&_img]:pointer-events-none',
           'hover:bg-muted/50 active:bg-muted focus-visible:ring-ring flex w-full items-start gap-3 px-1.5 py-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset lg:px-3',
           'border-border min-h-[82px] border-b lg:min-h-0 lg:border-b-0',
-          conversation.unread_count > 0 &&
+          (conversation.unread_count > 0 || markedUnread) &&
             'max-lg:bg-primary-soft max-lg:mb-[3px] max-lg:rounded-lg max-lg:border-transparent',
           isActive && 'border-primary bg-muted/70 border-l-2',
           // Room for the menu button, which only desktop has.
-          onRequestDelete && 'lg:pr-9'
+          'lg:pr-9'
         )}
       >
         {/* Avatar */}
@@ -994,6 +1145,13 @@ const ConversationItem = memo(function ConversationItem({
               <DealStateDot {...dealState} className="max-lg:hidden" />
             )}
             <span className="text-muted-foreground shrink-0 text-[10px]">
+              {pinned && (
+                <Pin
+                  role="img"
+                  aria-label={t('pinnedLabel')}
+                  className="mr-1 inline size-3 -rotate-45"
+                />
+              )}
               <span className="max-lg:hidden">{timeAgo}</span>
               {conversation.last_message_at && (
                 <time
@@ -1024,6 +1182,15 @@ const ConversationItem = memo(function ConversationItem({
                 >
                   {conversation.unread_count}
                 </span>
+              )}
+              {conversation.unread_count === 0 && markedUnread && (
+                <span
+                  data-unread-mark
+                  role="img"
+                  aria-label={t('markedUnreadLabel')}
+                  title={t('markedUnreadLabel')}
+                  className="bg-primary size-2.5 rounded-full"
+                />
               )}
               {/* Who has it. Phones show it on the line below. */}
               {agentName && (
@@ -1092,34 +1259,46 @@ const ConversationItem = memo(function ConversationItem({
         </div>
       </button>
 
-      {onRequestDelete && (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={t('moreActionsFor', { name: displayName })}
-            className={cn(
-              'text-muted-foreground absolute top-2 right-1.5 hidden h-6 w-6 items-center justify-center rounded-md transition-opacity lg:flex',
-              // Below lg there is no hover to reveal it: deleting lives in
-              // the chat's own actions there.
-              'hover:bg-muted hover:text-foreground',
-              // Hidden until hover/keyboard focus, but always visible while
-              // its own menu is open — otherwise the trigger vanishes the
-              // moment focus moves into the popup.
-              'opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100'
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={t('moreActionsFor', { name: displayName })}
+          className={cn(
+            'text-muted-foreground absolute top-2 right-1.5 hidden h-6 w-6 items-center justify-center rounded-md transition-opacity lg:flex',
+            'hover:bg-muted hover:text-foreground',
+            // Hidden until hover or keyboard focus, and kept while its menu is
+            // open. A touch screen has no hover: there it is always in sight.
+            'opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100'
+          )}
+        >
+          <MoreVertical className="h-4 w-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => onTogglePin(conversation)}>
+            {pinned ? (
+              <PinOff className="h-4 w-4" />
+            ) : (
+              <Pin className="h-4 w-4" />
             )}
-          >
-            <MoreVertical className="h-4 w-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => onRequestDelete(conversation)}
-            >
-              <Trash2 className="h-4 w-4" />
-              {t('deleteAction')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+            {t(pinned ? 'unpinAction' : 'pinAction')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onToggleUnread(conversation)}>
+            <MessageSquareDot className="h-4 w-4" />
+            {t(markedUnread ? 'clearUnreadAction' : 'markUnreadAction')}
+          </DropdownMenuItem>
+          {onRequestDelete && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => onRequestDelete(conversation)}
+              >
+                <Trash2 className="h-4 w-4" />
+                {t('deleteAction')}
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 });

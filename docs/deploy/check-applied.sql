@@ -585,6 +585,12 @@ WITH checks AS (
     to_regclass('public.conversion_events') IS NOT NULL
       AND to_regprocedure('public.conversion_claim_due(double precision)') IS NOT NULL,
     'supabase/migrations/097_ad_conversions.sql'
+    UNION ALL
+    SELECT
+    '098 inbox pin and unread mark',
+    to_regclass('public.conversation_user_state') IS NOT NULL
+      AND to_regprocedure('public.set_conversation_user_state(uuid, boolean, boolean)') IS NOT NULL,
+    'supabase/migrations/098_inbox_pin_and_unread_mark.sql'
   UNION ALL
   SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la

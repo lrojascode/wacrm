@@ -12,6 +12,12 @@ vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/hooks/use-workspace-permissions', () => ({
   useWorkspacePermissions: () => ({ can: () => auth.canRead, loading: false }),
 }));
+vi.mock('@/lib/inbox/user-state', async (original) => ({
+  ...(await original<typeof import('@/lib/inbox/user-state')>()),
+  readChatStates: async () => [],
+  readPinnedConversations: async () => [],
+  subscribeChatStates: () => () => {},
+}));
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => auth }));
 vi.mock('@/hooks/use-realtime', () => ({
   useRealtime: () => ({ isConnected: true }),

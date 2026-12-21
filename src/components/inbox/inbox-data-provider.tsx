@@ -30,6 +30,7 @@ import {
   type InboxState,
 } from '@/lib/inbox/store';
 import { mergeUnreadState, type UnreadState } from '@/lib/inbox/unread';
+import { subscribeChatStates } from '@/lib/inbox/user-state';
 import { createClient } from '@/lib/supabase/client';
 import type { Tag } from '@/types';
 
@@ -133,8 +134,18 @@ function InboxSync({ store }: { store: InboxStore }) {
     };
     loadMeta.current(true);
     void store.refresh();
+    void store.loadChatStates();
+    const stopChatStates = userId
+      ? subscribeChatStates(
+          createClient(),
+          userId,
+          store.onChatStateEvent,
+          () => void store.loadChatStates()
+        )
+      : () => {};
     const recover = subscribeInboxRecovery(() => {
       store.resync();
+      void store.loadChatStates();
       loadMeta.current();
     });
     const acknowledge = (event: Event) => {
@@ -163,6 +174,7 @@ function InboxSync({ store }: { store: InboxStore }) {
       stopPulse();
       window.removeEventListener(INBOX_READ_EVENT, acknowledge);
       window.removeEventListener(INBOX_SNAPSHOT_EVENT, snapshot);
+      stopChatStates();
       aborter.abort();
       store.stop();
     };

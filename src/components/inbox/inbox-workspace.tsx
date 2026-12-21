@@ -66,6 +66,10 @@ export function InboxWorkspace({ store }: { store: InboxStore }) {
   const conversations = useInboxSlice(store, (state) => state.conversations);
   const loaded = useInboxSlice(store, (state) => state.loaded);
   const resyncToken = useInboxSlice(store, (state) => state.resyncToken);
+  const chatStatesLoaded = useInboxSlice(
+    store,
+    (state) => state.chatStatesLoaded
+  );
   const scheduled = useScheduledMessages(accountId, resyncToken);
   const isConnected = useInboxSlice(store, (state) => state.realtimeConnected);
   const whatsappConnected = useInboxSlice(
@@ -157,6 +161,14 @@ export function InboxWorkspace({ store }: { store: InboxStore }) {
       }),
     [store, routeConvId, t]
   );
+
+  // Opening a chat this person had marked as unread clears the mark. Only on
+  // opening: a mark set elsewhere while it is open here stays until reopened.
+  useEffect(() => {
+    if (!routeConvId || !chatStatesLoaded) return;
+    if (store.getState().chatStates.get(routeConvId)?.marked_unread_at)
+      void store.setChatState(routeConvId, { markedUnread: false });
+  }, [store, routeConvId, chatStatesLoaded]);
 
   /**
    * Resolve a conversation id that is not in the loaded list.

@@ -600,7 +600,16 @@
       "deleteSuccess": "Conversation deleted",
       "deleteError": "Couldn't delete the conversation",
       "assignedTo": "Assigned to {name}",
-      "moreActionsFor": "More actions for {name}"
+      "moreActionsFor": "More actions for {name}",
+      "pinAction": "Pin chat",
+      "unpinAction": "Unpin chat",
+      "markUnreadAction": "Mark as unread",
+      "clearUnreadAction": "Remove unread mark",
+      "pinnedGroup": "Pinned",
+      "pinnedLabel": "Pinned chat",
+      "markedUnreadLabel": "Marked as unread",
+      "pinLimit": "You can pin up to {count} chats. Unpin one to pin another.",
+      "chatStateError": "Could not save the change. Try again."
     },
     "messageThread": {
       "loadingConversation": "Loading conversation…",
