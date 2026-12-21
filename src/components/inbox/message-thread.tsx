@@ -123,6 +123,7 @@ import {
 import { deleteAccountMedia } from '@/lib/storage/upload-media';
 import { initials } from '@/lib/initials';
 import { TemplatePicker } from './template-picker';
+import dynamic from 'next/dynamic';
 import { AiThreadBanner } from './ai-thread-banner';
 import { useInboxReadQueue } from './inbox-read-provider';
 import { useConversationAds } from './use-conversation-ads';
@@ -150,6 +151,14 @@ function renderTemplateBody(body: string, params: string[]): string {
 }
 
 const NO_SCHEDULED: ScheduledMessage[] = [];
+
+const QuoteBuilderDialog = dynamic(
+  () =>
+    import('@/components/quotes/quote-builder-dialog').then(
+      (m) => m.QuoteBuilderDialog
+    ),
+  { ssr: false }
+);
 
 interface MessageThreadProps {
   jumpRequest?: MessageJump | null;
@@ -441,6 +450,20 @@ export function MessageThread({
     [followOwnSend, onNewMessage]
   );
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [quoteBuilder, setQuoteBuilder] = useState<{
+    quoteId: string | null;
+  } | null>(null);
+  // Mobile: pixels the half-height quote sheet covers at the bottom.
+  const [sheetCover, setSheetCover] = useState(0);
+  const hadCover = useRef(false);
+  useEffect(() => {
+    // Opening the half sheet: keep the newest message just above it.
+    if (sheetCover > 0 && !hadCover.current) {
+      const thread = scrollRef.current;
+      if (thread) thread.scrollTop = thread.scrollHeight;
+    }
+    hadCover.current = sheetCover > 0;
+  }, [sheetCover, scrollRef]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const { reactions, react } = useMessageReactions(
     conversationId,
@@ -1750,7 +1773,10 @@ export function MessageThread({
             ? t('threadLabel', { name: displayName })
             : t('selectConversation')
         }
-        style={{ overflowAnchor: 'none' }}
+        style={{
+          overflowAnchor: 'none',
+          paddingBottom: sheetCover > 0 ? sheetCover : undefined,
+        }}
         data-testid="message-thread"
         data-conversation-id={conversationId ?? ''}
         aria-busy={hasSelection && !messagesLoaded}
@@ -1922,6 +1948,11 @@ export function MessageThread({
           onSendMedia={handleSendMedia}
           onSendInteractive={handleSendInteractive}
           onOpenTemplates={handleOpenTemplates}
+          onOpenQuote={
+            contact && canWrite
+              ? () => setQuoteBuilder({ quoteId: null })
+              : undefined
+          }
           onSchedule={
             canWrite && messagesLoaded
               ? (text, clear) =>
@@ -2038,6 +2069,21 @@ export function MessageThread({
         onOpenChange={setTemplateModalOpen}
         onSelect={handleSendTemplate}
       />
+      {quoteBuilder && contact && conversationId && (
+        <QuoteBuilderDialog
+          open
+          conversationId={conversationId}
+          contact={contact}
+          quoteId={quoteBuilder.quoteId}
+          onCoverChange={setSheetCover}
+          onOpenChange={(open) => {
+            if (!open) {
+              setQuoteBuilder(null);
+              setSheetCover(0);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

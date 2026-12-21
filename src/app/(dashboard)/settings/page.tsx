@@ -96,6 +96,13 @@ const CatalogSettings = dynamic(
     ),
   { loading }
 );
+const QuoteSettingsPanel = dynamic(
+  () =>
+    import('@/components/settings/quote-settings').then(
+      (m) => m.QuoteSettingsPanel
+    ),
+  { loading }
+);
 const AdsSettings = dynamic(
   () => import('@/components/settings/ads-settings').then((m) => m.AdsSettings),
   { loading }
@@ -221,6 +228,7 @@ function SettingsPageInner() {
     fields: <FieldsAndTagsPanel />,
     deals: <DealsSettings />,
     catalog: <CatalogSettings />,
+    quotes: <QuoteSettingsPanel />,
     ads: <AdsSettings />,
     conversions: <ConversionsSettings />,
     members: <MembersTab />,

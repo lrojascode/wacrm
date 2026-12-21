@@ -4672,6 +4672,372 @@ export type Database = {
           }
         ]
       }
+      quote_counters: {
+        Row: {
+          account_id: string
+          last_number: number
+        }
+        Insert: {
+          account_id: string
+          last_number?: number
+        }
+        Update: {
+          account_id?: string
+          last_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_counters_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      quote_lines: {
+        Row: {
+          id: string
+          account_id: string
+          quote_id: string
+          position: number
+          product_id: string | null
+          name: string
+          sku: string | null
+          description: string | null
+          unit: string
+          quantity: number
+          list_price: number | null
+          unit_price: number
+          line_total: number
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          quote_id: string
+          position: number
+          product_id?: string | null
+          name: string
+          sku?: string | null
+          description?: string | null
+          unit?: string
+          quantity: number
+          list_price?: number | null
+          unit_price: number
+          line_total?: number
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          quote_id?: string
+          position?: number
+          product_id?: string | null
+          name?: string
+          sku?: string | null
+          description?: string | null
+          unit?: string
+          quantity?: number
+          list_price?: number | null
+          unit_price?: number
+          line_total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_lines_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_lines_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      quote_settings: {
+        Row: {
+          account_id: string
+          format: string
+          validity_unit: string
+          validity_amount: number
+          number_prefix: string
+          business_name: string | null
+          business_details: string | null
+          footer_text: string | null
+          show_logo: boolean
+          tax_mode: string
+          tax_label: string
+          tax_rate: number
+          price_edit_min_role: Database["public"]["Enums"]["account_role_enum"]
+          max_discount_percent: number
+          caption_template: string | null
+          seller_label: string | null
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          format?: string
+          validity_unit?: string
+          validity_amount?: number
+          number_prefix?: string
+          business_name?: string | null
+          business_details?: string | null
+          footer_text?: string | null
+          show_logo?: boolean
+          tax_mode?: string
+          tax_label?: string
+          tax_rate?: number
+          price_edit_min_role?: Database["public"]["Enums"]["account_role_enum"]
+          max_discount_percent?: number
+          caption_template?: string | null
+          seller_label?: string | null
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          format?: string
+          validity_unit?: string
+          validity_amount?: number
+          number_prefix?: string
+          business_name?: string | null
+          business_details?: string | null
+          footer_text?: string | null
+          show_logo?: boolean
+          tax_mode?: string
+          tax_label?: string
+          tax_rate?: number
+          price_edit_min_role?: Database["public"]["Enums"]["account_role_enum"]
+          max_discount_percent?: number
+          caption_template?: string | null
+          seller_label?: string | null
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_settings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      quotes: {
+        Row: {
+          id: string
+          account_id: string
+          number: number | null
+          status: string
+          revision: number
+          contact_id: string | null
+          conversation_id: string | null
+          deal_id: string | null
+          created_by: string | null
+          currency: string
+          customer_name: string | null
+          note: string | null
+          discount_type: string
+          discount_value: number
+          subtotal: number
+          discount_total: number
+          total: number
+          tax_mode: string
+          tax_label: string
+          tax_rate: number
+          tax_amount: number
+          validity_unit: string
+          validity_amount: number
+          valid_until: string | null
+          doc_settings: Json
+          file_path: string | null
+          file_format: string | null
+          file_bytes: number | null
+          file_pages: number | null
+          file_generated_at: string | null
+          issued_at: string | null
+          sent_at: string | null
+          sent_by: string | null
+          last_sent_at: string | null
+          send_count: number
+          last_message_id: string | null
+          accepted_at: string | null
+          accepted_by: string | null
+          voided_at: string | null
+          voided_by: string | null
+          void_reason: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          number?: number | null
+          status?: string
+          revision?: number
+          contact_id?: string | null
+          conversation_id?: string | null
+          deal_id?: string | null
+          created_by?: string | null
+          currency: string
+          customer_name?: string | null
+          note?: string | null
+          discount_type?: string
+          discount_value?: number
+          subtotal?: number
+          discount_total?: number
+          total?: number
+          tax_mode?: string
+          tax_label?: string
+          tax_rate?: number
+          tax_amount?: number
+          validity_unit?: string
+          validity_amount?: number
+          valid_until?: string | null
+          doc_settings?: Json
+          file_path?: string | null
+          file_format?: string | null
+          file_bytes?: number | null
+          file_pages?: number | null
+          file_generated_at?: string | null
+          issued_at?: string | null
+          sent_at?: string | null
+          sent_by?: string | null
+          last_sent_at?: string | null
+          send_count?: number
+          last_message_id?: string | null
+          accepted_at?: string | null
+          accepted_by?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+          void_reason?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          number?: number | null
+          status?: string
+          revision?: number
+          contact_id?: string | null
+          conversation_id?: string | null
+          deal_id?: string | null
+          created_by?: string | null
+          currency?: string
+          customer_name?: string | null
+          note?: string | null
+          discount_type?: string
+          discount_value?: number
+          subtotal?: number
+          discount_total?: number
+          total?: number
+          tax_mode?: string
+          tax_label?: string
+          tax_rate?: number
+          tax_amount?: number
+          validity_unit?: string
+          validity_amount?: number
+          valid_until?: string | null
+          doc_settings?: Json
+          file_path?: string | null
+          file_format?: string | null
+          file_bytes?: number | null
+          file_pages?: number | null
+          file_generated_at?: string | null
+          issued_at?: string | null
+          sent_at?: string | null
+          sent_by?: string | null
+          last_sent_at?: string | null
+          send_count?: number
+          last_message_id?: string | null
+          accepted_at?: string | null
+          accepted_by?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+          void_reason?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotes_accepted_by_fkey"
+            columns: ["accepted_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_sent_by_fkey"
+            columns: ["sent_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_voided_by_fkey"
+            columns: ["voided_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       scheduled_messages: {
         Row: {
           id: string
@@ -5401,6 +5767,10 @@ export type Database = {
         Args: { p_currency: string }
         Returns: string
       }
+      currency_decimals: {
+        Args: { p_currency: string }
+        Returns: number
+      }
       dashboard_message_series: {
         Args: { p_days: number }
         Returns: Json
@@ -5605,6 +5975,10 @@ export type Database = {
         Args: { p_account: string; p_from: string; p_to: string; p_pipeline?: string; p_assignee?: string; p_unassigned?: boolean; p_dim?: string; p_key?: string; p_with_contact?: boolean; p_with_chat?: boolean; p_limit?: number; p_offset?: number }
         Returns: Json
       }
+      mark_quote_sent: {
+        Args: { p_account: string; p_quote: string; p_user: string; p_message: string }
+        Returns: undefined
+      }
       match_ai_knowledge_fts: {
         Args: { p_account_id: string; p_query: string; p_match_count: number }
         Returns: { id: string; content: string; rank: number }[]
@@ -5689,6 +6063,10 @@ export type Database = {
         Args: { p_pipeline_id: string }
         Returns: Json
       }
+      prepare_quote: {
+        Args: { p_account: string; p_quote: string; p_locale: string }
+        Returns: Database["public"]["Tables"]["quotes"]["Row"]
+      }
       process_due_tasks: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -5704,6 +6082,14 @@ export type Database = {
       queue_broadcast: {
         Args: { p_account: string; p_broadcast: string; p_delay_seconds?: number }
         Returns: boolean
+      }
+      quote_can_edit_prices: {
+        Args: { p_account: string; p_user: string }
+        Returns: boolean
+      }
+      recalculate_quote: {
+        Args: { p_quote: string }
+        Returns: undefined
       }
       recompute_broadcast_counts: {
         Args: { bid: string }
@@ -5821,6 +6207,10 @@ export type Database = {
         Args: { p_flow: string; p_account: string; p_expected_status: string; p_patch: Json; p_nodes?: Json }
         Returns: string
       }
+      save_quote_draft: {
+        Args: { p_account: string; p_user: string; p_quote: string; p_payload: Json }
+        Returns: string
+      }
       schedule_automation_wait: {
         Args: { p_automation: string; p_step: string; p_contact: string; p_log: string; p_context: Json; p_delay_seconds: number; p_stop_at?: string }
         Returns: string
@@ -5887,6 +6277,10 @@ export type Database = {
       }
       update_conversation_last_message: {
         Args: { p_conversation_id: string; p_last_message_text: string; p_last_message_at?: string; p_increment_unread?: boolean }
+        Returns: undefined
+      }
+      void_quote: {
+        Args: { p_account: string; p_quote: string; p_user: string; p_reason: string }
         Returns: undefined
       }
       web_push_recipients: {

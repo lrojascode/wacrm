@@ -340,3 +340,40 @@ it('fuera del modo nota no hay menú @ y Enter envía el mensaje tal cual', asyn
     vi.unstubAllGlobals();
   }
 });
+
+it('sin onOpenQuote no aparece la entrada de cotización', async () => {
+  render(<MessageComposer {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'moreActions' }));
+  await screen.findByRole('menuitem', { name: 'interactiveMessage' });
+  expect(screen.queryByRole('menuitem', { name: 'quote' })).toBeNull();
+});
+
+it('con onOpenQuote, el menú «+» la ofrece y pulsarla la llama', async () => {
+  const onOpenQuote = vi.fn();
+  render(<MessageComposer {...props} onOpenQuote={onOpenQuote} />);
+  fireEvent.click(screen.getByRole('button', { name: 'moreActions' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'quote' }));
+  expect(onOpenQuote).toHaveBeenCalledOnce();
+});
+
+it('con onOpenQuote, la hoja de acciones la ofrece aunque la ventana esté cerrada', async () => {
+  const media = vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query) =>
+      ({
+        matches: true,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }) as unknown as MediaQueryList
+  );
+  const onOpenQuote = vi.fn();
+  render(
+    <MessageComposer {...props} sessionExpired onOpenQuote={onOpenQuote} />
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'moreActions' }));
+  const item = await screen.findByRole('menuitem', { name: 'quote' });
+  expect(item).not.toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(item);
+  expect(onOpenQuote).toHaveBeenCalledOnce();
+  media.mockRestore();
+});

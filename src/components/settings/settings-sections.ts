@@ -10,6 +10,7 @@ import {
   Palette,
   PhoneCall,
   PlugZap,
+  ReceiptText,
   Shield,
   Sparkles,
   Tags,
@@ -42,6 +43,7 @@ export const SETTINGS_SECTIONS = [
   'fields',
   'deals',
   'catalog',
+  'quotes',
   'ads',
   'conversions',
   'members',
@@ -154,6 +156,12 @@ export const SECTION_META: Record<SettingsSection, SectionMeta> = {
     id: 'catalog',
     label: 'Catalog',
     icon: Package,
+    group: 'workspace',
+  },
+  quotes: {
+    id: 'quotes',
+    label: 'Quotes',
+    icon: ReceiptText,
     group: 'workspace',
   },
   ads: {
