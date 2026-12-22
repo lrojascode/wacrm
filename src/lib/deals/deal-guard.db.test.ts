@@ -343,10 +343,10 @@ it('borrar un contacto vacía también el texto del cierre guardado en el histor
         (value) => value != null
       )
     );
-  expect((await texts()).sort()).toEqual([
-    'Detalle de prueba',
-    'Pedido de prueba',
-  ]);
+  // Cada paso guarda una copia: el mismo texto puede estar varias veces.
+  expect(new Set(await texts())).toEqual(
+    new Set(['Detalle de prueba', 'Pedido de prueba'])
+  );
 
   const { error } = await a.members.owner.client
     .from('contacts')
