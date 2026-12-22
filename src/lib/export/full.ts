@@ -39,7 +39,6 @@ export const NOT_EXPORTED: Record<string, string> = {
   away_notices:
     'registro técnico del aviso fuera de horario; el mensaje enviado ya va en el chat',
   scheduled_messages: 'cola interna; los mensajes enviados ya van en el chat',
-  deal_transitions: 'historial operativo; el estado del negocio va en deals',
 };
 
 type Row = Record<string, unknown> & { contact_id: string };
