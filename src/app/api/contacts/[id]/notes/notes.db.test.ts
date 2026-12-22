@@ -223,7 +223,9 @@ test('un contacto sin conversación avisa sin push', async () => {
       .eq('account_id', a.accountId)
       .eq('user_id', target)
       .eq('type', 'note_mention')
+      .eq('contact_id', contact.id)
   );
+  expect(rows).toHaveLength(1);
   expect(rows[0].conversation_id).toBeNull();
   expect(push.after).not.toHaveBeenCalled();
 });

@@ -640,7 +640,18 @@ export const ROUTES: Record<string, RouteCase> = {
   },
   'export/full#GET': { access: owner },
   'business-hours#GET': { access: { role: 'viewer' } },
-  'business-hours#PUT': { access: { role: 'admin' } },
+  'business-hours#PUT': {
+    access: { role: 'admin' },
+    call: () => ({
+      body: {
+        away_enabled: false,
+        away_message: '',
+        schedule: Object.fromEntries(
+          ['1', '2', '3', '4', '5', '6', '7'].map((day) => [day, []])
+        ),
+      },
+    }),
+  },
   'business-hours/pause#PUT': {
     access: { role: 'admin' },
     call: () => ({ body: { until: null } }),

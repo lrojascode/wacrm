@@ -44,6 +44,9 @@ const key = () => crypto.randomUUID();
 
 const HOUR = 3_600_000;
 
+// El número no se repite en una empresa.
+let lastNumber = 100;
+
 /** Cotización emitida en un chat con mensaje reciente del cliente. */
 async function issuedQuote(
   company: Company,
@@ -52,6 +55,7 @@ async function issuedQuote(
     status?: string;
     filePath?: string | null;
     customerAt?: number;
+    number?: number;
   } = {}
 ) {
   const chat = await createChat(company);
@@ -85,7 +89,7 @@ async function issuedQuote(
         currency: 'PEN',
         status: opts.status ?? 'issued',
         customer_name: 'Ana María',
-        number: 42,
+        number: opts.number ?? ++lastNumber,
         subtotal: 120,
         total: 120,
         file_path: path,
@@ -175,7 +179,7 @@ test('reenviar suma un envío y no cambia la fecha del primero', async () => {
 });
 
 test('sin mensaje, el pie es el título y el número', async () => {
-  const q = await issuedQuote(a);
+  const q = await issuedQuote(a, { number: 42 });
   await send(q.id, { caption: '', idempotency_key: key() });
   expect(provider.sentTo(q.phone)[0].image.caption).toBe('Cotización 0042');
 });

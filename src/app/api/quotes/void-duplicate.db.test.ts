@@ -55,6 +55,9 @@ async function product(
   return p.id as string;
 }
 
+// El número no se repite en una empresa.
+let lastNumber = 0;
+
 /** Cotización numerada con una línea de catálogo (o libre). */
 async function numbered(
   company: Company,
@@ -75,7 +78,7 @@ async function numbered(
         created_by: company.ownerId,
         currency: 'PEN',
         status: opts.status ?? 'sent',
-        number: opts.number === undefined ? 7 : opts.number,
+        number: opts.number === undefined ? ++lastNumber : opts.number,
         customer_name: 'Ana',
         subtotal: 10,
         total: 10,
@@ -109,6 +112,14 @@ const row = async (id: string) =>
 beforeAll(async () => {
   a = await createCompany('qv-a');
   b = await createCompany('qv-b');
+  // La misma moneda que sus productos y cotizaciones.
+  await must(
+    admin
+      .from('accounts')
+      .update({ default_currency: 'PEN' })
+      .in('id', [a.accountId, b.accountId])
+      .select('id')
+  );
 });
 afterAll(async () => {
   await dropCompany(a);
