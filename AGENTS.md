@@ -81,5 +81,16 @@ todo lo anterior:
   misma rama y vuelve a hacer push; el PR se actualiza solo.
 - **«Apaga todo»**: detén por su PID el servidor que arrancaste y ejecuta `supabase stop` (conserva los
   datos locales).
+- **En la nube** (claude.ai/code, `CLAUDE_CODE_REMOTE=true`) no hay nada instalado de antemano y él no
+  instala nada: prepáralo tú.
+  - Si faltan, instala Node 24, pnpm (`corepack enable`), las dependencias (`pnpm install
+    --frozen-lockfile`) y la CLI de Supabase 2.117.0: el binario de su publicación oficial en GitHub,
+    comprobado con el archivo de sumas de esa versión.
+  - No puede abrir tu `localhost`: enséñale capturas de escritorio y de móvil hechas con Playwright. Si
+    Supabase no arranca o las capturas no se ven, dilo, describe el cambio y sigue; lo verá en la web de
+    pruebas.
+  - Si no hay `gh` o no tiene sesión, no la pidas. Haz push de la rama y dale el enlace
+    `https://github.com/lrojascode/wacrm/compare/main...<su-usuario>:<rama>?expand=1` y el texto del PR
+    para pegar. Para la revisión, pídele que pegue los comentarios.
 - Si algo falla y no sabes arreglarlo sin saltarte una regla, para y dile que escriba al mantenedor con el
   mensaje de error copiado.
