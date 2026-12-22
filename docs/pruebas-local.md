@@ -25,9 +25,9 @@ Supabase.
 Otras URLs útiles:
 
 - **Supabase Studio** (ver o editar tablas a mano): http://127.0.0.1:54323 (solo si arrancaste
-  Supabase con todos los servicios, `supabase start`).
+  Supabase con todos los servicios, `node scripts/db/supabase.mjs start`).
 
-Para borrar todo y empezar de cero: `supabase db reset` y de nuevo `pnpm dev:setup`.
+Para borrar todo y empezar de cero: `pnpm db:reset` y de nuevo `pnpm dev:setup`.
 
 ---
 

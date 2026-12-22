@@ -20,7 +20,13 @@ puede comprobar: filtros, políticas RLS, límites de filas, restricciones y dis
 corepack enable && pnpm install --frozen-lockfile
 pnpm run supabase:start:test          # aplica supabase/migrations y supabase/seed.sql
 supabase status -o env                # claves y URLs
+pnpm db:reset                         # desde cero, si hace falta
 ```
+
+Arranca y reinicia siempre con estos scripts, no con `supabase start` ni `supabase db reset`.
+La CLI aplica cada migración sin transacción y, desde la 070, se escriben para el SQL Editor de
+producción, que sí la abre (la 073 se detiene sin ella). `scripts/db/supabase.mjs` las envuelve
+mientras corre la CLI y las deja como estaban al terminar.
 
 `.env.local` (no se sube) necesita cuatro variables:
 

@@ -67,7 +67,7 @@ El perfil `supabase:start:inbox:test` incluye Storage, Auth, REST, Realtime y
 PostgreSQL. Si la pila reducida estaba levantada, usar `supabase stop` sin
 `--no-backup` antes de iniciar ese perfil. Las credenciales de `.env.local`
 deben corresponder a esa pila local. Un reset se realiza **solo** en la base local
-E2E descartable (`supabase db reset --local`), nunca en una base compartida.
+E2E descartable (`pnpm db:reset`), nunca en una base compartida.
 
 `E2E_PROVIDER_MOCKS=1` precarga un transporte exclusivamente en el proceso E2E.
 Las rutas reales de Next, autenticación, persistencia y Storage se ejecutan;
