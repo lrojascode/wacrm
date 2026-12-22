@@ -2877,8 +2877,8 @@ export type Database = {
           conversation_id: string
           pinned_at: string | null
           marked_unread_at: string | null
-          archived_at: string | null
           updated_at: string
+          archived_at: string | null
         }
         Insert: {
           account_id: string
@@ -2886,8 +2886,8 @@ export type Database = {
           conversation_id: string
           pinned_at?: string | null
           marked_unread_at?: string | null
-          archived_at?: string | null
           updated_at?: string
+          archived_at?: string | null
         }
         Update: {
           account_id?: string
@@ -2895,8 +2895,8 @@ export type Database = {
           conversation_id?: string
           pinned_at?: string | null
           marked_unread_at?: string | null
-          archived_at?: string | null
           updated_at?: string
+          archived_at?: string | null
         }
         Relationships: [
           {
