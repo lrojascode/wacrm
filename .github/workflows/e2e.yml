@@ -71,6 +71,8 @@ jobs:
       # fails, the cause is almost always a migration that is not
       # idempotent — the same failure a customer would hit on a fresh
       # project, so it is worth surfacing loudly.
+      # Pasa por scripts/db/supabase.mjs: desde la 070, cada migración en su
+      # transacción, como en el SQL Editor de producción (plan 18).
       # The inbox suite uses Auth, REST, Realtime and local Storage.
       # Run the inbox stack available locally; Studio,
       # email capture, analytics and Edge Functions are not exercised.

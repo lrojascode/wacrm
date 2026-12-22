@@ -65,6 +65,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Ninguna migración envuelta por scripts/db/supabase.mjs llega a un
+      # commit (plan 18).
+      - name: Migraciones sin envolver
+        run: node scripts/db/supabase.mjs --comprobar
+
       - name: Lint
         run: pnpm run lint
 
@@ -125,7 +130,8 @@ jobs:
           version: 2.117.0
 
       # Aplica supabase/migrations y supabase/seed.sql. Solo Auth, REST y
-      # Postgres hacen falta aquí.
+      # Postgres hacen falta aquí. Pasa por scripts/db/supabase.mjs: desde la
+      # 070, cada migración en su transacción, como en el SQL Editor (plan 18).
       - name: Start Supabase (test services only)
         run: pnpm run supabase:start:test
 

@@ -168,7 +168,7 @@ async function seedSampleChat(admin, userId) {
     .maybeSingle();
   if (error || !profile?.account_id) {
     throw new Error(
-      'El usuario no tiene empresa: las migraciones no estan aplicadas. Ejecuta `supabase db reset`.'
+      'El usuario no tiene empresa: las migraciones no estan aplicadas. Ejecuta `pnpm db:reset`.'
     );
   }
   const accountId = profile.account_id;
@@ -188,24 +188,22 @@ async function seedSampleChat(admin, userId) {
   if (!line) {
     console.warn(
       `Aviso: no hay una linea de WhatsApp de prueba (${SEED_PHONE_NUMBER_ID}). Viene de supabase/seed.sql: ` +
-        '`supabase db reset` la crea. Sin ella el simulador de mensajes no tiene a donde escribir.'
+        '`pnpm db:reset` la crea. Sin ella el simulador de mensajes no tiene a donde escribir.'
     );
   }
 
   check(
     'contacto',
-    await admin
-      .from('contacts')
-      .upsert(
-        {
-          id: SAMPLE.contact,
-          account_id: accountId,
-          user_id: userId,
-          phone: SAMPLE.phone,
-          name: 'Cliente de ejemplo',
-        },
-        { onConflict: 'id' }
-      )
+    await admin.from('contacts').upsert(
+      {
+        id: SAMPLE.contact,
+        account_id: accountId,
+        user_id: userId,
+        phone: SAMPLE.phone,
+        name: 'Cliente de ejemplo',
+      },
+      { onConflict: 'id' }
+    )
   );
   check(
     'conversacion',
