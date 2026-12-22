@@ -111,11 +111,15 @@ export async function newChat(company: Company) {
   return createChat(company);
 }
 
-/** Una venta ganada. Si no se da el chat, de un contacto nuevo. */
+/**
+ * Una venta ganada. Si no se da el chat, de un contacto nuevo. `again`: el
+ * vendedor confirma otra venta a quien acaba de comprar.
+ */
 export async function sell(
   company: Company,
   value = 150.5,
-  chat?: { contactId: string; conversationId: string; phone: string }
+  chat?: { contactId: string; conversationId: string; phone: string },
+  again = false
 ): Promise<Sale> {
   const c = chat ?? (await createChat(company));
   const result = await must(
@@ -126,6 +130,7 @@ export async function sell(
       p_action: 'won',
       p_contact: c.contactId,
       p_value: value,
+      p_allow_recent: again,
     })
   );
   expect(result.ok).toBe(true);
