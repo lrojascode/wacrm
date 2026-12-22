@@ -36,6 +36,15 @@ export interface QuoteLine {
   line_total: number;
 }
 
+/** Una columna de datos de pago del pie del documento. */
+// Alias y no interfaz: así cabe en una columna jsonb.
+export type PaymentBlock = {
+  title: string;
+  body: string;
+};
+
+export type DocHeader = 'dark' | 'light';
+
 export interface QuoteDocSettings {
   business_name?: string;
   business_details?: string | null;
@@ -46,6 +55,10 @@ export interface QuoteDocSettings {
   locale?: string;
   seller_name?: string | null;
   seller_label?: string | null;
+  payment_title?: string | null;
+  payment_blocks?: PaymentBlock[];
+  doc_header?: DocHeader;
+  doc_accent?: string | null;
   validity_unit?: ValidityUnit;
   /** 'AAAA-MM-DDTHH:MM' en la hora de la empresa, escritos por prepare_quote. */
   issued_local?: string;
@@ -78,6 +91,9 @@ export interface Quote {
   validity_amount: number;
   valid_until: string | null;
   doc_settings: QuoteDocSettings;
+  /** Escritos en el cotizador; null: los de por defecto. */
+  customer_name_input?: string | null;
+  seller_name?: string | null;
   file_path: string | null;
   file_format: QuoteFormat | null;
   file_bytes: number | null;
@@ -111,6 +127,10 @@ export interface QuoteSettings {
   max_discount_percent: number;
   caption_template: string | null;
   seller_label: string | null;
+  payment_title: string | null;
+  payment_blocks: PaymentBlock[];
+  doc_header: DocHeader;
+  doc_accent: string | null;
 }
 
 /** Los mismos valores por defecto que las columnas de `quote_settings`. */
@@ -130,4 +150,8 @@ export const DEFAULT_QUOTE_SETTINGS: QuoteSettings = {
   max_discount_percent: 0,
   caption_template: null,
   seller_label: null,
+  payment_title: null,
+  payment_blocks: [],
+  doc_header: 'dark',
+  doc_accent: null,
 };

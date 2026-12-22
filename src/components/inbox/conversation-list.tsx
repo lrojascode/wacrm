@@ -41,6 +41,8 @@ import {
   Users,
   Pin,
   PinOff,
+  Archive,
+  ArchiveRestore,
   MessageSquareDot,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
@@ -53,6 +55,7 @@ import {
   isPinned,
   MAX_PINNED,
   pinnedFirst,
+  isArchived,
 } from '@/lib/inbox/user-state';
 import {
   ActionSheet,
@@ -113,7 +116,8 @@ const STATUS_LABELS = {
   closed: 'statusClosed',
 } as const;
 
-type InboxFilter = ConversationStatus | 'all' | 'unread' | 'snoozed';
+type InboxFilter =
+  ConversationStatus | 'all' | 'unread' | 'snoozed' | 'archived';
 const QUEUES = [
   'all',
   'mine',
@@ -133,6 +137,7 @@ const PHONE_FILTERS: readonly InboxFilter[] = [
   'open',
   'closed',
   'snoozed',
+  'archived',
 ];
 const QUEUE_LINK = 'flex min-h-12 items-center gap-3 border-b px-2 text-sm';
 
@@ -156,6 +161,7 @@ export const ConversationList = memo(function ConversationList({
       { label: t('filterPending'), value: 'pending' },
       { label: t('filterClosed'), value: 'closed' },
       { label: mobile('snoozed'), value: 'snoozed' },
+      { label: t('filterArchived'), value: 'archived' },
     ],
     [t, mobile]
   );
@@ -259,7 +265,7 @@ export const ConversationList = memo(function ConversationList({
   const changeChatState = useCallback(
     async (
       conversation: Conversation,
-      change: { pinned?: boolean; markedUnread?: boolean }
+      change: { pinned?: boolean; markedUnread?: boolean; archived?: boolean }
     ) => {
       // Marked while open, it could never be cleared "on opening".
       if (change.markedUnread && conversation.id === activeConversationId)
@@ -268,6 +274,7 @@ export const ConversationList = memo(function ConversationList({
       if (result === 'pin_limit')
         toast.error(t('pinLimit', { count: MAX_PINNED }));
       else if (result === 'failed') toast.error(t('chatStateError'));
+      return result;
     },
     [store, activeConversationId, t]
   );
@@ -279,6 +286,30 @@ export const ConversationList = memo(function ConversationList({
         pinned: !isPinned(store.getState().chatStates, conversation.id),
       }),
     [changeChatState, store]
+  );
+  const toggleArchive = useCallback(
+    (conversation: Conversation) => {
+      const states = store.getState().chatStates;
+      const archive = !isArchived(states, conversation);
+      const wasPinned = isPinned(states, conversation.id);
+      void changeChatState(conversation, { archived: archive }).then(
+        (result) => {
+          if (!archive || result !== 'ok') return;
+          toast.success(t('archivedToast'), {
+            action: {
+              label: t('undo'),
+              onClick: () =>
+                // Archivar desfijó: deshacer lo deja como estaba.
+                void changeChatState(
+                  conversation,
+                  wasPinned ? { pinned: true } : { archived: false }
+                ),
+            },
+          });
+        }
+      );
+    },
+    [changeChatState, store, t]
   );
   const toggleUnread = useCallback(
     (conversation: Conversation) =>
@@ -716,7 +747,9 @@ export const ConversationList = memo(function ConversationList({
                     minute={minute}
                     pinned={isPinned(chatStates, conv.id)}
                     markedUnread={isMarkedUnread(chatStates, conv.id)}
+                    archived={isArchived(chatStates, conv)}
                     onTogglePin={togglePin}
+                    onToggleArchive={toggleArchive}
                     onToggleUnread={toggleUnread}
                     onLongPress={isMobile ? setRowMenu : undefined}
                   />
@@ -842,6 +875,16 @@ export const ConversationList = memo(function ConversationList({
                 isMarkedUnread(chatStates, rowMenu.id)
                   ? 'clearUnreadAction'
                   : 'markUnreadAction'
+              )}
+            </SheetItem>
+            <SheetItem
+              icon={isArchived(chatStates, rowMenu) ? ArchiveRestore : Archive}
+              onClick={() => toggleArchive(rowMenu)}
+            >
+              {t(
+                isArchived(chatStates, rowMenu)
+                  ? 'unarchiveAction'
+                  : 'archiveAction'
               )}
             </SheetItem>
           </>
@@ -975,7 +1018,9 @@ interface ConversationItemProps {
   agentName?: string;
   pinned: boolean;
   markedUnread: boolean;
+  archived: boolean;
   onTogglePin: (conversation: Conversation) => void;
+  onToggleArchive: (conversation: Conversation) => void;
   onToggleUnread: (conversation: Conversation) => void;
   /** Phone only: touch and hold opens the actions of the chat. */
   onLongPress?: (conversation: Conversation) => void;
@@ -993,7 +1038,9 @@ const ConversationItem = memo(function ConversationItem({
   showAi,
   pinned,
   markedUnread,
+  archived,
   onTogglePin,
+  onToggleArchive,
   onToggleUnread,
   onLongPress,
 }: ConversationItemProps) {
@@ -1152,6 +1199,13 @@ const ConversationItem = memo(function ConversationItem({
                   className="mr-1 inline size-3 -rotate-45"
                 />
               )}
+              {archived && (
+                <Archive
+                  role="img"
+                  aria-label={t('archivedLabel')}
+                  className="mr-1 inline size-3"
+                />
+              )}
               <span className="max-lg:hidden">{timeAgo}</span>
               {conversation.last_message_at && (
                 <time
@@ -1284,6 +1338,14 @@ const ConversationItem = memo(function ConversationItem({
           <DropdownMenuItem onClick={() => onToggleUnread(conversation)}>
             <MessageSquareDot className="h-4 w-4" />
             {t(markedUnread ? 'clearUnreadAction' : 'markUnreadAction')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onToggleArchive(conversation)}>
+            {archived ? (
+              <ArchiveRestore className="h-4 w-4" />
+            ) : (
+              <Archive className="h-4 w-4" />
+            )}
+            {t(archived ? 'unarchiveAction' : 'archiveAction')}
           </DropdownMenuItem>
           {onRequestDelete && (
             <>

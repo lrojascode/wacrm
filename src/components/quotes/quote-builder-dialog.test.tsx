@@ -19,6 +19,7 @@ const auth = vi.hoisted(() => ({
   accountRole: 'supervisor' as string | null,
   defaultCurrency: 'PEN',
   canEditSettings: false,
+  profile: { full_name: 'Luisa Perfil' } as { full_name: string | null } | null,
 }));
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => auth }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -807,6 +808,11 @@ it('un PDF se muestra con el visor', async () => {
   expect(await screen.findByTestId('pdf-viewer')).toHaveTextContent(
     'https://files.test/q1.pdf'
   );
+  // Marco de alto fijo que no se desplaza: si se desplazara, su barra
+  // aparecería al dibujar la página, cambiaría el ancho y el PDF parpadearía.
+  const frame = screen.getByTestId('pdf-viewer').closest('[data-pdf-frame]');
+  expect(frame).toHaveClass('h-[60vh]');
+  expect(frame).not.toHaveClass('overflow-y-auto');
   expect(
     screen.queryByRole('img', { name: /Cotización N\.º 0001/ })
   ).toBeNull();
@@ -1319,4 +1325,94 @@ it('a media altura sin propuesta no se pinta la franja', async () => {
   open({ sourceMessages: asked, onSourceChange });
   await option(/Gorra/);
   expect(screen.queryByText(/Lo que pidió/)).toBeNull();
+});
+
+it('en Ajustes salen el cliente y el asesor: el nombre guardado manda sobre el del perfil', async () => {
+  db.answer = (call) =>
+    call.table === 'quote_sellers'
+      ? { data: { name: 'Luisa Guardada' } }
+      : undefined;
+  open();
+  fireEvent.click(await option(/Gorra/));
+  fireEvent.click(next());
+  expect(
+    await screen.findByRole('textbox', { name: 'Nombre del cliente' })
+  ).toHaveValue('Ana');
+  await waitFor(() =>
+    expect(
+      screen.getByRole('textbox', { name: 'Nombre del asesor' })
+    ).toHaveValue('Luisa Guardada')
+  );
+});
+
+it('sin nombre guardado, el asesor es el del perfil', async () => {
+  open();
+  fireEvent.click(await option(/Gorra/));
+  fireEvent.click(next());
+  await waitFor(() =>
+    expect(
+      screen.getByRole('textbox', { name: 'Nombre del asesor' })
+    ).toHaveValue('Luisa Perfil')
+  );
+});
+
+it('lo escrito en Ajustes viaja al generar; lo que no se toca, no', async () => {
+  serverAnswers();
+  open();
+  fireEvent.click(await option(/Gorra/));
+  fireEvent.click(next());
+  fireEvent.change(
+    await screen.findByRole('textbox', { name: 'Nombre del cliente' }),
+    { target: { value: 'Ana María Torres' } }
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Vista previa' }));
+  await screen.findByRole('img', { name: /Cotización N\.º 0001/ });
+  const issue = fetchMock.mock.calls.find(([url]) =>
+    String(url).endsWith('/issue')
+  );
+  expect(JSON.parse(String((issue?.[1] as RequestInit).body))).toEqual({
+    customer_name: 'Ana María Torres',
+    format: 'image',
+  });
+});
+
+it('en Ajustes se elige imagen o PDF, y viaja al generar', async () => {
+  serverAnswers();
+  open();
+  fireEvent.click(await option(/Gorra/));
+  fireEvent.click(next());
+  const image = await screen.findByRole('radio', { name: 'Imagen' });
+  const pdf = screen.getByRole('radio', { name: 'PDF' });
+  expect(image).toBeChecked();
+  fireEvent.click(pdf);
+  expect(pdf).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Vista previa' }));
+  await waitFor(() =>
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).endsWith('/issue'))
+    ).toBe(true)
+  );
+  const issue = fetchMock.mock.calls.find(([url]) =>
+    String(url).endsWith('/issue')
+  );
+  expect(JSON.parse(String((issue?.[1] as RequestInit).body))).toMatchObject({
+    format: 'pdf',
+  });
+});
+
+it('el formato de Ajustes de la empresa es el de partida', async () => {
+  quoteSettings.value = { ...quoteSettings.value, format: 'pdf' };
+  open();
+  fireEvent.click(await option(/Gorra/));
+  fireEvent.click(next());
+  expect(await screen.findByRole('radio', { name: 'PDF' })).toBeChecked();
+});
+
+it('con más de 15 productos solo se puede PDF', async () => {
+  db.answer = manyLines(16);
+  open();
+  await screen.findByDisplayValue('Servicio 16');
+  fireEvent.click(next());
+  expect(await screen.findByRole('radio', { name: 'Imagen' })).toBeDisabled();
+  expect(screen.getByRole('radio', { name: 'PDF' })).toBeChecked();
 });

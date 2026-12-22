@@ -3,6 +3,7 @@ import en from '../../../messages/en.json';
 import ko from '../../../messages/ko.json';
 export type DocumentLabels = Record<
   | 'title'
+  | 'index'
   | 'number'
   | 'date'
   | 'validUntil'

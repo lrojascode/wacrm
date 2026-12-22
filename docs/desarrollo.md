@@ -29,7 +29,8 @@ de Docker (unos minutos).
 ### Qué hace `pnpm dev:setup`
 
 1. Si Supabase local no está en marcha, ejecuta `pnpm supabase:start:inbox:test`. Esto aplica
-   `supabase/migrations/*` y `supabase/seed.sql`.
+   `supabase/migrations/*` y `supabase/seed.sql`, cada migración desde la 070 en su transacción,
+   como en producción.
 2. Crea `.env.local` con las claves locales **solo si no existe**. Si ya tienes uno, no lo toca.
 3. Deja un usuario de desarrollo con contraseña conocida (el registro público está cerrado), pone
    nombre a su empresa y añade un contacto, una conversación y un mensaje de ejemplo.
@@ -37,6 +38,11 @@ de Docker (unos minutos).
 Es idempotente: puedes repetirlo. Solo trabaja con bases locales: si la URL de Supabase de tu
 `.env.local` no es `127.0.0.1` o `localhost`, se detiene sin tocar nada.
 Opciones: `--no-start` (no arranca Supabase), `--from-env` (toma las claves del entorno).
+
+Para volver a aplicar las migraciones y el seed desde cero: `pnpm db:reset`, no `supabase db reset`.
+La CLI aplica cada migración sin transacción y, desde la 070, se escriben para el SQL Editor de
+producción, que sí la abre (la 073 se detiene sin ella). `scripts/db/supabase.mjs` las envuelve
+mientras corre la CLI y las deja como estaban al terminar.
 
 ### Sin tráfico externo: `pnpm dev:mock`
 

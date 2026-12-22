@@ -1,9 +1,9 @@
 -- ============================================================
 -- CRM — full install (fresh deployment, all migrations)
--- Migrations 001 through 105, in order.
+-- Migrations 001 through 107, in order.
 --
 -- GENERATED FILE — do not edit. Regenerate with:
---   ./scripts/deploy/bundle-migrations.sh docs/deploy/full-install.sql 001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 045 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 077 078 079 080 081 082 083 084 085 086 087 088 089 090 091 092 093 094 095 096 097 098 099 100 101 102 103 104 105
+--   ./scripts/deploy/bundle-migrations.sh docs/deploy/full-install.sql 001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 045 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 077 078 079 080 081 082 083 084 085 086 087 088 089 090 091 092 093 094 095 096 097 098 099 100 101 102 103 104 105 106 107
 --
 -- HOW TO APPLY
 --   1. Supabase Cloud -> SQL Editor -> New query, on an EMPTY project.
@@ -20721,6 +20721,490 @@ NOTIFY pgrst, 'reload schema';
 COMMIT;
 
 -- ############################################################
+-- ##  106_quote_document.sql
+-- ############################################################
+
+BEGIN;
+-- ============================================================
+-- 106_quote_document
+--
+-- Diseño del documento de cotización y datos que lo completan:
+--   1. `quote_settings`: datos de pago del pie (título, hasta tres columnas),
+--      cabecera oscura o clara y color del título.
+--   2. `quote_sellers`: el nombre con que cada persona firma como asesor en
+--      su empresa. Sin fila vale el nombre de su perfil.
+--   3. `quotes`: nombre del cliente y del asesor escritos en el cotizador.
+--   4. `set_quote_next_number`: la numeración puede empezar o saltar a un
+--      número más alto, nunca volver atrás.
+--   5. `prepare_quote` copia todo lo anterior en `doc_settings`.
+--
+-- Se aplica ANTES de desplegar. La aplicación anterior no lee las columnas
+-- nuevas y `prepare_quote` le devuelve lo mismo que antes más claves que
+-- ignora. Necesita la 103. Idempotente. Ejecutar en una transacción.
+-- ============================================================
+
+SET LOCAL lock_timeout = '3s';
+
+-- ------------------------------------------------------------
+-- 1. Ajustes del documento
+-- ------------------------------------------------------------
+
+ALTER TABLE public.quote_settings
+  ADD COLUMN IF NOT EXISTS payment_title text,
+  ADD COLUMN IF NOT EXISTS payment_blocks jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS doc_header text NOT NULL DEFAULT 'dark',
+  ADD COLUMN IF NOT EXISTS doc_accent text;
+
+ALTER TABLE public.quote_settings
+  DROP CONSTRAINT IF EXISTS quote_settings_payment_title,
+  DROP CONSTRAINT IF EXISTS quote_settings_payment_blocks,
+  DROP CONSTRAINT IF EXISTS quote_settings_doc_header,
+  DROP CONSTRAINT IF EXISTS quote_settings_doc_accent;
+ALTER TABLE public.quote_settings
+  ADD CONSTRAINT quote_settings_payment_title
+    CHECK (payment_title IS NULL OR char_length(btrim(payment_title)) BETWEEN 1 AND 80),
+  ADD CONSTRAINT quote_settings_payment_blocks
+    CHECK (jsonb_typeof(payment_blocks) = 'array' AND jsonb_array_length(payment_blocks) <= 3
+           AND octet_length(payment_blocks::text) <= 2000),
+  ADD CONSTRAINT quote_settings_doc_header CHECK (doc_header IN ('dark', 'light')),
+  ADD CONSTRAINT quote_settings_doc_accent
+    CHECK (doc_accent IS NULL OR doc_accent ~ '^#[0-9A-Fa-f]{6}$');
+
+COMMENT ON COLUMN public.quote_settings.payment_blocks IS
+  'Columnas del pie con los datos de pago: [{"title": "...", "body": "..."}], hasta 3. El servidor valida cada campo.';
+COMMENT ON COLUMN public.quote_settings.doc_header IS
+  'Cabecera del documento: dark (fondo oscuro, para logos claros) o light.';
+COMMENT ON COLUMN public.quote_settings.doc_accent IS
+  'Color del título y del total (#RRGGBB). Nulo: el del tema de la empresa.';
+
+-- ------------------------------------------------------------
+-- 2. Nombre de asesor de cada persona
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS public.quote_sellers (
+  account_id uuid NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  name text NOT NULL CHECK (
+    name = btrim(name) AND char_length(name) BETWEEN 1 AND 60 AND name !~ '[[:cntrl:]]'),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id, user_id)
+);
+COMMENT ON TABLE public.quote_sellers IS
+  'Nombre con que cada persona firma sus cotizaciones. Sin fila, el de su perfil.';
+
+CREATE INDEX IF NOT EXISTS quote_sellers_user_idx ON public.quote_sellers (user_id);
+
+ALTER TABLE public.quote_sellers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.quote_sellers FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.quote_sellers TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.quote_sellers TO service_role;
+-- Cada persona lee el suyo, en la empresa de su perfil. Escribe el servidor.
+DROP POLICY IF EXISTS quote_sellers_select ON public.quote_sellers;
+CREATE POLICY quote_sellers_select ON public.quote_sellers FOR SELECT TO authenticated
+  USING (user_id = (SELECT auth.uid())
+         AND account_id = (SELECT p.account_id FROM public.profiles p WHERE p.user_id = (SELECT auth.uid())));
+
+-- ------------------------------------------------------------
+-- 3. Nombres escritos en el cotizador
+-- ------------------------------------------------------------
+
+ALTER TABLE public.quotes
+  ADD COLUMN IF NOT EXISTS customer_name_input text,
+  ADD COLUMN IF NOT EXISTS seller_name text;
+ALTER TABLE public.quotes
+  DROP CONSTRAINT IF EXISTS quotes_customer_name_input,
+  DROP CONSTRAINT IF EXISTS quotes_seller_name;
+ALTER TABLE public.quotes
+  ADD CONSTRAINT quotes_customer_name_input CHECK (customer_name_input IS NULL OR (
+    customer_name_input = btrim(customer_name_input)
+    AND char_length(customer_name_input) BETWEEN 1 AND 120
+    AND customer_name_input !~ '[[:cntrl:]]')),
+  ADD CONSTRAINT quotes_seller_name CHECK (seller_name IS NULL OR (
+    seller_name = btrim(seller_name) AND char_length(seller_name) BETWEEN 1 AND 60
+    AND seller_name !~ '[[:cntrl:]]'));
+COMMENT ON COLUMN public.quotes.customer_name_input IS
+  'Nombre del cliente escrito en el cotizador. Nulo: el del contacto.';
+COMMENT ON COLUMN public.quotes.seller_name IS
+  'Asesor escrito en el cotizador. Nulo: el guardado de quien la creó o el de su perfil.';
+
+-- ------------------------------------------------------------
+-- 4. Próximo número
+-- ------------------------------------------------------------
+
+-- Fija el número que recibirá la próxima cotización. Solo hacia arriba: un
+-- número ya usado no se repite. Devuelve el próximo número vigente.
+CREATE OR REPLACE FUNCTION public.set_quote_next_number(p_account uuid, p_next bigint)
+RETURNS bigint
+LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE
+  v_last bigint;
+BEGIN
+  IF p_next IS NULL OR p_next < 1 OR p_next > 99999999 THEN
+    RAISE EXCEPTION 'quote_invalid_number';
+  END IF;
+  INSERT INTO public.quote_counters (account_id, last_number) VALUES (p_account, 0)
+    ON CONFLICT (account_id) DO NOTHING;
+  SELECT last_number INTO v_last FROM public.quote_counters
+    WHERE account_id = p_account FOR UPDATE;
+  IF p_next <= v_last THEN RAISE EXCEPTION 'quote_number_used'; END IF;
+  UPDATE public.quote_counters SET last_number = p_next - 1 WHERE account_id = p_account;
+  RETURN p_next;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.set_quote_next_number(uuid, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.set_quote_next_number(uuid, bigint) TO service_role;
+
+-- ------------------------------------------------------------
+-- 5. prepare_quote con los datos nuevos
+-- ------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.prepare_quote(p_account uuid, p_quote uuid, p_locale text)
+RETURNS public.quotes
+LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE
+  v public.quotes%ROWTYPE;
+  v_settings public.quote_settings%ROWTYPE;
+  v_account public.accounts%ROWTYPE;
+  v_number bigint;
+  v_lines integer;
+  v_valid_until timestamptz;
+BEGIN
+  SELECT * INTO v FROM public.quotes WHERE id = p_quote AND account_id = p_account FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'quote_not_found'; END IF;
+  IF v.status NOT IN ('draft', 'issued') THEN RAISE EXCEPTION 'quote_locked'; END IF;
+  SELECT count(*) INTO v_lines FROM public.quote_lines WHERE quote_id = p_quote;
+  IF v_lines = 0 THEN RAISE EXCEPTION 'quote_empty'; END IF;
+
+  INSERT INTO public.quote_settings (account_id) VALUES (p_account)
+    ON CONFLICT (account_id) DO NOTHING;
+  SELECT * INTO v_settings FROM public.quote_settings WHERE account_id = p_account;
+  SELECT * INTO v_account FROM public.accounts WHERE id = p_account;
+
+  -- Vigencia (D30). Días: hasta el último segundo del último día en la hora de
+  -- la empresa. Horas: desde ahora.
+  v_valid_until := CASE v.validity_unit
+    WHEN 'hours' THEN now() + make_interval(hours => v.validity_amount)
+    ELSE (((now() AT TIME ZONE v_account.timezone)::date + v.validity_amount + 1)::timestamp
+          AT TIME ZONE v_account.timezone) - interval '1 second'
+  END;
+
+  v_number := v.number;
+  IF v_number IS NULL THEN
+    INSERT INTO public.quote_counters AS c (account_id, last_number) VALUES (p_account, 1)
+    ON CONFLICT (account_id) DO UPDATE SET last_number = c.last_number + 1
+    RETURNING c.last_number INTO v_number;
+  END IF;
+
+  -- El archivo anterior de una cotización todavía sin enviar deja de valer.
+  IF v.file_path IS NOT NULL THEN
+    INSERT INTO public.background_jobs (account_id, kind, payload)
+    VALUES (p_account, 'storage.delete', jsonb_build_object('paths', jsonb_build_array(v.file_path)));
+  END IF;
+
+  UPDATE public.quotes SET
+    number = v_number,
+    status = 'draft',
+    issued_at = now(),
+    valid_until = v_valid_until,
+    customer_name = coalesce(v.customer_name_input,
+                    (SELECT left(coalesce(nullif(btrim(k.name), ''), k.phone), 120)
+                     FROM public.contacts k WHERE k.id = v.contact_id AND k.account_id = p_account)),
+    tax_mode = v_settings.tax_mode,
+    tax_label = v_settings.tax_label,
+    tax_rate = v_settings.tax_rate,
+    doc_settings = jsonb_build_object(
+      'business_name', coalesce(nullif(btrim(v_settings.business_name), ''),
+                                nullif(btrim(v_account.brand_name), ''), v_account.name),
+      'business_details', v_settings.business_details,
+      'footer_text', v_settings.footer_text,
+      'logo_url', CASE WHEN v_settings.show_logo THEN v_account.logo_url END,
+      'theme', v_account.theme,
+      'number_prefix', v_settings.number_prefix,
+      'seller_name', coalesce(
+        v.seller_name,
+        (SELECT s.name FROM public.quote_sellers s
+         WHERE s.account_id = p_account AND s.user_id = v.created_by),
+        (SELECT left(nullif(btrim(p.full_name), ''), 60)
+         FROM public.profiles p
+         WHERE p.user_id = v.created_by AND p.account_id = p_account)),
+      'seller_label', v_settings.seller_label,
+      'payment_title', v_settings.payment_title,
+      'payment_blocks', v_settings.payment_blocks,
+      'doc_header', v_settings.doc_header,
+      'doc_accent', v_settings.doc_accent,
+      'validity_unit', v.validity_unit,
+      'issued_local', to_char(now() AT TIME ZONE v_account.timezone, 'YYYY-MM-DD"T"HH24:MI'),
+      'valid_until_local', to_char(v_valid_until AT TIME ZONE v_account.timezone, 'YYYY-MM-DD"T"HH24:MI'),
+      'locale', p_locale),
+    file_path = NULL, file_bytes = NULL, file_pages = NULL, file_generated_at = NULL,
+    file_format = CASE WHEN v_settings.format = 'pdf' OR v_lines > 15 THEN 'pdf' ELSE 'image' END,
+    revision = revision + 1,
+    updated_at = now()
+  WHERE id = p_quote;
+
+  PERFORM public.recalculate_quote(p_quote);
+  SELECT * INTO v FROM public.quotes WHERE id = p_quote;
+  RETURN v;
+END;
+$$;
+
+INSERT INTO public.schema_release (version, bundle)
+VALUES ('106', 'supabase/migrations/106_quote_document.sql')
+ON CONFLICT (version) DO NOTHING;
+
+NOTIFY pgrst, 'reload schema';
+
+COMMIT;
+
+-- ############################################################
+-- ##  107_inbox_archive.sql
+-- ############################################################
+
+BEGIN;
+-- ============================================================
+-- 107_inbox_archive
+--
+-- Cada persona puede archivar chats: salen de su lista y quedan en
+-- «Archivados» hasta que hay un mensaje nuevo, como en WhatsApp.
+--
+--   1. `conversation_user_state.archived_at`: cuándo lo archivó. Un chat está
+--      archivado mientras no haya un mensaje posterior (last_message_at).
+--   2. `set_conversation_user_state` gana `p_archived`. Archivar desfija;
+--      fijar desarchiva. La versión de tres argumentos se borra: con dos,
+--      PostgREST no sabría cuál llamar. Quien llama con tres sigue igual.
+--   3. `inbox_user_state` devuelve `archived_at` de lo que sigue archivado.
+--   4. `inbox_page`: `p_status = ’archived’` lista lo archivado; los demás
+--      filtros lo dejan fuera, salvo una búsqueda en «Todas». Misma firma;
+--      sin archivados, devuelve lo mismo que antes.
+--
+-- Se aplica ANTES de desplegar; la aplicación anterior sigue igual. Necesita
+-- la 098. Idempotente. Ejecutar en una transacción.
+-- ============================================================
+
+SET LOCAL lock_timeout = '3s';
+
+-- ------------------------------------------------------------
+-- 1. Columna
+-- ------------------------------------------------------------
+
+ALTER TABLE public.conversation_user_state
+  ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+
+COMMENT ON COLUMN public.conversation_user_state.archived_at IS
+  'Cuándo lo archivó. Archivado mientras conversations.last_message_at no sea posterior. Nulo: no archivado.';
+
+-- ------------------------------------------------------------
+-- 2. Escribir
+-- ------------------------------------------------------------
+
+DROP FUNCTION IF EXISTS public.set_conversation_user_state(uuid, boolean, boolean);
+
+-- NULL en un parámetro: ese dato no cambia. Devuelve la fila, o
+-- {"ok": false, "reason": "pin_limit", "limit": 5} si ya hay cinco fijados.
+-- Un chat que no existe y uno que no se puede leer dan el mismo error.
+CREATE OR REPLACE FUNCTION public.set_conversation_user_state(
+  p_conversation_id uuid, p_pinned boolean DEFAULT NULL, p_marked_unread boolean DEFAULT NULL,
+  p_archived boolean DEFAULT NULL
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_user uuid := auth.uid();
+  v_account uuid;
+  v_limit constant integer := 5;
+  v_row public.conversation_user_state;
+  -- Archivar desfija; fijar desarchiva.
+  v_pinned boolean := CASE WHEN p_archived IS TRUE THEN false ELSE p_pinned END;
+  v_archived boolean := CASE WHEN p_pinned IS TRUE THEN false ELSE p_archived END;
+BEGIN
+  IF p_pinned IS NULL AND p_marked_unread IS NULL AND p_archived IS NULL THEN
+    RAISE EXCEPTION 'Nothing to change' USING ERRCODE = '22023';
+  END IF;
+  IF p_pinned IS TRUE AND p_archived IS TRUE THEN
+    RAISE EXCEPTION 'Cannot pin and archive' USING ERRCODE = '22023';
+  END IF;
+  IF v_user IS NOT NULL THEN
+    SELECT c.account_id INTO v_account FROM public.conversations c
+    WHERE c.id = p_conversation_id
+      AND c.account_id = public.permitted_account('conversations.read');
+  END IF;
+  IF v_account IS NULL THEN
+    RAISE EXCEPTION 'Conversation not available' USING ERRCODE = '42501';
+  END IF;
+
+  -- Dos dispositivos a la vez: el límite se cuenta de uno en uno.
+  PERFORM pg_advisory_xact_lock(hashtextextended('conversation_user_state:' || v_user, 0));
+
+  IF v_pinned IS TRUE
+    AND NOT EXISTS (SELECT 1 FROM public.conversation_user_state s
+      WHERE s.user_id = v_user AND s.conversation_id = p_conversation_id AND s.pinned_at IS NOT NULL)
+    AND (SELECT count(*) FROM public.conversation_user_state s
+      WHERE s.user_id = v_user AND s.account_id = v_account AND s.pinned_at IS NOT NULL) >= v_limit
+  THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'pin_limit', 'limit', v_limit);
+  END IF;
+
+  INSERT INTO public.conversation_user_state AS s
+    (account_id, user_id, conversation_id, pinned_at, marked_unread_at, archived_at)
+  VALUES (v_account, v_user, p_conversation_id,
+    CASE WHEN v_pinned IS TRUE THEN now() END,
+    CASE WHEN p_marked_unread IS TRUE THEN now() END,
+    CASE WHEN v_archived IS TRUE THEN now() END)
+  ON CONFLICT (user_id, conversation_id) DO UPDATE SET
+    account_id = EXCLUDED.account_id,
+    -- Fijar otra vez lo ya fijado no lo mueve de sitio.
+    pinned_at = CASE WHEN v_pinned IS NULL THEN s.pinned_at
+      WHEN v_pinned THEN coalesce(s.pinned_at, now()) END,
+    marked_unread_at = CASE WHEN p_marked_unread IS NULL THEN s.marked_unread_at
+      WHEN p_marked_unread THEN now() END,
+    -- Archivar otra vez empieza de nuevo: lo que llegó antes ya se vio.
+    archived_at = CASE WHEN v_archived IS NULL THEN s.archived_at
+      WHEN v_archived THEN now() END,
+    updated_at = clock_timestamp()
+  RETURNING s.* INTO v_row;
+
+  RETURN jsonb_build_object('ok', true,
+    'conversation_id', v_row.conversation_id, 'pinned_at', v_row.pinned_at,
+    'marked_unread_at', v_row.marked_unread_at, 'archived_at', v_row.archived_at,
+    'updated_at', v_row.updated_at);
+END;
+$$;
+
+-- ------------------------------------------------------------
+-- 3. Leer
+-- ------------------------------------------------------------
+
+-- Todo lo que quien pregunta tiene fijado, marcado o archivado. Lo archivado
+-- que ya recibió un mensaje no viaja: dejó de estarlo.
+CREATE OR REPLACE FUNCTION public.inbox_user_state() RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT jsonb_build_object('at', now(), 'rows', coalesce(jsonb_agg(jsonb_build_object(
+      'conversation_id', s.conversation_id, 'pinned_at', s.pinned_at,
+      'marked_unread_at', s.marked_unread_at, 'archived_at', s.archived_at,
+      'updated_at', s.updated_at)
+    ORDER BY s.conversation_id), '[]'::jsonb))
+  FROM public.conversation_user_state s
+  JOIN public.conversations c ON c.id = s.conversation_id
+  WHERE s.user_id = (SELECT auth.uid())
+    AND s.account_id = (SELECT p.account_id FROM public.profiles p WHERE p.user_id = (SELECT auth.uid()))
+    AND (s.pinned_at IS NOT NULL OR s.marked_unread_at IS NOT NULL
+      OR (s.archived_at IS NOT NULL AND (c.last_message_at IS NULL OR c.last_message_at <= s.archived_at)));
+$$;
+
+-- ------------------------------------------------------------
+-- 4. La lista. Igual que en la 098 salvo el filtro de archivados, en las dos
+-- ramas. El orden y el cursor no cambian.
+-- ------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.inbox_page(
+  p_status text DEFAULT 'all', p_queue text DEFAULT 'all', p_search text DEFAULT NULL,
+  p_tag_ids uuid[] DEFAULT NULL, p_company text DEFAULT NULL, p_unreplied boolean DEFAULT false,
+  p_oldest_first boolean DEFAULT false, p_cursor_at timestamptz DEFAULT NULL, p_cursor_id uuid DEFAULT NULL,
+  p_limit integer DEFAULT 100
+) RETURNS SETOF public.conversations
+LANGUAGE plpgsql STABLE ROWS 100 SET search_path = '' SET plan_cache_mode = 'force_custom_plan' AS $$
+DECLARE
+  v_user uuid := auth.uid();
+  v_account uuid := (SELECT p.account_id FROM public.profiles p WHERE p.user_id = v_user);
+  -- Lo escrito es texto: sus comodines se buscan tal cual.
+  v_like text := '%' || regexp_replace(nullif(btrim(p_search), ''), '([\\%_])', '\\\1', 'g') || '%';
+  v_limit integer := least(greatest(p_limit, 1), 500);
+BEGIN
+  IF p_oldest_first THEN
+    RETURN QUERY SELECT c.* FROM public.conversations c
+    WHERE c.account_id = v_account
+      AND (p_cursor_id IS NULL
+        OR (p_cursor_at IS NULL AND (c.last_message_at IS NOT NULL OR c.id > p_cursor_id))
+        OR (p_cursor_at IS NOT NULL AND (c.last_message_at, c.id) > (p_cursor_at, p_cursor_id)))
+      AND (p_status IN ('all', 'archived')
+        OR (p_status = 'unread' AND (c.unread_count > 0 OR EXISTS (
+          SELECT 1 FROM public.conversation_user_state s
+          WHERE s.conversation_id = c.id AND s.user_id = v_user AND s.marked_unread_at IS NOT NULL)))
+        OR (p_status = 'snoozed' AND c.status = 'pending' AND c.snoozed_until IS NOT NULL) OR c.status = p_status)
+      -- Lo que archivó quien pregunta, sin mensajes desde entonces, solo sale
+      -- en «Archivados» o al buscar en «Todas».
+      AND CASE WHEN p_status = 'archived' THEN EXISTS (
+          SELECT 1 FROM public.conversation_user_state s
+          WHERE s.conversation_id = c.id AND s.user_id = v_user AND s.archived_at IS NOT NULL
+            AND (c.last_message_at IS NULL OR c.last_message_at <= s.archived_at))
+        WHEN p_status = 'all' AND v_like IS NOT NULL THEN true
+        ELSE NOT EXISTS (
+          SELECT 1 FROM public.conversation_user_state s
+          WHERE s.conversation_id = c.id AND s.user_id = v_user AND s.archived_at IS NOT NULL
+            AND (c.last_message_at IS NULL OR c.last_message_at <= s.archived_at)) END
+      AND (p_queue = 'all' OR (p_queue = 'mine' AND c.assigned_agent_id = v_user)
+        OR (p_queue = 'unassigned' AND c.assigned_agent_id IS NULL)
+        OR (p_queue = 'team' AND c.assigned_agent_id <> v_user)
+        OR (p_queue = 'ai' AND c.assigned_agent_id IS NULL AND NOT c.ai_autoreply_disabled AND c.status = 'open'))
+      AND (NOT p_unreplied OR c.last_inbox_sender = 'customer')
+      AND (p_tag_ids IS NULL OR c.contact_id IN (SELECT t.contact_id FROM public.contact_tags t WHERE t.tag_id = ANY (p_tag_ids)))
+      AND (p_company IS NULL OR c.contact_id IN (
+        SELECT k.id FROM public.contacts k WHERE k.account_id = v_account AND btrim(k.company) = p_company))
+      AND (v_like IS NULL OR c.last_message_text ILIKE v_like OR c.contact_id IN (
+        SELECT k.id FROM public.contacts k WHERE k.account_id = v_account AND (k.name ILIKE v_like OR k.phone ILIKE v_like)))
+    ORDER BY c.last_message_at NULLS FIRST, c.id LIMIT v_limit;
+  ELSE
+    RETURN QUERY SELECT c.* FROM public.conversations c
+    WHERE c.account_id = v_account
+      AND (p_cursor_id IS NULL
+        OR (p_cursor_at IS NULL AND c.last_message_at IS NULL AND c.id < p_cursor_id)
+        OR (p_cursor_at IS NOT NULL AND (c.last_message_at IS NULL OR (c.last_message_at, c.id) < (p_cursor_at, p_cursor_id))))
+      AND (p_status IN ('all', 'archived')
+        OR (p_status = 'unread' AND (c.unread_count > 0 OR EXISTS (
+          SELECT 1 FROM public.conversation_user_state s
+          WHERE s.conversation_id = c.id AND s.user_id = v_user AND s.marked_unread_at IS NOT NULL)))
+        OR (p_status = 'snoozed' AND c.status = 'pending' AND c.snoozed_until IS NOT NULL) OR c.status = p_status)
+      -- Lo que archivó quien pregunta, sin mensajes desde entonces, solo sale
+      -- en «Archivados» o al buscar en «Todas».
+      AND CASE WHEN p_status = 'archived' THEN EXISTS (
+          SELECT 1 FROM public.conversation_user_state s
+          WHERE s.conversation_id = c.id AND s.user_id = v_user AND s.archived_at IS NOT NULL
+            AND (c.last_message_at IS NULL OR c.last_message_at <= s.archived_at))
+        WHEN p_status = 'all' AND v_like IS NOT NULL THEN true
+        ELSE NOT EXISTS (
+          SELECT 1 FROM public.conversation_user_state s
+          WHERE s.conversation_id = c.id AND s.user_id = v_user AND s.archived_at IS NOT NULL
+            AND (c.last_message_at IS NULL OR c.last_message_at <= s.archived_at)) END
+      AND (p_queue = 'all' OR (p_queue = 'mine' AND c.assigned_agent_id = v_user)
+        OR (p_queue = 'unassigned' AND c.assigned_agent_id IS NULL)
+        OR (p_queue = 'team' AND c.assigned_agent_id <> v_user)
+        OR (p_queue = 'ai' AND c.assigned_agent_id IS NULL AND NOT c.ai_autoreply_disabled AND c.status = 'open'))
+      AND (NOT p_unreplied OR c.last_inbox_sender = 'customer')
+      AND (p_tag_ids IS NULL OR c.contact_id IN (SELECT t.contact_id FROM public.contact_tags t WHERE t.tag_id = ANY (p_tag_ids)))
+      AND (p_company IS NULL OR c.contact_id IN (
+        SELECT k.id FROM public.contacts k WHERE k.account_id = v_account AND btrim(k.company) = p_company))
+      AND (v_like IS NULL OR c.last_message_text ILIKE v_like OR c.contact_id IN (
+        SELECT k.id FROM public.contacts k WHERE k.account_id = v_account AND (k.name ILIKE v_like OR k.phone ILIKE v_like)))
+    ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC LIMIT v_limit;
+  END IF;
+END;
+$$;
+
+-- ------------------------------------------------------------
+-- 5. Permisos de ejecución
+-- ------------------------------------------------------------
+
+REVOKE ALL ON FUNCTION public.set_conversation_user_state(uuid, boolean, boolean, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.set_conversation_user_state(uuid, boolean, boolean, boolean) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.inbox_user_state() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.inbox_user_state() TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.inbox_page(text, text, text, uuid[], text, boolean, boolean, timestamptz, uuid, integer)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.inbox_page(text, text, text, uuid[], text, boolean, boolean, timestamptz, uuid, integer)
+  TO authenticated, service_role;
+
+-- ------------------------------------------------------------
+
+INSERT INTO public.schema_release (version, bundle)
+VALUES ('107', 'supabase/migrations/107_inbox_archive.sql')
+ON CONFLICT (version) DO NOTHING;
+
+NOTIFY pgrst, 'reload schema';
+
+COMMIT;
+
+-- ############################################################
 -- ##  PERMISOS POR DEFECTO: DEJARLOS COMO ESTABAN
 -- ############################################################
 DO $grants$
@@ -20861,7 +21345,9 @@ INSERT INTO public.schema_release (version, bundle) VALUES
   ('102', 'docs/deploy/full-install.sql'),
   ('103', 'docs/deploy/full-install.sql'),
   ('104', 'docs/deploy/full-install.sql'),
-  ('105', 'docs/deploy/full-install.sql')
+  ('105', 'docs/deploy/full-install.sql'),
+  ('106', 'docs/deploy/full-install.sql'),
+  ('107', 'docs/deploy/full-install.sql')
 ON CONFLICT (version) DO NOTHING;
 SELECT
   EXISTS (SELECT 1 FROM public.schema_release WHERE version = '089') AS registrada,

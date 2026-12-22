@@ -6,6 +6,7 @@ import type { QuoteDocument } from './document';
 import { MAX_IMAGE_BYTES, MAX_PDF_BYTES } from './limits';
 import { pagesToPdf, type PdfPageImage } from './pdf';
 import { renderQuotePages } from './render';
+import { quoteTextLayer } from './text-layer';
 import type { GeneratedFile } from './storage';
 
 export class QuoteRenderError extends Error {
@@ -25,6 +26,7 @@ const PNG_SIGNATURE = Buffer.from([
 
 async function workPdf(doc: QuoteDocument): Promise<GeneratedFile> {
   const pngs = await renderQuotePages(doc);
+  const texts = await quoteTextLayer(doc);
   const pages: PdfPageImage[] = [];
   // En serie: un búfer RGB de página son unos 6,5 MB.
   for (const png of pngs) {
@@ -34,7 +36,12 @@ async function workPdf(doc: QuoteDocument): Promise<GeneratedFile> {
       .raw()
       .toBuffer({ resolveWithObject: true });
     if (info.channels !== 3) throw new QuoteRenderError('quote_render_failed');
-    pages.push({ rgb: data, width: info.width, height: info.height });
+    pages.push({
+      rgb: data,
+      width: info.width,
+      height: info.height,
+      texts: texts[pages.length],
+    });
   }
   const bytes = pagesToPdf(pages, {
     title: 'Quote ' + doc.numberText.replace(/[^A-Za-z0-9-]/g, ''),

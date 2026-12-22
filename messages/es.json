@@ -611,7 +611,13 @@
       "pinnedLabel": "Chat fijado",
       "markedUnreadLabel": "Marcado como no leído",
       "pinLimit": "Solo puedes fijar {count} chats. Desfija uno para fijar otro.",
-      "chatStateError": "No se pudo guardar el cambio. Inténtalo de nuevo."
+      "chatStateError": "No se pudo guardar el cambio. Inténtalo de nuevo.",
+      "filterArchived": "Archivados",
+      "archiveAction": "Archivar chat",
+      "unarchiveAction": "Desarchivar chat",
+      "archivedToast": "Chat archivado",
+      "archivedLabel": "Chat archivado",
+      "undo": "Deshacer"
     },
     "messageThread": {
       "loadingConversation": "Cargando conversación…",
@@ -4219,7 +4225,34 @@
       "saved": "Ajustes guardados",
       "saveFailed": "No se pudieron guardar los ajustes.",
       "invalidField": "Revisa el campo marcado.",
-      "sellerPlaceholder": "Asesor"
+      "sellerPlaceholder": "Asesor",
+      "design": "Diseño del documento",
+      "headerStyle": "Cabecera",
+      "headerDark": "Oscura",
+      "headerLight": "Clara",
+      "headerHint": "La oscura luce con un logo claro. Si tu logo es oscuro, elige la clara.",
+      "accent": "Color del título (#RRGGBB)",
+      "accentPick": "Elegir color",
+      "accentHint": "Colorea el título «Cotización». Vacío: el color del tema de tu marca.",
+      "payment": "Datos de pago",
+      "paymentTitle": "Título de los datos de pago",
+      "paymentBlockTitle": "Título de la columna {n}",
+      "paymentBlockBody": "Datos de la columna {n}",
+      "paymentBlockTitlePlaceholder": "Banco o billetera",
+      "paymentBlockBodyPlaceholder": "Cuenta, número o titular",
+      "paymentHint": "Salen al pie del documento: hasta tres columnas de cuatro renglones. Debajo va el «Texto al pie».",
+      "nextNumber": "Próximo número",
+      "nextNumberApply": "Aplicar número",
+      "nextNumberPreview": "La próxima será: {example}",
+      "nextNumberHint": "Puedes empezar en un número alto. Solo sube: un número ya usado no se repite.",
+      "numberSaved": "Numeración actualizada",
+      "numberFailed": "No se pudo cambiar la numeración.",
+      "mySellerTitle": "Tu nombre en las cotizaciones",
+      "mySeller": "Tu nombre como asesor",
+      "mySellerSave": "Guardar mi nombre",
+      "mySellerHint": "Sale en las cotizaciones que creas. Vacío: el de tu perfil. También lo puedes cambiar al cotizar.",
+      "mySellerSaved": "Nombre guardado",
+      "mySellerFailed": "No se pudo guardar el nombre."
     }
   },
   "Interactive": {
@@ -4452,7 +4485,13 @@
       "keepDraft": "Seguir con el borrador",
       "replaceDraft": "Sustituir el borrador",
       "cancel": "Cancelar",
-      "customer": "el cliente"
+      "customer": "el cliente",
+      "customerName": "Nombre del cliente",
+      "sellerName": "Nombre del asesor",
+      "sellerNameHint": "Queda guardado para tus próximas cotizaciones.",
+      "format": "Formato",
+      "formatImage": "Imagen",
+      "formatPdf": "PDF"
     },
     "errors": {
       "quote_invalid_validity": "La vigencia debe estar entre 1 y 365 días o entre 1 y 720 horas.",
@@ -4502,6 +4541,7 @@
     },
     "document": {
       "title": "Cotización",
+      "index": "N.º",
       "number": "N.º {number}",
       "date": "Fecha: {date}",
       "validUntil": "Válida hasta: {date}",

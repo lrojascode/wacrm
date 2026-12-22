@@ -211,8 +211,12 @@ Lo que se hizo con `full-install.sql`, y conviene repetir si se regenera:
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f docs/deploy/full-install.sql
 
 # 2. Y produce el mismo esquema que las migraciones una a una
-npx supabase db reset --local
+pnpm db:reset
 ```
+
+`pnpm db:reset` y no `supabase db reset`: la CLI aplica cada migración sin transacción, y desde la
+070 se escriben para el SQL Editor, que sí la abre. El script las envuelve mientras corre la CLI
+(`docs/testing/ci-y-ruleset.md`).
 
 Comparando tablas, columnas, políticas, funciones, índices y restricciones,
 ambos caminos deben dar exactamente el mismo resultado.

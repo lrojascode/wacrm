@@ -3,6 +3,7 @@ import {
   act,
   cleanup,
   fireEvent,
+  waitFor,
   render,
   screen,
   within,
@@ -263,13 +264,14 @@ describe('estado del negocio en la lista', () => {
 describe('chats fijados y marcados como no leídos', () => {
   const state = (
     id: string,
-    row: { pinned_at?: string; marked_unread_at?: string }
+    row: { pinned_at?: string; marked_unread_at?: string; archived_at?: string }
   ): [string, ChatStateRow] => [
     id,
     {
       conversation_id: id,
       pinned_at: row.pinned_at ?? null,
       marked_unread_at: row.marked_unread_at ?? null,
+      archived_at: row.archived_at ?? null,
       updated_at: '2026-12-16T12:00:00Z',
     },
   ];
@@ -319,6 +321,7 @@ describe('chats fijados y marcados como no leídos', () => {
   beforeEach(() => {
     write = vi.spyOn(store, 'setChatState').mockResolvedValue('ok');
     toasts.error.mockClear();
+    toasts.success.mockClear();
     onSelect.mockClear();
   });
 
@@ -367,6 +370,60 @@ describe('chats fijados y marcados como no leídos', () => {
       await screen.findByRole('menuitem', { name: 'Desfijar chat' })
     );
     expect(write).toHaveBeenCalledWith('Libre', { pinned: false });
+  });
+
+  it('archivar saca el chat de la lista, avisa y se puede deshacer', async () => {
+    await openMenu('Libre');
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Archivar chat' })
+    );
+    expect(write).toHaveBeenCalledWith('Libre', { archived: true });
+    await waitFor(() =>
+      expect(toasts.success).toHaveBeenCalledWith(
+        'Chat archivado',
+        expect.objectContaining({
+          action: expect.objectContaining({ label: 'Deshacer' }),
+        })
+      )
+    );
+    const [, options] = toasts.success.mock.calls.at(-1)!;
+    write.mockClear();
+    (options as { action: { onClick: () => void } }).action.onClick();
+    expect(write).toHaveBeenCalledWith('Libre', { archived: false });
+  });
+
+  it('deshacer el archivo de un chat fijado lo vuelve a fijar', async () => {
+    setStates([state('Libre', { pinned_at: '2026-12-16T12:00:00Z' })]);
+    await openMenu('Libre');
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Archivar chat' })
+    );
+    await waitFor(() => expect(toasts.success).toHaveBeenCalled());
+    const [, options] = toasts.success.mock.calls.at(-1)!;
+    write.mockClear();
+    (options as { action: { onClick: () => void } }).action.onClick();
+    expect(write).toHaveBeenCalledWith('Libre', { pinned: true });
+  });
+
+  it('un archivado solo está en «Archivados», y desde ahí se desarchiva', async () => {
+    setStates([state('Libre', { archived_at: '2099-01-01T00:00:00Z' })]);
+    expect(rows()).not.toContain('Libre');
+    act(() => store.setView({ filter: 'archived' }));
+    expect(rows()).toEqual(['Libre']);
+    await openMenu('Libre');
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Desarchivar chat' })
+    );
+    expect(write).toHaveBeenCalledWith('Libre', { archived: false });
+  });
+
+  it('al buscar también salen los archivados, con su señal', () => {
+    setStates([state('Libre', { archived_at: '2099-01-01T00:00:00Z' })]);
+    act(() => store.setView({ search: 'Libre' }));
+    expect(rows()).toContain('Libre');
+    expect(
+      within(rowOf('Libre')).getByRole('img', { name: 'Chat archivado' })
+    ).toBeInTheDocument();
   });
 
   it('el menú existe para quien no puede borrar', async () => {

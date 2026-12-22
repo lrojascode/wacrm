@@ -69,6 +69,37 @@ GRANT SELECT (id, account_id, conversation_id, contact_id, status, direction, ri
   answered_by, answered_at, ended_at, created_at, expires_at, duration_seconds, outcome)
   ON public.call_sessions TO authenticated;
 
+-- 072 a 106, en el orden de las migraciones.
+REVOKE INSERT, UPDATE, DELETE ON public.flows, public.flow_nodes FROM anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.messages, public.whatsapp_config FROM anon, authenticated;
+
+REVOKE ALL ON
+  public.pending_message_statuses, public.background_jobs, public.account_job_settings,
+  public.send_requests, public.cron_heartbeats, public.ai_summary_runs,
+  public.business_hours, public.away_notices, public.deal_loss_reasons, public.deal_transitions,
+  public.meta_conversion_settings, public.conversion_events, public.contact_note_mentions,
+  public.loss_analysis_settings, public.loss_analysis_runs, public.loss_analysis_items,
+  public.quote_counters
+FROM anon, authenticated;
+
+-- Solo lectura desde el navegador; RLS decide qué filas.
+REVOKE ALL ON
+  public.broadcast_opt_outs, public.broadcast_settings, public.audit_log,
+  public.conversation_ads, public.scheduled_messages, public.conversation_user_state,
+  public.products, public.quote_settings, public.quotes, public.quote_lines, public.quote_sellers
+FROM anon, authenticated;
+GRANT SELECT ON
+  public.broadcast_opt_outs, public.broadcast_settings, public.audit_log,
+  public.conversation_ads, public.scheduled_messages, public.conversation_user_state,
+  public.products, public.quote_settings, public.quotes, public.quote_lines, public.quote_sellers
+TO authenticated;
+
+-- Estos dos limitan también al servidor (081, 089).
+REVOKE ALL ON public.audit_log FROM service_role;
+GRANT SELECT ON public.audit_log TO service_role;
+REVOKE ALL ON public.call_transcript_archive FROM anon, authenticated, service_role;
+GRANT SELECT, INSERT, DELETE ON public.call_transcript_archive TO service_role;
+
 -- RLS still applies to anon/authenticated; only service_role bypasses
 -- it. These grants restore the table-level privileges RLS builds on,
 -- they do not weaken any policy.
