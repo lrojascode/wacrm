@@ -8,6 +8,13 @@
       "port": 3100
     },
     {
+      "//": "Para probar a mano sin tráfico real: Meta y la IA simulados (pnpm dev:mock). Exige Supabase local (pnpm dev:setup).",
+      "name": "wacrm-mock",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["run", "dev:mock", "--", "--port", "3000"],
+      "port": 3000
+    },
+    {
       "//": "Production build. Needed to check response headers: in dev, Next forcibly sets 'no-cache, must-revalidate' on every page (base-server.js, `if (this.dev)`), which masks the Cache-Control rules from next.config.ts.",
       "name": "wacrm-prod",
       "runtimeExecutable": "pnpm",
