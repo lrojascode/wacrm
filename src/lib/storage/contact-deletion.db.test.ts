@@ -586,8 +586,15 @@ describe('borrar un contacto', () => {
       'automation_pending_executions',
       'broadcast_opt_outs',
       'broadcast_recipients',
+      // No caduca al borrar la ficha: se va con la empresa o con una supresión
+      // autorizada (docs/operations/retencion.md).
+      'call_transcript_archive',
+      // Constancia de lo enviado a un tercero, sin datos de contacto (plan 06, D21).
+      'conversion_events',
       'deals',
       'flow_runs',
+      // `release_quote_files` (103) vacía nombre, nota y archivo.
+      'quotes',
     ]);
   });
 });

@@ -17,7 +17,7 @@ import {
   enable,
   MINUTE,
   rowOf,
-  sell,
+  sell as close,
   withPipeline,
   type Sale,
 } from '@/lib/conversions/db-fixtures';
@@ -69,6 +69,16 @@ const ofDeal = (
     { params: Promise.resolve({ id }) }
   );
 };
+
+/** Una venta con su envío ya anotado, como lo deja la tarea de cada minuto. */
+async function sell(company: Company) {
+  const sale = await close(company);
+  const noted = await must(
+    admin.rpc('meta_conversion_enqueue', { p_deal: sale.dealId })
+  );
+  expect(noted).toBe(1);
+  return sale;
+}
 
 /** Deja la fila de la venta como fallida, dentro de plazo salvo que se diga otra cosa. */
 async function fail(sale: Sale, extra: Record<string, unknown> = {}) {
