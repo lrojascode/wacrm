@@ -21,6 +21,7 @@ const group = (over: Partial<DealGroup>): DealGroup => ({
   deals: 1,
   value: 100,
   closed_this_month: 0,
+  closed_value_this_month: 0,
   ...over,
 });
 
@@ -40,6 +41,7 @@ describe('cifras de un embudo', () => {
       deals: 4,
       value: 300,
       closed_this_month: 3,
+      closed_value_this_month: 250,
     }),
     group({
       status: 'lost',
@@ -59,9 +61,10 @@ describe('cifras de un embudo', () => {
       lostThisMonth: 1,
     });
     expect(stats.totals).toEqual([
-      { currency: 'PEN', value: 400 },
+      { currency: 'PEN', value: 100 },
       { currency: 'USD', value: 900 },
     ]);
+    expect(stats.wonValueThisMonth).toEqual([{ currency: 'PEN', value: 250 }]);
     expect(stats.averages).toEqual([
       { currency: 'PEN', value: 400 / 6 },
       { currency: 'USD', value: 300 },

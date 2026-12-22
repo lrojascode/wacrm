@@ -167,6 +167,45 @@ test('la cotización pasa a sent con fecha, autor y mensaje', async () => {
   expect(quote.send_count).toBe(1);
 });
 
+test('el negocio abierto toma el total de lo enviado', async () => {
+  const q = await issuedQuote(a);
+  const base = { account_id: a.accountId, user_id: a.ownerId };
+  const pipeline = await must(
+    admin
+      .from('pipelines')
+      .insert({ ...base, name: 'Ventas' })
+      .select('id')
+      .single()
+  );
+  const stage = await must(
+    admin
+      .from('pipeline_stages')
+      .insert({ pipeline_id: pipeline.id, name: 'Nuevo', position: 0 })
+      .select('id')
+      .single()
+  );
+  const deal = await must(
+    admin
+      .from('deals')
+      .insert({
+        ...base,
+        pipeline_id: pipeline.id,
+        stage_id: stage.id,
+        contact_id: q.contactId,
+        title: 'Pedido',
+        value: 0,
+        currency: 'PEN',
+      })
+      .select('id')
+      .single()
+  );
+  await send(q.id, { caption: 'Hola', idempotency_key: key() });
+  const { value } = await must(
+    admin.from('deals').select('value').eq('id', deal.id).single()
+  );
+  expect(Number(value)).toBe(120);
+});
+
 test('reenviar suma un envío y no cambia la fecha del primero', async () => {
   const q = await issuedQuote(a);
   await send(q.id, { caption: 'Uno', idempotency_key: key() });
