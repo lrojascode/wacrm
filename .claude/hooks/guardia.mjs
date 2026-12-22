@@ -5,7 +5,7 @@
  *
  * Recibe por la entrada estándar la llamada que el agente va a hacer y responde:
  *   - "deny": esa llamada no la hace un agente en este repositorio;
- *   - "ask": solo en la copia de un colaborador, pide confirmación con una frase llana;
+ *   - "ask": solo en el equipo de un colaborador, pide confirmación con una frase llana;
  *   - nada: no opina y siguen las reglas normales de permisos.
  *
  * Es una barandilla, no una barrera. La protección de producción está en las reglas
@@ -19,7 +19,10 @@ import { pathToFileURL } from 'node:url';
 
 import { categoriasTocadas } from '../../scripts/ci/rutas-sensibles.mjs';
 
-/** Repositorio del mantenedor. Cualquier otro `origin` es la copia de un colaborador. */
+/**
+ * Repositorio del mantenedor. Es el equipo de un colaborador si `origin` es otro
+ * o si está puesto `git config wacrm.colaborador true`.
+ */
 export const REPO_PRINCIPAL = 'lrojascode/wacrm';
 
 const re = (fuente) => new RegExp(fuente, 'i');
@@ -258,12 +261,12 @@ function decidirTerminal(comando, contexto) {
       return negar(
         'Estás en main. El cambio se entrega desde una rama, con un PR.'
       );
-    if (contexto.esCopia())
+    if (contexto.esColaborador())
       return preguntar(
-        'Vas a subir tu cambio a tu copia en GitHub. Todavía no llega al CRM real: el mantenedor lo revisa antes. ¿Lo subo?'
+        'Vas a subir tu cambio a GitHub. Puede verse en la web de pruebas, pero no llega al CRM real hasta que el mantenedor lo aprueba. ¿Lo subo?'
       );
   }
-  if (DEPENDENCIAS.test(comando) && contexto.esCopia())
+  if (DEPENDENCIAS.test(comando) && contexto.esColaborador())
     return preguntar(
       'Esto añade o cambia una pieza externa del proyecto, o ejecuta un programa descargado. Quien revisa tiene que saberlo. Si no lo pediste tú, responde que no.'
     );
@@ -290,7 +293,7 @@ function decidirArchivo(absoluta, contexto) {
     return negar(
       'No se edita una migración que ya existe: crea una nueva con el siguiente número.'
     );
-  if (contexto.esCopia()) {
+  if (contexto.esColaborador()) {
     const [categoria] = categoriasTocadas([ruta]);
     if (categoria)
       return preguntar(
@@ -302,7 +305,7 @@ function decidirArchivo(absoluta, contexto) {
 
 /**
  * @param {{ herramienta: string, entrada: Record<string, unknown> }} llamada
- * @param {{ esCopia: () => boolean, rama: () => string, existeEnMain: (ruta: string) => boolean, raiz: string }} contexto
+ * @param {{ esColaborador: () => boolean, rama: () => string, existeEnMain: (ruta: string) => boolean, raiz: string }} contexto
  * @returns {{ decision: 'deny' | 'ask', motivo: string } | null}
  */
 export function decidir(llamada, contexto) {
@@ -332,7 +335,9 @@ function contextoReal(raiz) {
   };
   return {
     raiz,
-    esCopia: una(() => {
+    esColaborador: una(() => {
+      const marca = orden(['config', '--get', '--bool', 'wacrm.colaborador']);
+      if (marca.stdout?.trim() === 'true') return true;
       const origen = orden(['config', '--get', 'remote.origin.url']);
       if (origen.status !== 0) return false;
       const limpio = origen.stdout

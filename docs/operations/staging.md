@@ -10,7 +10,7 @@ valores están en el gestor de contraseñas, en la entrada «wacrm staging».
 
 | Pieza | Cómo está montada |
 |---|---|
-| Rama | Normalmente `main`: staging se actualiza solo con cada push, igual que producción. Para probar un PR, una rama `staging-pr-<n>` que se borra al cerrarlo |
+| Rama | `staging`. Cada push a ella actualiza la web de pruebas. `main` solo despliega producción |
 | Aplicación `wacrm-staging` en Coolify | Mismo proyecto que producción, **entorno `staging`**, mismo servidor. Origen *Public Repository*, Nixpacks, puerto 3000 |
 | Proyecto de Supabase `wacrm-staging` | Plan gratuito, misma región que producción, altas públicas cerradas, datos inventados |
 | Dirección | `https://staging-wacrm.<IP del servidor>.sslip.io`: un nombre de `sslip.io` que resuelve solo a la IP del servidor, sin tocar DNS. El servidor no tiene dominio comodín configurado |
@@ -98,30 +98,28 @@ producción), `OPERATOR_ACCOUNT_ID`, ni ninguna clave de producción.
 
 ## Migraciones
 
-La base de staging no se actualiza sola. Cada migración se pega en staging **antes** que en producción (al
-probar el PR, abajo). Si llega a `main` una que staging no tiene, `/api/health` de staging responde 503 y Coolify
-conserva la versión anterior hasta que se pegue.
+`.github/workflows/staging.yml` aplica en cada push a `staging` las migraciones que le faltan a esa base, desde
+la 108 (`scripts/db/migrar-staging.mjs`). Usa el secreto `STAGING_DB_URL` del entorno `staging` de GitHub, que solo
+esa rama puede leer: la cadena *Session pooler* del proyecto `wacrm-staging`. Si una falla, `/api/health`
+responde 503 y Coolify conserva la versión anterior.
 
-Cada push a `main` construye dos veces en el mismo servidor (producción y staging, unos 6 minutos cada una).
+Una migración ya subida a `staging` no se edita: se corrige con otra. En producción se siguen aplicando a mano
+y antes de fusionar.
 
-## Subir un PR a staging
+## Subir un cambio
 
-Sin `--force`: cada PR va a su propia rama. Mientras staging está en `staging-pr-<n>`, los push a `main` no la
-pisan; al volver a `main`, coge lo último.
+El cambio vive en su rama, que sale de `main`, y se mezcla en `staging`:
 
-1. Si el PR trae migración, pegar en el editor SQL de staging **el mismo archivo** de `docs/deploy/` que irá
-   a producción y pasar `check-applied.sql`.
-2. `git fetch origin pull/<n>/merge && git push origin FETCH_HEAD:refs/heads/staging-pr-<n>`. `pull/<n>/merge`
-   es la mezcla del PR con `main` que calcula GitHub; si el PR tiene conflictos no existe y hay que actualizarlo
-   primero. Si el PR cambia después, se vuelve a crear la rama: `git push origin --delete staging-pr-<n>` y
-   repetir.
-3. Coolify → `wacrm-staging` → *Git Source* → campo *Branch* = `staging-pr-<n>` → *Save changes* → *Redeploy*
-   (se llama *Deploy* si la aplicación está parada). En *Deployment Logs* el despliegue muestra la rama.
-4. Al cerrar el PR: volver a poner la rama `main` en Coolify, *Redeploy*, y `git push origin --delete
-   staging-pr-<n>`.
+```bash
+git fetch origin && git switch staging && git merge --ff-only origin/staging
+git merge origin/main && git merge cambio/<nombre> && git push origin staging
+```
 
-Si la aplicación de staging arranca sin una migración que necesita, `/api/health` responde 503 y Coolify conserva
-la versión anterior: también es parte del ensayo.
+A `main` llega con un PR desde `cambio/<nombre>`, nunca desde `staging`. Solo el mantenedor puede fusionarlo:
+lo exige la regla «main solo mantenedor» de GitHub.
+
+Para vaciar `staging` de cambios descartados: `git revert -m 1 <mezcla>` y push. Si traían migración, ver
+«Recrear la base».
 
 ## Recrear la base
 
@@ -136,21 +134,23 @@ Si el proyecto gratuito se pausa: *Restore project* en el panel de Supabase.
 - Copiar a staging datos, usuarios o claves de producción.
 - Activar `E2E_PROVIDER_MOCKS` en Coolify.
 - Apuntar la app de Meta de producción a staging.
-- Dar cuentas de Coolify o de Supabase a colaboradores: en staging solo tienen un usuario de la aplicación
-  (por invitación desde *Configuración → Miembros*) y la contraseña de la puerta.
+- Dar cuentas de Coolify o de Supabase a colaboradores: tienen un usuario de la aplicación, la contraseña de la
+  puerta y permiso de escritura en GitHub, que no alcanza a `main`.
+- Guardar un secreto de producción fuera del entorno `produccion` de GitHub: quien escribe en el repositorio
+  puede leer los secretos generales.
 - Activar las vistas previas de PR de Coolify: construirían código de un fork en el servidor.
 
 ## Flujo de un cambio
 
 | # | Quién | Qué |
 |---|---|---|
-| 1 | Colaborador | Pide el cambio a Claude Code en su copia; lo prueba en su ordenador con `pnpm dev:mock` |
-| 2 | Colaborador | «Lánzalo»: su agente pasa las comprobaciones, sube la rama a su copia y abre el PR contra este repositorio |
-| 3 | GitHub | CI y E2E. En el primer PR de alguien nuevo, el mantenedor pulsa antes «Approve and run» |
-| 4 | Mantenedor | Mira en la web qué archivos toca. Si toca `.github/`, `.claude/`, `AGENTS.md`, `scripts/` o `package.json`, lee esas diferencias antes de ejecutar nada de la rama |
-| 5 | Mantenedor | Revisión automática del PR y comentarios; el colaborador corrige en la misma rama |
-| 6 | Mantenedor | Staging: ensaya la migración si la hay, sube el PR (arriba) y avisa |
-| 7 | Los dos | Prueban en staging; captura en el PR |
+| 1 | Colaborador | Pide el cambio a Claude Code y lo prueba en su ordenador con `pnpm dev:mock` |
+| 2 | Colaborador | «Súbelo»: su agente pasa las comprobaciones y mezcla la rama en `staging` |
+| 3 | GitHub y Coolify | Aplican las migraciones nuevas en staging y despliegan la web de pruebas |
+| 4 | Colaborador | Lo prueba en la web de pruebas y pide «proponlo a Luis»: PR a `main` |
+| 5 | GitHub | CI y E2E del PR |
+| 6 | Mantenedor | Revisa el PR; mira con más cuidado `.github/`, `.claude/`, `AGENTS.md`, `scripts/` y `package.json` |
+| 7 | Los dos | Correcciones en la misma rama y otra vez a `staging` |
 | 8 | Mantenedor | Si hay migración: copia de seguridad, SQL en producción y `check-applied.sql` |
 | 9 | Mantenedor | *Squash and merge* (publica) y verifica producción: «Healthy» en Coolify y `/api/health` en 200 |
 
