@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { decidir } from '../../../.claude/hooks/guardia.mjs';
 
-type Opciones = { esCopia?: boolean; rama?: string; enMain?: string[] };
+type Opciones = { esColaborador?: boolean; rama?: string; enMain?: string[] };
 
 const ctx = ({
-  esCopia = false,
+  esColaborador = false,
   rama = 'cambio/x',
   enMain = [],
 }: Opciones = {}) => ({
-  esCopia: () => esCopia,
+  esColaborador: () => esColaborador,
   rama: () => rama,
   existeEnMain: (r: string) => enMain.includes(r),
   raiz: '/repo',
@@ -46,9 +46,9 @@ describe('push', () => {
     'git -C . push upstream x:refs/heads/main',
   ]);
   permite(['git push -u origin cambio/x']);
-  it('en una copia pregunta', () => {
+  it('a un colaborador pregunta', () => {
     expect(
-      decision(bash('git push -u origin cambio/x'), { esCopia: true })
+      decision(bash('git push -u origin cambio/x'), { esColaborador: true })
     ).toBe('ask');
   });
   niega(['git push'], { rama: 'main' });
@@ -159,10 +159,10 @@ describe('edición de archivos', () => {
   it('una migración nueva pasa en el principal', () => {
     expect(decidir(edita('supabase/migrations/106_x.sql'), ctx())).toBeNull();
   });
-  it('una migración nueva en una copia pregunta y habla de base de datos', () => {
+  it('una migración nueva a un colaborador pregunta y habla de base de datos', () => {
     const r = decidir(
       edita('supabase/migrations/106_x.sql'),
-      ctx({ esCopia: true })
+      ctx({ esColaborador: true })
     );
     expect(r?.decision).toBe('ask');
     expect(r?.motivo).toContain('base de datos');
@@ -173,28 +173,31 @@ describe('edición de archivos', () => {
     ).toBe('deny');
   });
   it.each(['package.json', '.github/workflows/ci.yml', 'AGENTS.md'])(
-    'ruta sensible en una copia pregunta: %s',
+    'ruta sensible a un colaborador pregunta: %s',
     (r) =>
-      expect(decidir(edita(r), ctx({ esCopia: true }))?.decision).toBe('ask')
+      expect(decidir(edita(r), ctx({ esColaborador: true }))?.decision).toBe(
+        'ask'
+      )
   );
-  it('ruta normal en una copia no opina', () => {
+  it('ruta normal a un colaborador no opina', () => {
     expect(
-      decidir(edita('src/app/page.tsx'), ctx({ esCopia: true }))
+      decidir(edita('src/app/page.tsx'), ctx({ esColaborador: true }))
     ).toBeNull();
   });
-  it('rutas nuevas de mensajes en una copia preguntan', () => {
+  it('rutas nuevas de mensajes a un colaborador preguntan', () => {
     expect(
-      decidir(edita('src/lib/quotes/send.ts'), ctx({ esCopia: true }))?.decision
+      decidir(edita('src/lib/quotes/send.ts'), ctx({ esColaborador: true }))
+        ?.decision
     ).toBe('ask');
   });
 });
 
 describe('dependencias', () => {
   it.each(['pnpm add zod', 'npx cowsay hola'])(
-    'en una copia pregunta: %s',
+    'a un colaborador pregunta: %s',
     (c) => {
-      expect(decision(bash(c), { esCopia: true })).toBe('ask');
-      expect(decision(bash(c), { esCopia: false })).toBeNull();
+      expect(decision(bash(c), { esColaborador: true })).toBe('ask');
+      expect(decision(bash(c), { esColaborador: false })).toBeNull();
     }
   );
 });

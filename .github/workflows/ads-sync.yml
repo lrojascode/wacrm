@@ -10,8 +10,8 @@ name: Ads sync
 # source_campaign_id stays NULL forever, so the Campaigns page looks
 # empty even though attribution capture worked at the webhook.
 #
-# The endpoint requires two things configured as repo secrets (Settings
-# → Secrets and variables → Actions):
+# The endpoint requires two secrets in the `produccion` environment
+# (Settings → Environments), which only the `main` branch can read:
 #   AUTOMATION_CRON_SECRET  same value as the app's env var — the route
 #                           checks it with a timing-safe comparison
 #                           (src/app/api/ads/sync/route.ts) and is
@@ -44,6 +44,8 @@ jobs:
   sync:
     name: Sync ad accounts
     runs-on: ubuntu-latest
+    # Los secretos viven en este entorno, que solo admite la rama `main`.
+    environment: produccion
     steps:
       - name: Call /api/ads/sync
         env:
@@ -51,7 +53,7 @@ jobs:
           BASE_URL: ${{ secrets.CRM_BASE_URL }}
         run: |
           if [ -z "$CRON_SECRET" ] || [ -z "$BASE_URL" ]; then
-            echo "::error::AUTOMATION_CRON_SECRET and/or CRM_BASE_URL repo secrets are not set."
+            echo "::error::AUTOMATION_CRON_SECRET and/or CRM_BASE_URL are not set in the produccion environment."
             exit 1
           fi
 
