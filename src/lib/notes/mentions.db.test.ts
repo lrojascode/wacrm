@@ -306,7 +306,8 @@ describe('record_note_mentions', () => {
       viewer.client
         .from('notifications')
         .select('id')
-        .eq('type', 'note_mention');
+        .eq('type', 'note_mention')
+        .eq('data->>note_id', id);
     expect((await query()).data).toHaveLength(1);
     await must(
       admin
@@ -353,6 +354,10 @@ describe('record_note_mentions', () => {
         .map((m) => m[1])
         .filter((t) => t !== 'note_mention');
       types.push('tipo_de_otro_plan');
+      // Los avisos de los casos anteriores no caben en ese CHECK.
+      await db.query(
+        `delete from public.notifications where type = 'note_mention'`
+      );
       await db.query(
         'alter table public.notifications drop constraint notifications_type_check'
       );

@@ -537,7 +537,7 @@ describe('varias ventas y varias empresas', () => {
       'clic-2',
       new Date(Date.now() - SECOND).toISOString()
     );
-    const second = await sell(a, 90, chat);
+    const second = await sell(a, 90, chat, true);
     await ready(second);
     await run();
     const calls = events();

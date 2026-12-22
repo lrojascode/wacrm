@@ -373,7 +373,7 @@ describe('quote_products_note', () => {
 
   test('se recorta a 300 caracteres', async () => {
     const chat = await createChat(a);
-    const long = 'P'.repeat(150);
+    const long = 'P'.repeat(120);
     const id = await sentQuote(a, chat, {
       lines: [
         { name: long, quantity: 1 },

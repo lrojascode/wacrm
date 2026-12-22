@@ -9,6 +9,7 @@ import {
   vi,
 } from 'vitest';
 
+import { __resetRateLimitForTests } from '@/lib/rate-limit';
 import { decrypt, encrypt } from '@/lib/whatsapp/encryption';
 import {
   admin,
@@ -85,6 +86,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   provider.reset();
+  __resetRateLimitForTests();
   for (const company of [a, b]) {
     await admin
       .from('meta_conversion_settings')

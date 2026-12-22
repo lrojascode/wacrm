@@ -149,6 +149,13 @@ beforeAll(async () => {
   ).id as string;
 
   agentProfile = (await profile(a.members.agent.userId)).id as string;
+  await must(
+    admin
+      .from('profiles')
+      .update({ full_name: 'Supervisora sintética' })
+      .eq('user_id', a.members.supervisor.userId)
+      .select('id')
+  );
   const supervisor = await profile(a.members.supervisor.userId);
   supervisorProfile = supervisor.id as string;
   supervisorName = (supervisor.full_name as string | null) ?? '';
