@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Conversation } from '@/types';
 import {
   applyChatStateRow,
+  isArchived,
   isMarkedUnread,
   isPinned,
   pinnedCount,
@@ -24,6 +25,7 @@ const state = (
   conversation_id: id,
   pinned_at: null,
   marked_unread_at: null,
+  archived_at: null,
   updated_at: at(12, 0),
   ...extra,
 });
@@ -154,6 +156,18 @@ describe('writeChatState', () => {
       'set_conversation_user_state',
       { p_conversation_id: 'A', p_pinned: true, p_marked_unread: null },
     ]);
+    await writeChatState(client({ data: { ok: true, ...row } }, calls), 'A', {
+      archived: true,
+    });
+    expect(calls[1]).toEqual([
+      'set_conversation_user_state',
+      {
+        p_conversation_id: 'A',
+        p_pinned: null,
+        p_marked_unread: null,
+        p_archived: true,
+      },
+    ]);
     expect(
       await writeChatState(
         client({ data: { ok: false, reason: 'pin_limit' } }),
@@ -192,5 +206,25 @@ describe('readChatStates', () => {
     expect(
       await readChatStates(client({ error: new Error('x') }), signal)
     ).toBeNull();
+  });
+});
+
+describe('isArchived', () => {
+  const talk = (id: string, last: string | null) =>
+    ({ id, last_message_at: last }) as Conversation;
+
+  it('archived until a newer message arrives', () => {
+    const map = states(state('A', { archived_at: at(10) }));
+    expect(isArchived(map, talk('A', at(9)))).toBe(true);
+    expect(isArchived(map, talk('A', at(10)))).toBe(true);
+    expect(isArchived(map, talk('A', null))).toBe(true);
+    expect(isArchived(map, talk('A', at(10, 1)))).toBe(false);
+    expect(isArchived(map, talk('B', at(9)))).toBe(false);
+    expect(isArchived(states(state('A')), talk('A', at(9)))).toBe(false);
+  });
+
+  it('a row that only archives is kept', () => {
+    const row = state('A', { archived_at: at(10) });
+    expect(withChatState(states(), row).get('A')).toEqual(row);
   });
 });

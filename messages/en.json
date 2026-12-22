@@ -611,7 +611,13 @@
       "pinnedLabel": "Pinned chat",
       "markedUnreadLabel": "Marked as unread",
       "pinLimit": "You can pin up to {count} chats. Unpin one to pin another.",
-      "chatStateError": "Could not save the change. Try again."
+      "chatStateError": "Could not save the change. Try again.",
+      "filterArchived": "Archived",
+      "archiveAction": "Archive chat",
+      "unarchiveAction": "Unarchive chat",
+      "archivedToast": "Chat archived",
+      "archivedLabel": "Archived chat",
+      "undo": "Undo"
     },
     "messageThread": {
       "loadingConversation": "Loading conversation…",

@@ -611,7 +611,13 @@
       "pinnedLabel": "Chat fijado",
       "markedUnreadLabel": "Marcado como no leído",
       "pinLimit": "Solo puedes fijar {count} chats. Desfija uno para fijar otro.",
-      "chatStateError": "No se pudo guardar el cambio. Inténtalo de nuevo."
+      "chatStateError": "No se pudo guardar el cambio. Inténtalo de nuevo.",
+      "filterArchived": "Archivados",
+      "archiveAction": "Archivar chat",
+      "unarchiveAction": "Desarchivar chat",
+      "archivedToast": "Chat archivado",
+      "archivedLabel": "Chat archivado",
+      "undo": "Deshacer"
     },
     "messageThread": {
       "loadingConversation": "Cargando conversación…",

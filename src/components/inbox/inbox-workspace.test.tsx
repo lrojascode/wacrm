@@ -13,7 +13,9 @@ vi.mock('next/navigation', () => ({
   usePathname: () => `/inbox/${mocks.routeId}`,
 }));
 vi.mock('@/lib/inbox/resolve-conversation', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/lib/inbox/resolve-conversation')>(),
+  ...(await importOriginal<
+    typeof import('@/lib/inbox/resolve-conversation')
+  >()),
   resolveConversation: mocks.resolve,
 }));
 vi.mock('next-intl', () => ({ useTranslations: () => mocks.translate }));
@@ -54,9 +56,7 @@ vi.mock('@/components/inbox/conversation-list', () => ({
     onSelect,
   }: {
     onSelect: (conversation: Conversation) => void;
-  }) => (
-    <button onClick={() => onSelect(conversations[1])}>select B</button>
-  ),
+  }) => <button onClick={() => onSelect(conversations[1])}>select B</button>,
 }));
 vi.mock('@/components/inbox/contact-sidebar', () => ({
   ContactSidebar: () => null,
@@ -69,7 +69,8 @@ vi.mock('@/components/inbox/message-thread', () => ({
     onMessagesLoaded,
     onNewMessage,
     onBack,
-    initialLookupError, onRefresh,
+    initialLookupError,
+    onRefresh,
   }: {
     conversation: Conversation | null;
     messages: Message[];
@@ -98,8 +99,13 @@ vi.mock('@/components/inbox/message-thread', () => ({
           messages.map((message) => (
             <p key={message.id}>{message.content_text}</p>
           ))
+        ) : initialLookupError ? (
+          <>
+            <p role="alert">lookup error</p>
+            <button onClick={onRefresh}>retry lookup</button>
+          </>
         ) : (
-          initialLookupError ? <><p role="alert">lookup error</p><button onClick={onRefresh}>retry lookup</button></> : <p>initial loading</p>
+          <p>initial loading</p>
         )}
         <button onClick={onBack}>close</button>
         <button
@@ -173,7 +179,10 @@ it('shows a retryable error when deep-link metadata fails, then recovers without
   mocks.resolve.mockResolvedValueOnce({ status: 'error', message: 'offline' });
   render(<InboxPage />);
   expect(await screen.findByRole('alert')).toHaveTextContent('lookup error');
-  mocks.resolve.mockResolvedValueOnce({ status: 'ok', conversation: { ...conversations[0], id } });
+  mocks.resolve.mockResolvedValueOnce({
+    status: 'ok',
+    conversation: { ...conversations[0], id },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'retry lookup' }));
   expect(await screen.findByText(`message ${id}`)).toBeVisible();
   expect(screen.queryByRole('alert')).toBeNull();
@@ -222,6 +231,7 @@ const marked = (id: string) =>
         conversation_id: id,
         pinned_at: null,
         marked_unread_at: '2026-12-16T10:00:00Z',
+        archived_at: null,
         updated_at: '2026-12-16T10:00:00Z',
       },
     ],
