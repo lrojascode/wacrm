@@ -112,6 +112,14 @@ const row = async (id: string) =>
 beforeAll(async () => {
   a = await createCompany('qv-a');
   b = await createCompany('qv-b');
+  // La misma moneda que sus productos y cotizaciones.
+  await must(
+    admin
+      .from('accounts')
+      .update({ default_currency: 'PEN' })
+      .in('id', [a.accountId, b.accountId])
+      .select('id')
+  );
 });
 afterAll(async () => {
   await dropCompany(a);
