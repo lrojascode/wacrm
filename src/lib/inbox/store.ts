@@ -33,7 +33,7 @@ import {
   sortConversations,
   type UnreadState,
 } from './unread';
-import { EVERYTHING, matchesView, viewKey } from './view';
+import { EVERYTHING, matchesView, showsArchived, viewKey } from './view';
 import {
   applyChatStateRow,
   MAX_PINNED,
@@ -253,7 +253,8 @@ export class InboxStore {
 
   saveListPosition = (position: ListPosition) => {
     this.listPosition = position;
-    if (this.whole || this.paging || this.state.complete) return;
+    if (this.fits(this.state.view) || this.paging || this.state.complete)
+      return;
     const first = position.rows[0]?.id;
     const shown = this.matching();
     const at = shown.findIndex((row) => row.id === first);
@@ -367,9 +368,16 @@ export class InboxStore {
 
   // --- Conversations -------------------------------------------------
 
-  /** There is nothing on the server that is not here. */
+  /** There is nothing on the server that is not here, save archived chats. */
   private get whole() {
     return this.entire || !!this.coverage.get(EVERYTHING)?.done;
+  }
+  /**
+   * Todo lo que enseñan estos filtros está aquí. «Todas» leída hasta el final
+   * no trae los archivados: esos se piden aparte.
+   */
+  private fits(view: InboxView) {
+    return this.entire || (this.whole && !showsArchived(view));
   }
   private has(id: string) {
     return this.rows.some((row) => row.id === id);
@@ -390,13 +398,13 @@ export class InboxStore {
   private publish(patch: Partial<InboxState> = {}) {
     const view = patch.view ?? this.state.view;
     const read = this.coverage.get(viewKey(view));
-    const complete = this.settled && (this.whole || !!read?.done);
+    const complete = this.settled && (this.fits(view) || !!read?.done);
     let conversations = this.rows;
     const edge = read ? read.cursor : view.oldestFirst ? null : this.base;
     const states = patch.chatStates ?? this.state.chatStates;
     // With a search there is no pinned group: every row keeps its place.
     const hoist = !view.search.trim();
-    if (!this.whole && !read?.done && this.base) {
+    if (!this.fits(view) && !read?.done && this.base) {
       const within = this.rows.filter(
         (row) =>
           // The open chat stays, wherever it is. So do the pinned ones.
@@ -646,16 +654,18 @@ export class InboxStore {
 
   // --- Chats that did not fit -----------------------------------------
 
-  /** The first rows of these filters, if they have not been asked for. */
+  /**
+   * The first rows of these filters, if they have not been asked for. Con todo
+   * lo conocido archivado no hay lista que desplazar: se piden las siguientes.
+   */
   private ensureView(pause = 0) {
     clearTimeout(this.pageTimer);
     const { view } = this.state;
     const key = viewKey(view);
+    if (!this.settled || this.fits(view)) return;
     if (
-      !this.settled ||
-      this.whole ||
-      key === EVERYTHING ||
-      this.coverage.has(key)
+      (key === EVERYTHING || this.coverage.has(key)) &&
+      this.matching().length > 0
     )
       return;
     if (pause) this.pageTimer = setTimeout(this.loadMore, pause);
@@ -664,9 +674,14 @@ export class InboxStore {
 
   /** The next rows of the current filters, below the ones already here. */
   loadMore = () => {
-    if (!this.settled || this.whole || this.paging || this.depth === 'preview')
-      return;
     const { view, hasAi } = this.state;
+    if (
+      !this.settled ||
+      this.fits(view) ||
+      this.paging ||
+      this.depth === 'preview'
+    )
+      return;
     const key = viewKey(view);
     const read = this.coverage.get(key);
     if (read?.done) return;
@@ -935,6 +950,7 @@ export class InboxStore {
           chatStatesLoaded: true,
         }
       );
+      this.ensureView();
     } catch (error) {
       if (signal.aborted) return;
       logFailure('Failed to fetch the pinned chats:', error);
@@ -945,10 +961,14 @@ export class InboxStore {
   onChatStateEvent = (row: ChatStateRow) => {
     // The answer to the change on its way decides.
     if (this.stateWrites.has(row.conversation_id)) return;
+    const before = this.state.chatStates.get(row.conversation_id);
     const chatStates = applyChatStateRow(this.state.chatStates, row);
     if (chatStates === this.state.chatStates) return;
     this.publish({ chatStates });
-    if (row.pinned_at && !this.has(row.conversation_id))
+    this.ensureView();
+    // Desarchivado en otro dispositivo: vuelve a una lista que no lo trajo.
+    const back = !!before?.archived_at && !row.archived_at;
+    if ((row.pinned_at || back) && !this.has(row.conversation_id))
       void this.hydrate(row.conversation_id);
   };
 
@@ -1012,6 +1032,7 @@ export class InboxStore {
       this.publish({
         chatStates: withChatState(this.state.chatStates, result.row),
       });
+      this.ensureView();
       return 'ok';
     }
     this.publish({

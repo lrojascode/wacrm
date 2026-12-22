@@ -392,6 +392,19 @@ describe('chats fijados y marcados como no leídos', () => {
     expect(write).toHaveBeenCalledWith('Libre', { archived: false });
   });
 
+  it('deshacer el archivo de un chat fijado lo vuelve a fijar', async () => {
+    setStates([state('Libre', { pinned_at: '2026-12-16T12:00:00Z' })]);
+    await openMenu('Libre');
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Archivar chat' })
+    );
+    await waitFor(() => expect(toasts.success).toHaveBeenCalled());
+    const [, options] = toasts.success.mock.calls.at(-1)!;
+    write.mockClear();
+    (options as { action: { onClick: () => void } }).action.onClick();
+    expect(write).toHaveBeenCalledWith('Libre', { pinned: true });
+  });
+
   it('un archivado solo está en «Archivados», y desde ahí se desarchiva', async () => {
     setStates([state('Libre', { archived_at: '2099-01-01T00:00:00Z' })]);
     expect(rows()).not.toContain('Libre');

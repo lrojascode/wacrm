@@ -289,7 +289,9 @@ export const ConversationList = memo(function ConversationList({
   );
   const toggleArchive = useCallback(
     (conversation: Conversation) => {
-      const archive = !isArchived(store.getState().chatStates, conversation);
+      const states = store.getState().chatStates;
+      const archive = !isArchived(states, conversation);
+      const wasPinned = isPinned(states, conversation.id);
       void changeChatState(conversation, { archived: archive }).then(
         (result) => {
           if (!archive || result !== 'ok') return;
@@ -297,7 +299,11 @@ export const ConversationList = memo(function ConversationList({
             action: {
               label: t('undo'),
               onClick: () =>
-                void changeChatState(conversation, { archived: false }),
+                // Archivar desfijó: deshacer lo deja como estaba.
+                void changeChatState(
+                  conversation,
+                  wasPinned ? { pinned: true } : { archived: false }
+                ),
             },
           });
         }

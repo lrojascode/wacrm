@@ -844,6 +844,44 @@ describe('what this person pinned or marked', () => {
       expect(ids(store)).not.toContain('c00900');
     });
 
+    it('«Archivados» se pide al servidor aunque «Todas» se haya leído hasta el final', async () => {
+      const store = await windowed();
+      // «Todas» termina sin los archivados: el servidor no los devuelve ahí.
+      load.view.mockResolvedValueOnce(range(500, 510));
+      store.loadMore();
+      await vi.waitFor(() => expect(store.getState().complete).toBe(true));
+      personal.states.mockResolvedValue([
+        state('c00900', { archived_at: at(10) }),
+      ]);
+      await store.loadChatStates();
+      load.view.mockResolvedValueOnce([chat(900)]);
+      store.setView({ filter: 'archived' });
+      await vi.waitFor(() => expect(ids(store)).toContain('c00900'));
+      expect(load.view).toHaveBeenCalledTimes(2);
+    });
+
+    it('si todo lo cargado está archivado, pide lo siguiente', async () => {
+      const store = await windowed();
+      personal.states.mockResolvedValue(
+        range(0, 500).map(({ id }) => state(id, { archived_at: at(10) }))
+      );
+      load.view.mockResolvedValueOnce([chat(900)]);
+      await store.loadChatStates();
+      await vi.waitFor(() => expect(ids(store)).toContain('c00900'));
+      expect(load.view).toHaveBeenCalledOnce();
+    });
+
+    it('un chat desarchivado en otro dispositivo se trae si falta', async () => {
+      const store = await windowed();
+      personal.states.mockResolvedValue([
+        state('c00900', { archived_at: at(10) }),
+      ]);
+      await store.loadChatStates();
+      const hydrate = vi.spyOn(store, 'hydrate').mockResolvedValue();
+      store.onChatStateEvent(state('c00900', { updated_at: at(50) }));
+      expect(hydrate).toHaveBeenCalledWith('c00900');
+    });
+
     it('a full read keeps the pinned chat from further down and drops the others', async () => {
       const store = await windowed();
       farPinned();

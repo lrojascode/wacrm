@@ -51,7 +51,7 @@ export function matchesView(
   const text = view.search.trim().toLowerCase();
   if (view.filter === 'archived') {
     if (!archived) return false;
-  } else if (archived && !(view.filter === 'all' && text)) {
+  } else if (archived && !showsArchived(view)) {
     return false;
   } else if (view.filter === 'unread') {
     if (
@@ -84,6 +84,10 @@ export function matchesView(
     (!view.unreplied || row.last_inbox_sender === 'customer')
   );
 }
+
+/** Si estos filtros enseñan archivados: «Archivados», o buscar en «Todas». */
+export const showsArchived = (view: InboxView): boolean =>
+  view.filter === 'archived' || (view.filter === 'all' && !!view.search.trim());
 
 /** Same key, same rows from the server in the same order. */
 export const viewKey = (view: InboxView): string =>
