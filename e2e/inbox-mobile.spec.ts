@@ -72,7 +72,11 @@ test('long names/URLs keep indicators and composer inside actual app geometry', 
         width,
         row
       );
-      const status = await fits(row.locator('[data-status="open"]'), width, row);
+      const status = await fits(
+        row.locator('[data-status="open"]'),
+        width,
+        row
+      );
       await expect(row.locator('[data-unread-count]')).toHaveText('1');
       expect(indicator.x + indicator.width).toBeLessThanOrEqual(status.x + 1);
       expect(
@@ -110,6 +114,10 @@ test('long names/URLs keep indicators and composer inside actual app geometry', 
         await expect(page.getByText(/Toca ✨|Tap the ✨/)).toBeHidden();
       } else if (width < 1024 && height <= 480)
         // A phone on its side gives up the hints to keep the field in sight.
+        await expect(page.getByText(/Toca ✨|Tap the ✨/)).toBeHidden();
+      else if (width >= 1024)
+        // On desktop, drafting with AI lives in the «Más» menu: there is no ✨
+        // to point at, so the hint is gone.
         await expect(page.getByText(/Toca ✨|Tap the ✨/)).toBeHidden();
       else await expect(page.getByText(/Toca ✨|Tap the ✨/)).toBeVisible();
       await input.fill('Texto de prueba');
@@ -427,9 +435,7 @@ test('touch and hold opens the message actions; nothing unseen takes a tap', asy
       await page.evaluate(
         ([x, y]) =>
           Boolean(
-            document
-              .elementFromPoint(x, y)
-              ?.closest('[data-message-toolbar]')
+            document.elementFromPoint(x, y)?.closest('[data-message-toolbar]')
           ),
         [box.x + 60, box.y - 4]
       )
