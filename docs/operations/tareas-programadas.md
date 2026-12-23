@@ -29,7 +29,7 @@ node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/flows/cron',{h
 
 Cambia la ruta en cada tarea y, en la de llamadas, añade `method:'POST'` junto a `headers`. También sirve cualquier programador que llame a la dirección pública.
 
-El flujo `.github/workflows/ads-sync.yml` queda como respaldo y botón manual. Repetir la sincronización el mismo día no duplica nada.
+El flujo `.github/workflows/ads-sync.yml` es un respaldo y está desactivado: la sincronización diaria la hace Coolify. Para volver a usarlo, guarda `AUTOMATION_CRON_SECRET` y `CRM_BASE_URL` en el entorno `produccion` de GitHub, nunca como secretos generales, y actívalo en Actions. Repetir la sincronización el mismo día no duplica nada.
 
 ## Qué responden
 

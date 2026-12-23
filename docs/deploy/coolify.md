@@ -15,6 +15,9 @@ probarlo.
 > esquema nuevo. Al revés apuntarías código nuevo a objetos que todavía no
 > existen.
 
+> Antes de producción, la migración se ensaya en el entorno de pruebas:
+> [staging](../operations/staging.md).
+
 ---
 
 ## Entrega Inbox 054

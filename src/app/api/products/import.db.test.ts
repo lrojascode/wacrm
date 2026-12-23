@@ -132,7 +132,12 @@ test('no pasa de 2000', async () => {
   const res = await run({ mode: 'skip', rows: [row('Uno'), row('Dos')] });
   expect(res.status).toBe(409);
   expect((await res.json()).code).toBe('catalog_full');
-  expect(await list(a)).toHaveLength(1999);
+  // La API devuelve como mucho 1000 filas: se cuentan en la base.
+  const { count } = await admin
+    .from('products')
+    .select('id', { count: 'exact', head: true })
+    .eq('account_id', a.accountId);
+  expect(count).toBe(1999);
 });
 
 test('no escribe en otra empresa', async () => {

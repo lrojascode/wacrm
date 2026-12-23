@@ -165,7 +165,7 @@ test('durante el cierre temporal, un cliente recibe el aviso con la fecha de vue
     await put(a, 'owner', {
       until: new Date(Date.now() + 2 * DAY).toISOString(),
     });
-    const first = `+5198${String(Date.now()).slice(-7)}`;
+    const first = `5198${String(Date.now()).slice(-7)}`;
     await processWebhook(
       inboundPayload(a, textMessage(first, 'hola')) as never
     );
@@ -176,7 +176,7 @@ test('durante el cierre temporal, un cliente recibe el aviso con la fecha de vue
     expect(notice).not.toBe('Volvemos pronto.');
 
     await put(a, 'owner', { until: null });
-    const second = `+5197${String(Date.now()).slice(-7)}`;
+    const second = `5197${String(Date.now()).slice(-7)}`;
     await processWebhook(
       inboundPayload(a, textMessage(second, 'hola')) as never
     );

@@ -1,0 +1,34 @@
+name: Staging
+
+# Al subir a `staging`, aplica en la base de pruebas las migraciones nuevas.
+# Coolify construye la aplicación por su cuenta (webhook) y tarda más; si esto
+# falla, /api/health responde 503 y staging conserva la versión anterior.
+# Guía: docs/operations/staging.md. Producción no pasa por aquí.
+
+on:
+  push:
+    branches: [staging]
+
+permissions:
+  contents: read
+
+# Una detrás de otra: cortar una migración a medias no ayuda.
+concurrency:
+  group: staging-db
+  cancel-in-progress: false
+
+jobs:
+  migraciones:
+    name: Migraciones en staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Solo la rama `staging` puede leer los secretos de este entorno.
+    environment: staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Aplicar las que faltan
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: '15'
+        run: node scripts/db/migrar-staging.mjs

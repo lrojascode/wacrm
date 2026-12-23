@@ -282,6 +282,13 @@ beforeAll(async () => {
   motivoDeB = await motivo(b, 'Precio de la otra empresa');
 
   vendedora = await perfil(a.members.agent.userId);
+  await must(
+    admin
+      .from('profiles')
+      .update({ full_name: 'Vendedora sintética' })
+      .eq('id', vendedora)
+      .select('id')
+  );
   supervisora = await perfil(a.members.supervisor.userId);
 }, 120_000);
 
@@ -487,8 +494,7 @@ it('por vendedor, y los que nadie tiene', async () => {
   const inf = await informe('2025-10-01', '2025-10-31');
   expect(fila(inf, 'seller', vendedora)).toMatchObject({ lost: 2, won: 1 });
   expect(fila(inf, 'seller', 'none')).toMatchObject({ lost: 1, won: 0 });
-  expect(inf.sellers[vendedora]).toEqual(expect.any(String));
-  expect(inf.sellers[vendedora].length).toBeGreaterThan(0);
+  expect(inf.sellers[vendedora]).toBe('Vendedora sintética');
 });
 
 it('el filtro de vendedor y el de sin asignar', async () => {
@@ -564,7 +570,8 @@ it('lo anterior a un cierre previo es de otra venta', async () => {
   });
   const inf = await informe('2025-01-10', '2025-01-14');
   expect(fila(inf, 'slot', '0:15')?.lost).toBe(1);
-  expect(fila(inf, 'slot', '3:10')).toBeUndefined();
+  // El jueves es la entrada de la venta ganada, no de la pérdida.
+  expect(fila(inf, 'slot', '3:10')).toMatchObject({ lost: 0, won: 1 });
 });
 
 it('un mensaje de hace más de 90 días no es la entrada', async () => {
@@ -574,7 +581,8 @@ it('un mensaje de hace más de 90 días no es la entrada', async () => {
     contact_id: chat.contactId,
   });
   const inf = await informe('2025-02-01', '2025-02-27');
-  expect(inf.rows.slot ?? []).toEqual([]);
+  // Las filas que solo tienen periodo anterior son de otros casos.
+  expect((inf.rows.slot ?? []).filter((r) => r.lost + r.won > 0)).toEqual([]);
   expect(fila(inf, 'response', 'na')?.lost).toBe(1);
   expect(inf.current.timed).toBe(0);
 });
@@ -638,7 +646,7 @@ it('una respuesta posterior al cierre no cuenta', async () => {
   });
   const inf = await informe('2023-03-01', '2023-03-31');
   expect(fila(inf, 'response', 'never')?.lost).toBe(1);
-  expect(fila(inf, 'response', 'h1')).toBeUndefined();
+  expect(fila(inf, 'response', 'h1')?.lost ?? 0).toBe(0);
 });
 
 it('tiempo hasta perder: media y mediana', async () => {

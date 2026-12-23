@@ -176,11 +176,18 @@ it('un negocio cerrado no cambia de monto, moneda ni etapa', async () => {
 
 it('sí edita lo demás', async () => {
   const open = await newDeal();
+  const seller = await must(
+    admin
+      .from('profiles')
+      .select('id')
+      .eq('user_id', a.members.agent.userId)
+      .single()
+  );
   for (const change of [
     { title: 'Otro título' },
     { value: 250 },
     { notes: 'nota' },
-    { assigned_to: a.members.agent.userId },
+    { assigned_to: seller.id },
     { expected_close_date: '2027-01-31' },
     { stage_id: stage.other },
     { stage_id: stage.quoting },

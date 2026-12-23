@@ -100,6 +100,13 @@ GRANT SELECT ON public.audit_log TO service_role;
 REVOKE ALL ON public.call_transcript_archive FROM anon, authenticated, service_role;
 GRANT SELECT, INSERT, DELETE ON public.call_transcript_archive TO service_role;
 
+-- La 089 no se anota sola: en producción lo hace su archivo de docs/deploy.
+-- Aquí se aplica la migración suelta, y sin esta fila /api/health la da por
+-- pendiente.
+INSERT INTO public.schema_release (version, bundle)
+VALUES ('089', 'supabase/migrations/089_private_call_archive.sql')
+ON CONFLICT (version) DO NOTHING;
+
 -- RLS still applies to anon/authenticated; only service_role bypasses
 -- it. These grants restore the table-level privileges RLS builds on,
 -- they do not weaken any policy.

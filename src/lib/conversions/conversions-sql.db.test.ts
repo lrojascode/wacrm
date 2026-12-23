@@ -382,9 +382,10 @@ describe('anotar los envíos', () => {
     );
     expect(await enqueue()).toBe(0);
 
+    // Desde ahora: lo cotizado antes de pedirlo no se anota.
     await enable(a, {
       qualified_lead_enabled: true,
-      qualified_lead_enabled_at: ago(MINUTE),
+      qualified_lead_enabled_at: ago(0),
     });
     const second = await createChat(a);
     const quoted = await must(
