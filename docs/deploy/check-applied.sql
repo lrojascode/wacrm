@@ -641,6 +641,12 @@ WITH checks AS (
     'supabase/migrations/107_inbox_archive.sql'
   UNION ALL
   SELECT
+    '108 deal history contact text',
+    EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'clear_deal_transition_text'
+      AND tgrelid = 'public.contacts'::regclass),
+    'supabase/migrations/108_deal_history_contact_text.sql'
+  UNION ALL
+  SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la
     -- aplicacion anterior siga usando esta base. MISSING aqui es normal
     -- durante la transicion y no debe serlo despues. Comprueba ausencias:
