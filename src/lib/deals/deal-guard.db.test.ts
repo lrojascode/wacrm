@@ -293,6 +293,82 @@ it('borrar un contacto desde una sesión con permiso sigue vaciando el texto del
   expect([after.products_note, after.lost_reason_note]).toEqual([null, null]);
 });
 
+it('borrar un contacto vacía también el texto del cierre guardado en el historial', async () => {
+  const chat = await createChat(a);
+  const reason = await must(
+    admin
+      .from('deal_loss_reasons')
+      .insert({
+        account_id: a.accountId,
+        label: `Otro ${randomUUID()}`,
+        allows_note: true,
+      })
+      .select('id')
+      .single()
+  );
+  const step = (
+    rpc: 'deal_close' | 'deal_reopen',
+    args: Record<string, unknown>
+  ) =>
+    must(
+      admin.rpc(rpc, {
+        p_account: a.accountId,
+        p_actor: a.ownerId,
+        p_request: randomUUID(),
+        ...args,
+      })
+    );
+  const won = await step('deal_close', {
+    p_action: 'won',
+    p_contact: chat.contactId,
+    p_value: 100,
+    p_products: 'Pedido de prueba',
+  });
+  expect(won.ok).toBe(true);
+  const dealId = won.deal.id;
+  // Reabrir guarda cómo estaba: con el texto del cierre.
+  expect((await step('deal_reopen', { p_deal: dealId })).ok).toBe(true);
+  expect(
+    (
+      await step('deal_close', {
+        p_action: 'lost',
+        p_deal: dealId,
+        p_reason: reason.id,
+        p_note: 'Detalle de prueba',
+      })
+    ).ok
+  ).toBe(true);
+  expect((await step('deal_reopen', { p_deal: dealId })).ok).toBe(true);
+
+  const texts = async () =>
+    (
+      await must(
+        admin.from('deal_transitions').select('previous').eq('deal_id', dealId)
+      )
+    ).flatMap((row: { previous: Record<string, unknown> }) =>
+      [row.previous.products_note, row.previous.lost_reason_note].filter(
+        (value) => value != null
+      )
+    );
+  // Cada paso guarda una copia: el mismo texto puede estar varias veces.
+  expect(new Set(await texts())).toEqual(
+    new Set(['Detalle de prueba', 'Pedido de prueba'])
+  );
+
+  const { error } = await a.members.owner.client
+    .from('contacts')
+    .delete()
+    .eq('id', chat.contactId);
+  expect(error).toBeNull();
+  expect(await texts()).toEqual([]);
+  // Lo demás del historial sigue: deshacer y los informes lo usan.
+  expect(
+    await must(
+      admin.from('deal_transitions').select('id').eq('deal_id', dealId)
+    )
+  ).toHaveLength(4);
+});
+
 it('un negocio que ya estaba abierto en Ganados se puede seguir editando', async () => {
   const deal = await newDeal({ stage_id: stage.won });
   const { error } = await agent()
