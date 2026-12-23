@@ -111,6 +111,7 @@ beforeEach(() => {
             deals: 2500,
             value: 3_126_250,
             closed_this_month: 0,
+            closed_value_this_month: 0,
           },
         ],
       };

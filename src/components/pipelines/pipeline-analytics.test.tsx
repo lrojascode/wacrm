@@ -38,3 +38,31 @@ it('oculta la tabla cuando no hay perdidos', () => {
   show([]);
   expect(screen.queryByText('Motivos de pérdida')).toBeNull();
 });
+
+it('el valor del embudo es lo abierto; lo ganado este mes sale aparte, con su cantidad', () => {
+  const won = {
+    stage_id: 's1',
+    assigned_to: null,
+    status: 'won',
+    currency: 'PEN',
+    deals: 2,
+    value: 1728,
+    closed_this_month: 2,
+    closed_value_this_month: 1728,
+  };
+  renderEs(
+    <PipelineAnalytics
+      stages={[]}
+      groups={[won]}
+      teamGroups={[]}
+      names={new Map()}
+      losses={[]}
+      lossReasons={[]}
+    />
+  );
+  const card = (label: string) =>
+    screen.getByText(label).parentElement!.parentElement!.textContent;
+  expect(card('Valor del embudo')).not.toContain('1,728');
+  expect(card('Ganado este mes')).toContain('1,728');
+  expect(card('Ganado este mes')).toContain('2 negocios');
+});

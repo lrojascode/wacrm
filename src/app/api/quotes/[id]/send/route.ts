@@ -131,6 +131,9 @@ export const POST = withRoute(
         },
       });
 
+      const canMoveDeals = () =>
+        hasAccountPermission(ctx, 'pipeline.write').catch(() => false);
+
       let answer: StoredResponse;
       if (replay) {
         answer = replay;
@@ -156,7 +159,7 @@ export const POST = withRoute(
           !result.replay &&
           quote.status === 'issued' &&
           quote.contact_id &&
-          (await hasAccountPermission(ctx, 'pipeline.write').catch(() => false))
+          (await canMoveDeals())
         ) {
           try {
             const { data: deals } = await db
@@ -203,6 +206,17 @@ export const POST = withRoute(
               quoteId: id,
               error: code ?? describeError(error),
             });
+          } else if (await canMoveDeals()) {
+            // El negocio abierto toma el total de lo último que se cotizó.
+            const { error: dealError } = await db.rpc('sync_quoted_deal', {
+              p_account: ctx.accountId,
+              p_quote: id,
+            });
+            if (dealError)
+              log.warn('quote.deal_value_not_set', {
+                quoteId: id,
+                error: describeError(dealError),
+              });
           }
         }
       }

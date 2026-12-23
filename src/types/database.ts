@@ -3393,6 +3393,7 @@ export type Database = {
           products_note: string | null
           closed_by: string | null
           is_new_customer: boolean | null
+          quoted_value: number | null
         }
         Insert: {
           id?: string
@@ -3417,6 +3418,7 @@ export type Database = {
           products_note?: string | null
           closed_by?: string | null
           is_new_customer?: boolean | null
+          quoted_value?: number | null
         }
         Update: {
           id?: string
@@ -3441,6 +3443,7 @@ export type Database = {
           products_note?: string | null
           closed_by?: string | null
           is_new_customer?: boolean | null
+          quoted_value?: number | null
         }
         Relationships: [
           {
@@ -6340,6 +6343,10 @@ export type Database = {
       }
       sync_quote_deal: {
         Args: { p_account: string; p_deal: string }
+        Returns: undefined
+      }
+      sync_quoted_deal: {
+        Args: { p_account: string; p_quote: string }
         Returns: undefined
       }
       touch_presence: {

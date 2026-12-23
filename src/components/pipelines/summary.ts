@@ -16,6 +16,8 @@ export interface DealGroup {
   value: number;
   /** Won or lost since the first day of the month, on the account's calendar. */
   closed_this_month: number;
+  /** What those are worth. */
+  closed_value_this_month: number;
 }
 
 /** Una fila de `pipeline_loss_reasons` (094): perdidos por motivo y vendedor. */
@@ -96,11 +98,14 @@ export interface PipelineStats {
   /** Won deals included, lost ones not. */
   totalCount: number;
   openCount: number;
+  /** Open deals only, like the dashboard. */
   totals: Money[];
+  /** Per deal that is not lost. */
   averages: Money[];
   /** Only what is still undecided. */
   weighted: Money[];
   wonThisMonth: number;
+  wonValueThisMonth: Money[];
   lostThisMonth: number;
 }
 
@@ -116,7 +121,6 @@ export function pipelineStats(
   );
   const active = groups.filter((g) => g.status !== 'lost');
   const open = active.filter((g) => g.status !== 'won');
-  const totals = totalsByCurrency(active, accountCurrency);
   const closed = (status: string) =>
     groups
       .filter((g) => g.status === status)
@@ -124,13 +128,17 @@ export function pipelineStats(
   return {
     totalCount: countDeals(active),
     openCount: countDeals(open),
-    totals,
-    averages: totals.map(({ currency, value }) => ({
-      currency,
-      value:
-        value /
-        countDeals(active.filter((g) => currencyCode(g.currency) === currency)),
-    })),
+    totals: totalsByCurrency(open, accountCurrency),
+    averages: totalsByCurrency(active, accountCurrency).map(
+      ({ currency, value }) => ({
+        currency,
+        value:
+          value /
+          countDeals(
+            active.filter((g) => currencyCode(g.currency) === currency)
+          ),
+      })
+    ),
     weighted: totalsByCurrency(
       open.map((g) => ({
         currency: g.currency,
@@ -139,6 +147,15 @@ export function pipelineStats(
       accountCurrency
     ),
     wonThisMonth: closed('won'),
+    wonValueThisMonth: totalsByCurrency(
+      groups
+        .filter((g) => g.status === 'won' && g.closed_this_month > 0)
+        .map((g) => ({
+          currency: g.currency,
+          value: g.closed_value_this_month,
+        })),
+      accountCurrency
+    ),
     lostThisMonth: closed('lost'),
   };
 }
@@ -146,7 +163,7 @@ export function pipelineStats(
 export interface VendorStat {
   /** profiles.id, or null for the deals nobody has. */
   id: string | null;
-  /** Same "active" definition as the headline value: lost deals are out. */
+  /** Open and won; lost deals are out. */
   dealCount: number;
   totals: Money[];
   wonCount: number;
@@ -212,7 +229,14 @@ export function moveInSummary(
     ? groups
     : [
         ...groups,
-        { ...key, stage_id: stageId, deals: 0, value: 0, closed_this_month: 0 },
+        {
+          ...key,
+          stage_id: stageId,
+          deals: 0,
+          value: 0,
+          closed_this_month: 0,
+          closed_value_this_month: 0,
+        },
       ];
   return next.map((group) =>
     is(group, deal.stage_id)

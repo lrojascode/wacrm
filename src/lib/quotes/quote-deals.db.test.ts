@@ -354,6 +354,111 @@ describe('aceptar', () => {
   });
 });
 
+describe('lo cotizado es el importe del negocio abierto', () => {
+  /** Cotización ya enlazada al negocio, como la deja el envío. */
+  async function quoted(
+    chat: { contactId: string; conversationId: string },
+    dealId: string,
+    total: number,
+    currency = 'PEN'
+  ) {
+    const id = await sentQuote(a, chat, { total, currency });
+    await must(
+      admin
+        .from('quotes')
+        .update({ deal_id: dealId, last_sent_at: new Date().toISOString() })
+        .eq('id', id)
+        .select('id')
+        .single()
+    );
+    const { error } = await sync(id);
+    expect(error).toBeNull();
+    return id;
+  }
+  const sync = (quote: string, company = a) =>
+    admin.rpc('sync_quoted_deal', {
+      p_account: company.accountId,
+      p_quote: quote,
+    });
+  const voidQuote = (quote: string) =>
+    admin.rpc('void_quote', {
+      p_account: a.accountId,
+      p_quote: quote,
+      p_user: a.ownerId,
+      p_reason: '',
+    });
+  const amount = async (id: string) => {
+    const row = await deal(id);
+    return [Number(row.value), row.currency];
+  };
+
+  test('manda la última enviada, y anularla vuelve a la anterior', async () => {
+    const chat = await createChat(a);
+    const open = await newDeal(a, chat.contactId);
+    const first = await quoted(chat, open.id, 100);
+    expect(await amount(open.id)).toEqual([100, 'PEN']);
+    const second = await quoted(chat, open.id, 60);
+    expect(await amount(open.id)).toEqual([60, 'PEN']);
+
+    expect((await voidQuote(second)).error).toBeNull();
+    expect(await amount(open.id)).toEqual([100, 'PEN']);
+    expect((await voidQuote(first)).error).toBeNull();
+    expect(await amount(open.id)).toEqual([0, 'PEN']);
+  });
+
+  test('un importe escrito a mano no se toca', async () => {
+    const chat = await createChat(a);
+    const open = await newDeal(a, chat.contactId, { value: 50 });
+    const id = await quoted(chat, open.id, 100);
+    expect(await amount(open.id)).toEqual([50, 'PEN']);
+    await voidQuote(id);
+    expect(await amount(open.id)).toEqual([50, 'PEN']);
+  });
+
+  test('un negocio cerrado no se toca', async () => {
+    const chat = await createChat(a);
+    const won = await newDeal(a, chat.contactId, {
+      status: 'won',
+      closed_at: new Date().toISOString(),
+    });
+    await quoted(chat, won.id, 100);
+    expect(await amount(won.id)).toEqual([0, 'PEN']);
+  });
+
+  test('con una aceptada manda lo aceptado; al deshacer, la última enviada', async () => {
+    const chat = await createChat(a);
+    const open = await newDeal(a, chat.contactId);
+    const first = await quoted(chat, open.id, 100);
+    await accept(a, first);
+    await quoted(chat, open.id, 60);
+    expect(await amount(open.id)).toEqual([100, 'PEN']);
+    await unaccept(a, first);
+    expect(await amount(open.id)).toEqual([60, 'PEN']);
+  });
+
+  test('aceptar la de otra moneda sustituye lo que solo era cotizado', async () => {
+    const chat = await createChat(a);
+    const open = await newDeal(a, chat.contactId);
+    const soles = await quoted(chat, open.id, 100);
+    await quoted(chat, open.id, 30, 'USD');
+    expect(await amount(open.id)).toEqual([30, 'USD']);
+    const { data } = await accept(a, soles);
+    expect(data.deal).toBe('updated');
+    expect(await amount(open.id)).toEqual([100, 'PEN']);
+    await unaccept(a, soles);
+    expect(await amount(open.id)).toEqual([30, 'USD']);
+  });
+
+  test('no toca nada desde otra empresa', async () => {
+    const chat = await createChat(a);
+    const open = await newDeal(a, chat.contactId);
+    const id = await sentQuote(a, chat, { total: 100 });
+    await admin.from('quotes').update({ deal_id: open.id }).eq('id', id);
+    await sync(id, b);
+    expect(await amount(open.id)).toEqual([0, 'PEN']);
+  });
+});
+
 describe('quote_products_note', () => {
   test('resume los productos de las aceptadas', async () => {
     const chat = await createChat(a);

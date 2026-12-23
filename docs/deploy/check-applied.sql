@@ -647,6 +647,11 @@ WITH checks AS (
     'supabase/migrations/108_deal_history_contact_text.sql'
   UNION ALL
   SELECT
+    '109 quoted deal value',
+    to_regprocedure('public.sync_quoted_deal(uuid, uuid)') IS NOT NULL,
+    'supabase/migrations/109_quoted_deal_value.sql'
+  UNION ALL
+  SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la
     -- aplicacion anterior siga usando esta base. MISSING aqui es normal
     -- durante la transicion y no debe serlo despues. Comprueba ausencias:
