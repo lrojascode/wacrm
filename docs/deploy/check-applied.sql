@@ -641,9 +641,15 @@ WITH checks AS (
     'supabase/migrations/107_inbox_archive.sql'
   UNION ALL
   SELECT
-    '108 quoted deal value',
+    '108 deal history contact text',
+    EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'clear_deal_transition_text'
+      AND tgrelid = 'public.contacts'::regclass),
+    'supabase/migrations/108_deal_history_contact_text.sql'
+  UNION ALL
+  SELECT
+    '109 quoted deal value',
     to_regprocedure('public.sync_quoted_deal(uuid, uuid)') IS NOT NULL,
-    'supabase/migrations/108_quoted_deal_value.sql'
+    'supabase/migrations/109_quoted_deal_value.sql'
   UNION ALL
   SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la

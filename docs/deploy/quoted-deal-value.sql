@@ -1,9 +1,9 @@
 -- ============================================================
 -- CRM — importe cotizado en el embudo
--- Migration 108.
+-- Migration 109.
 --
 -- GENERATED FILE — do not edit. Regenerate with:
---   ./scripts/deploy/bundle-migrations.sh docs/deploy/quoted-deal-value.sql 108
+--   ./scripts/deploy/bundle-migrations.sh docs/deploy/quoted-deal-value.sql 109
 --
 -- HOW TO APPLY
 --   1. Supabase Cloud -> SQL Editor -> New query.
@@ -30,12 +30,12 @@
 
 
 -- ############################################################
--- ##  108_quoted_deal_value.sql
+-- ##  109_quoted_deal_value.sql
 -- ############################################################
 
 BEGIN;
 -- ============================================================
--- 108_quoted_deal_value
+-- 109_quoted_deal_value
 --
 -- El embudo cuenta lo cotizado.
 --
@@ -281,7 +281,7 @@ GRANT EXECUTE ON FUNCTION public.sync_quoted_deal(uuid, uuid) TO service_role;
 -- ------------------------------------------------------------
 
 INSERT INTO public.schema_release (version, bundle)
-VALUES ('108', 'supabase/migrations/108_quoted_deal_value.sql')
+VALUES ('109', 'supabase/migrations/109_quoted_deal_value.sql')
 ON CONFLICT (version) DO NOTHING;
 
 NOTIFY pgrst, 'reload schema';
@@ -313,5 +313,5 @@ REVOKE ALL ON TABLE public.schema_release FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON TABLE public.schema_release TO service_role;
 
 INSERT INTO public.schema_release (version, bundle) VALUES
-  ('108', 'docs/deploy/quoted-deal-value.sql')
+  ('109', 'docs/deploy/quoted-deal-value.sql')
 ON CONFLICT (version) DO NOTHING;

@@ -1,9 +1,9 @@
 -- ============================================================
 -- CRM — full install (fresh deployment, all migrations)
--- Migrations 001 through 108, in order.
+-- Migrations 001 through 109, in order.
 --
 -- GENERATED FILE — do not edit. Regenerate with:
---   ./scripts/deploy/bundle-migrations.sh docs/deploy/full-install.sql 001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 045 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 077 078 079 080 081 082 083 084 085 086 087 088 089 090 091 092 093 094 095 096 097 098 099 100 101 102 103 104 105 106 107 108
+--   ./scripts/deploy/bundle-migrations.sh docs/deploy/full-install.sql 001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 045 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 077 078 079 080 081 082 083 084 085 086 087 088 089 090 091 092 093 094 095 096 097 098 099 100 101 102 103 104 105 106 107 108 109
 --
 -- HOW TO APPLY
 --   1. Supabase Cloud -> SQL Editor -> New query, on an EMPTY project.
@@ -21205,12 +21205,69 @@ NOTIFY pgrst, 'reload schema';
 COMMIT;
 
 -- ############################################################
--- ##  108_quoted_deal_value.sql
+-- ##  108_deal_history_contact_text.sql
 -- ############################################################
 
 BEGIN;
 -- ============================================================
--- 108_quoted_deal_value
+-- 108_deal_history_contact_text
+--
+-- Al borrar un contacto, el texto libre del cierre de sus negocios (qué se
+-- vendió y el detalle del motivo de pérdida) se va con él (094, plan 05).
+-- La 094 lo vacía en `deals`; esta lo vacía también en el historial
+-- (`deal_transitions.previous`), donde cada cierre, reapertura o deshacer
+-- guarda cómo estaba el negocio.
+--
+--   1. `clear_deal_transition_text`: antes de borrar el contacto, deja a
+--      nulo `products_note` y `lost_reason_note` en el historial de sus
+--      negocios. El resto del historial no cambia: deshacer y los informes
+--      lo siguen usando, y deshacer devuelve el texto vacío, como ya está
+--      el negocio.
+--
+-- Solo actúa sobre contactos que se borren desde ahora. Se aplica ANTES de
+-- desplegar; la aplicación no cambia. Necesita la 094. Idempotente.
+-- Ejecutar en una transacción.
+-- ============================================================
+
+SET LOCAL lock_timeout = '3s';
+
+CREATE OR REPLACE FUNCTION public.clear_deal_transition_text() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  -- Al borrar la empresa entera, el historial cae con ella.
+  IF NOT EXISTS (SELECT 1 FROM public.accounts WHERE id = OLD.account_id) THEN RETURN OLD; END IF;
+
+  UPDATE public.deal_transitions t
+    SET previous = t.previous || jsonb_build_object('products_note', NULL, 'lost_reason_note', NULL)
+    WHERE t.account_id = OLD.account_id
+      AND t.deal_id IN (
+        SELECT d.id FROM public.deals d WHERE d.account_id = OLD.account_id AND d.contact_id = OLD.id
+      )
+      AND (t.previous ->> 'products_note' IS NOT NULL OR t.previous ->> 'lost_reason_note' IS NOT NULL);
+  RETURN OLD;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER clear_deal_transition_text BEFORE DELETE ON public.contacts
+  FOR EACH ROW EXECUTE FUNCTION public.clear_deal_transition_text();
+
+REVOKE ALL ON FUNCTION public.clear_deal_transition_text() FROM PUBLIC, anon, authenticated;
+
+-- ------------------------------------------------------------
+
+INSERT INTO public.schema_release (version, bundle)
+VALUES ('108', 'supabase/migrations/108_deal_history_contact_text.sql')
+ON CONFLICT (version) DO NOTHING;
+
+COMMIT;
+
+-- ############################################################
+-- ##  109_quoted_deal_value.sql
+-- ############################################################
+
+BEGIN;
+-- ============================================================
+-- 109_quoted_deal_value
 --
 -- El embudo cuenta lo cotizado.
 --
@@ -21456,7 +21513,7 @@ GRANT EXECUTE ON FUNCTION public.sync_quoted_deal(uuid, uuid) TO service_role;
 -- ------------------------------------------------------------
 
 INSERT INTO public.schema_release (version, bundle)
-VALUES ('108', 'supabase/migrations/108_quoted_deal_value.sql')
+VALUES ('109', 'supabase/migrations/109_quoted_deal_value.sql')
 ON CONFLICT (version) DO NOTHING;
 
 NOTIFY pgrst, 'reload schema';
@@ -21607,7 +21664,8 @@ INSERT INTO public.schema_release (version, bundle) VALUES
   ('105', 'docs/deploy/full-install.sql'),
   ('106', 'docs/deploy/full-install.sql'),
   ('107', 'docs/deploy/full-install.sql'),
-  ('108', 'docs/deploy/full-install.sql')
+  ('108', 'docs/deploy/full-install.sql'),
+  ('109', 'docs/deploy/full-install.sql')
 ON CONFLICT (version) DO NOTHING;
 SELECT
   EXISTS (SELECT 1 FROM public.schema_release WHERE version = '089') AS registrada,

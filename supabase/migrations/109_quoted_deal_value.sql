@@ -1,5 +1,5 @@
 -- ============================================================
--- 108_quoted_deal_value
+-- 109_quoted_deal_value
 --
 -- El embudo cuenta lo cotizado.
 --
@@ -245,7 +245,7 @@ GRANT EXECUTE ON FUNCTION public.sync_quoted_deal(uuid, uuid) TO service_role;
 -- ------------------------------------------------------------
 
 INSERT INTO public.schema_release (version, bundle)
-VALUES ('108', 'supabase/migrations/108_quoted_deal_value.sql')
+VALUES ('109', 'supabase/migrations/109_quoted_deal_value.sql')
 ON CONFLICT (version) DO NOTHING;
 
 NOTIFY pgrst, 'reload schema';
