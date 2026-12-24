@@ -336,6 +336,13 @@ export function resourcesOf(company: Company) {
         external_id: randomUUID(),
         name: mark,
       }),
+    metaAdAccount: () =>
+      add('ad_accounts', {
+        ...own,
+        platform: 'meta',
+        external_id: randomUUID(),
+        name: mark,
+      }),
     async adCampaign() {
       const ad_account_id = await r.adAccount();
       return add('ad_campaigns', {
