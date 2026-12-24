@@ -340,6 +340,8 @@ export function resourcesOf(company: Company) {
       add('ad_accounts', {
         ...own,
         platform: 'meta',
+        // Sin token: conectada, la sincronización la contaría como fallo.
+        status: 'disconnected',
         external_id: randomUUID(),
         name: mark,
       }),
