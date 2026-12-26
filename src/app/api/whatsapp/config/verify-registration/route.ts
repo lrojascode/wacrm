@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { getSubscribedApps, verifyPhoneNumber } from '@/lib/whatsapp/meta-api';
 import { withRoute } from '@/lib/auth/guard';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 /**
  * GET /api/whatsapp/config/verify-registration
@@ -33,11 +34,14 @@ export const GET = withRoute({ minRole: 'owner' }, async (ctx) => {
   // No "profile not linked to an account" branch any more: withRoute
   // resolves the context first, so `accountId` is guaranteed by the
   // time this runs. The old check could never fire here.
-  const { supabase, accountId } = ctx;
+  const { accountId } = ctx;
 
-  const { data: config } = await supabase
+  // Service role: the browser role cannot read the token (migration 113).
+  const { data: config } = await supabaseAdmin()
     .from('whatsapp_config')
-    .select('*')
+    .select(
+      'phone_number_id, access_token, waba_id, registered_at, subscribed_apps_at, last_registration_error'
+    )
     .eq('account_id', accountId)
     .maybeSingle();
 

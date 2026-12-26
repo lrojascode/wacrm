@@ -96,6 +96,61 @@ describe('borrar un usuario', () => {
   });
 });
 
+test('sus claves API y webhooks se detienen y las filas se conservan', async () => {
+  const other = await createCompany('claves');
+  try {
+    const author = other.members.admin.userId;
+    const own = { account_id: other.accountId, created_by: author };
+    const key = await must(
+      admin
+        .from('api_keys')
+        .insert({
+          ...own,
+          name: 'Integración',
+          key_prefix: 'x',
+          key_hash: `baja-${other.accountId}`,
+        })
+        .select('id')
+        .single()
+    );
+    const hook = await must(
+      admin
+        .from('webhook_endpoints')
+        .insert({
+          ...own,
+          url: 'https://example.invalid/hook',
+          secret: 'synthetic',
+        })
+        .select('id')
+        .single()
+    );
+
+    const { error } = await admin.auth.admin.deleteUser(author);
+    expect(error).toBeNull();
+
+    expect(
+      await must(
+        admin
+          .from('api_keys')
+          .select('created_by, revoked_at')
+          .eq('id', key.id)
+          .single()
+      )
+    ).toEqual({ created_by: null, revoked_at: expect.any(String) });
+    expect(
+      await must(
+        admin
+          .from('webhook_endpoints')
+          .select('created_by, is_active')
+          .eq('id', hook.id)
+          .single()
+      )
+    ).toEqual({ created_by: null, is_active: false });
+  } finally {
+    await dropCompany(other);
+  }
+});
+
 test('los mensajes siguen entrando cuando ya no existe quien conectó WhatsApp', async () => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
   const other = await createCompany('linea');

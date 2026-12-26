@@ -1,9 +1,9 @@
 -- ============================================================
 -- CRM — full install (fresh deployment, all migrations)
--- Migrations 001 through 110, in order.
+-- Migrations 001 through 113, in order.
 --
 -- GENERATED FILE — do not edit. Regenerate with:
---   ./scripts/deploy/bundle-migrations.sh docs/deploy/full-install.sql 001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 045 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 077 078 079 080 081 082 083 084 085 086 087 088 089 090 091 092 093 094 095 096 097 098 099 100 101 102 103 104 105 106 107 108 109 110
+--   ./scripts/deploy/bundle-migrations.sh docs/deploy/full-install.sql 001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 045 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 077 078 079 080 081 082 083 084 085 086 087 088 089 090 091 092 093 094 095 096 097 098 099 100 101 102 103 104 105 106 107 108 109 110 111 112 113
 --
 -- HOW TO APPLY
 --   1. Supabase Cloud -> SQL Editor -> New query, on an EMPTY project.
@@ -21624,6 +21624,403 @@ NOTIFY pgrst, 'reload schema';
 COMMIT;
 
 -- ############################################################
+-- ##  111_inbound_media.sql
+-- ############################################################
+
+BEGIN;
+-- ============================================================
+-- 111_inbound_media
+--
+-- Los archivos que manda un cliente se copian a un almacén S3 privado: Meta
+-- los conserva pocos días.
+--
+--   1. `accounts.media_limit_bytes`: parte del espacio de cada empresa.
+--   2. `inbound_media`: una fila por mensaje con archivo.
+--   3. Al guardar el mensaje se apunta la copia pendiente y su trabajo.
+--   4. Al borrar el mensaje se encarga el borrado del archivo.
+--   5. `accounts.save_inbound_media`: cada empresa puede dejar de guardar.
+--   6. El espacio se reserva antes de subir: lo guardado no pasa del tope.
+--
+-- Origen: upstream 039_inbound_media_mirror, con otro diseño.
+-- Se aplica ANTES de desplegar; la aplicación anterior sigue igual y los
+-- trabajos esperan al código nuevo. Idempotente. Ejecutar en una transacción.
+-- ============================================================
+
+SET LOCAL lock_timeout = '3s';
+
+-- ------------------------------------------------------------
+-- 1. Ajustes por empresa
+-- ------------------------------------------------------------
+
+ALTER TABLE public.accounts
+  ADD COLUMN IF NOT EXISTS save_inbound_media boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS media_limit_bytes bigint CHECK (media_limit_bytes > 0);
+
+-- Las que ya existen quedan sin límite propio hasta fijarlo; las nuevas nacen
+-- con 1 GB, para que ninguna ocupe el espacio de las demás.
+ALTER TABLE public.accounts ALTER COLUMN media_limit_bytes SET DEFAULT 1000000000;
+
+COMMENT ON COLUMN public.accounts.save_inbound_media IS
+  'Copiar los archivos que mandan los clientes. Lo cambia el servidor.';
+COMMENT ON COLUMN public.accounts.media_limit_bytes IS
+  'Espacio máximo de sus archivos recibidos. NULL: solo el tope de la instalación. Lo fija quien la opera.';
+
+-- ------------------------------------------------------------
+-- 2. Tabla
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS public.inbound_media (
+  message_id uuid PRIMARY KEY REFERENCES public.messages(id) ON DELETE CASCADE,
+  account_id uuid NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
+  media_id text NOT NULL CHECK (char_length(media_id) BETWEEN 1 AND 128),
+  status text NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'stored', 'too_large', 'expired', 'full')),
+  content_type text,
+  bytes bigint,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  stored_at timestamptz,
+  CONSTRAINT inbound_media_stored CHECK (
+    status <> 'stored'
+    OR (content_type IS NOT NULL AND bytes IS NOT NULL AND stored_at IS NOT NULL)
+  )
+);
+
+COMMENT ON TABLE public.inbound_media IS
+  'Copia de cada archivo recibido, en account-<empresa>/<message_id> del almacén S3. Solo el servidor.';
+COMMENT ON COLUMN public.inbound_media.bytes IS
+  'En `pending`, el espacio reservado para subirlo; en `stored`, lo que ocupa.';
+
+CREATE INDEX IF NOT EXISTS idx_inbound_media_lookup
+  ON public.inbound_media (account_id, media_id);
+-- Lo que cuenta para el tope, sin leer la tabla.
+CREATE INDEX IF NOT EXISTS idx_inbound_media_space
+  ON public.inbound_media (account_id) INCLUDE (bytes)
+  WHERE status IN ('pending', 'stored');
+
+ALTER TABLE public.inbound_media ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.inbound_media FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.inbound_media TO service_role;
+
+-- ------------------------------------------------------------
+-- 3. Apuntar la copia
+-- ------------------------------------------------------------
+
+-- Devuelve si la apuntó. La fila y su trabajo van juntos.
+CREATE OR REPLACE FUNCTION public.queue_inbound_media(p_message uuid, p_account uuid, p_media_url text)
+RETURNS boolean
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE
+  v_media text := substring(p_media_url FROM '^/api/whatsapp/media/([a-zA-Z0-9_-]{1,128})$');
+BEGIN
+  IF v_media IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.accounts WHERE id = p_account AND save_inbound_media
+  ) THEN RETURN false; END IF;
+
+  INSERT INTO public.inbound_media (message_id, account_id, media_id)
+    VALUES (p_message, p_account, v_media)
+    ON CONFLICT (message_id) DO NOTHING;
+  IF NOT FOUND THEN RETURN false; END IF;
+
+  INSERT INTO public.background_jobs (account_id, kind, payload, dedupe_key)
+    VALUES (p_account, 'media.save', jsonb_build_object('message', p_message), p_message::text)
+    ON CONFLICT (account_id, kind, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING;
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.message_inbound_media()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  PERFORM public.queue_inbound_media(NEW.id, c.account_id, NEW.media_url)
+    FROM public.conversations c WHERE c.id = NEW.conversation_id;
+  RETURN NULL;
+EXCEPTION WHEN OTHERS THEN
+  -- El mensaje importa más que la copia: la tarea diaria la vuelve a apuntar.
+  RAISE WARNING 'inbound_media not queued: %', SQLSTATE;
+  RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER message_inbound_media
+  AFTER INSERT ON public.messages
+  FOR EACH ROW
+  WHEN (NEW.sender_type = 'customer' AND NEW.media_url LIKE '/api/whatsapp/media/%')
+  EXECUTE FUNCTION public.message_inbound_media();
+
+-- Lo que Meta aún conserva y no está apuntado, primero lo que antes caduca.
+CREATE OR REPLACE FUNCTION public.queue_recent_inbound_media(
+  p_account uuid DEFAULT NULL, p_limit integer DEFAULT 5000
+) RETURNS integer
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE
+  v_row record;
+  v_count integer := 0;
+BEGIN
+  FOR v_row IN
+    SELECT m.id, m.media_url, c.account_id
+    FROM public.messages m
+    JOIN public.conversations c ON c.id = m.conversation_id
+    JOIN public.accounts a ON a.id = c.account_id AND a.save_inbound_media
+    WHERE m.created_at > now() - interval '7 days'
+      AND m.sender_type = 'customer'
+      AND m.media_url LIKE '/api/whatsapp/media/%'
+      AND (p_account IS NULL OR c.account_id = p_account)
+      AND NOT EXISTS (SELECT 1 FROM public.inbound_media i WHERE i.message_id = m.id)
+    ORDER BY m.created_at
+    LIMIT p_limit
+  LOOP
+    IF public.queue_inbound_media(v_row.id, v_row.account_id, v_row.media_url) THEN
+      v_count := v_count + 1;
+    END IF;
+  END LOOP;
+  RETURN v_count;
+END;
+$$;
+
+-- ------------------------------------------------------------
+-- 4. Borrar el archivo con el mensaje
+-- ------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.release_inbound_media()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  -- Aunque no conste guardado: pudo subirse sin llegar a anotarse. Si se
+  -- borra la empresa entera, su cola se va con ella.
+  INSERT INTO public.background_jobs (account_id, kind, payload)
+    SELECT id, 'media.delete', jsonb_build_object('message', OLD.message_id)
+    FROM public.accounts WHERE id = OLD.account_id;
+  RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER release_inbound_media
+  AFTER DELETE ON public.inbound_media
+  FOR EACH ROW EXECUTE FUNCTION public.release_inbound_media();
+
+-- ------------------------------------------------------------
+-- 5. Cuánto ocupa
+-- ------------------------------------------------------------
+
+-- `others_bytes`: lo que ocupan las demás empresas, para calcular el hueco.
+-- `not_saved`: los que no cupieron en los últimos 30 días.
+CREATE OR REPLACE FUNCTION public.inbound_media_usage(p_account uuid)
+RETURNS TABLE (files bigint, bytes bigint, others_bytes bigint, not_saved bigint)
+LANGUAGE sql STABLE
+SET search_path = ''
+AS $$
+  SELECT count(*) FILTER (WHERE i.account_id = p_account AND i.status = 'stored'),
+    coalesce(sum(i.bytes) FILTER (WHERE i.account_id = p_account AND i.status IN ('pending', 'stored')), 0)::bigint,
+    coalesce(sum(i.bytes) FILTER (WHERE i.account_id <> p_account AND i.status IN ('pending', 'stored')), 0)::bigint,
+    count(*) FILTER (WHERE i.account_id = p_account AND i.status = 'full' AND i.created_at > now() - interval '30 days')
+  FROM public.inbound_media i;
+$$;
+
+-- ------------------------------------------------------------
+-- 6. Reservar espacio
+-- ------------------------------------------------------------
+
+-- ’ok’: puede subirse. ’full’: no cabe, y queda apuntado. ’gone’: el mensaje
+-- se borró o ya no está pendiente. Repetirla para el mismo mensaje no suma.
+CREATE OR REPLACE FUNCTION public.reserve_inbound_media(
+  p_account uuid, p_message uuid, p_bytes bigint, p_total bigint
+) RETURNS text
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE
+  v_total bigint;
+  v_account bigint;
+  v_limit bigint;
+BEGIN
+  IF p_bytes IS NULL OR p_bytes <= 0 OR p_total IS NULL OR p_total <= 0 THEN
+    RAISE EXCEPTION 'invalid size' USING ERRCODE = '22023';
+  END IF;
+  -- De una en una: dos subidas a la vez no ocupan el mismo hueco.
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('inbound_media_space', 0));
+
+  SELECT coalesce(sum(i.bytes), 0), coalesce(sum(i.bytes) FILTER (WHERE i.account_id = p_account), 0)
+    INTO v_total, v_account
+    FROM public.inbound_media i
+    WHERE i.status IN ('pending', 'stored') AND i.message_id <> p_message;
+  SELECT a.media_limit_bytes INTO v_limit FROM public.accounts a WHERE a.id = p_account;
+
+  IF v_total + p_bytes > p_total OR v_account + p_bytes > v_limit THEN
+    UPDATE public.inbound_media SET status = 'full', bytes = NULL
+      WHERE message_id = p_message AND account_id = p_account AND status = 'pending';
+    RETURN CASE WHEN FOUND THEN 'full' ELSE 'gone' END;
+  END IF;
+  UPDATE public.inbound_media SET bytes = p_bytes
+    WHERE message_id = p_message AND account_id = p_account AND status = 'pending';
+  RETURN CASE WHEN FOUND THEN 'ok' ELSE 'gone' END;
+END;
+$$;
+
+-- ------------------------------------------------------------
+-- Permisos: solo el servidor
+-- ------------------------------------------------------------
+
+REVOKE ALL ON FUNCTION public.queue_inbound_media(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.message_inbound_media() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.queue_recent_inbound_media(uuid, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.release_inbound_media() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.inbound_media_usage(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.reserve_inbound_media(uuid, uuid, bigint, bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reserve_inbound_media(uuid, uuid, bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.queue_inbound_media(uuid, uuid, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.queue_recent_inbound_media(uuid, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.inbound_media_usage(uuid) TO service_role;
+
+-- ------------------------------------------------------------
+
+INSERT INTO public.schema_release (version, bundle)
+VALUES ('111', 'supabase/migrations/111_inbound_media.sql')
+ON CONFLICT (version) DO NOTHING;
+
+NOTIFY pgrst, 'reload schema';
+
+COMMIT;
+
+-- ############################################################
+-- ##  112_former_admin_access.sql
+-- ############################################################
+
+BEGIN;
+-- ============================================================
+-- 112_former_admin_access
+--
+-- Las claves API y los webhooks valen mientras quien los creó administre la
+-- empresa. El secreto de un webhook solo lo lee el servidor.
+--
+-- Va ANTES del despliegue: el código anterior funciona con ella. No cambia
+-- claves ni webhooks de quien salió antes. Idempotente. En una transacción.
+-- Origen: upstream 073_former_admin_access y 074_hide_stored_secrets.
+-- ============================================================
+
+SET LOCAL lock_timeout = '3s';
+
+CREATE OR REPLACE FUNCTION public.stop_former_admin_access()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE public.api_keys SET revoked_at = now()
+    WHERE account_id = OLD.account_id AND created_by = OLD.user_id AND revoked_at IS NULL;
+  UPDATE public.webhook_endpoints SET is_active = false
+    WHERE account_id = OLD.account_id AND created_by = OLD.user_id AND is_active;
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.stop_former_admin_access() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE TRIGGER stop_former_admin_access
+  AFTER UPDATE OF account_id, account_role ON public.profiles
+  FOR EACH ROW
+  WHEN (
+    OLD.account_id IS DISTINCT FROM NEW.account_id
+    OR (OLD.account_role IN ('owner', 'admin') AND NEW.account_role NOT IN ('owner', 'admin'))
+  )
+  EXECUTE FUNCTION public.stop_former_admin_access();
+
+-- Al borrar un usuario de Auth, la clave foránea deja `created_by` en nulo.
+CREATE OR REPLACE FUNCTION public.stop_api_key_without_author()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  NEW.revoked_at := coalesce(NEW.revoked_at, now());
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.stop_api_key_without_author() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE TRIGGER stop_api_key_without_author
+  BEFORE UPDATE OF created_by ON public.api_keys
+  FOR EACH ROW WHEN (OLD.created_by IS NOT NULL AND NEW.created_by IS NULL)
+  EXECUTE FUNCTION public.stop_api_key_without_author();
+
+CREATE OR REPLACE FUNCTION public.stop_webhook_without_author()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  NEW.is_active := false;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.stop_webhook_without_author() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE TRIGGER stop_webhook_without_author
+  BEFORE UPDATE OF created_by ON public.webhook_endpoints
+  FOR EACH ROW WHEN (OLD.created_by IS NOT NULL AND NEW.created_by IS NULL)
+  EXECUTE FUNCTION public.stop_webhook_without_author();
+
+-- Ninguna pantalla usa esta tabla: la escribe solo el servidor.
+REVOKE ALL ON public.webhook_endpoints FROM PUBLIC, anon, authenticated;
+GRANT SELECT (
+  id, account_id, created_by, url, events, is_active, last_delivery_at,
+  failure_count, created_at, failing_since, warned_at
+) ON public.webhook_endpoints TO authenticated;
+
+INSERT INTO public.schema_release (version, bundle)
+VALUES ('112', 'supabase/migrations/112_former_admin_access.sql')
+ON CONFLICT (version) DO NOTHING;
+
+NOTIFY pgrst, 'reload schema';
+
+COMMIT;
+
+-- ############################################################
+-- ##  113_whatsapp_config_secrets.sql
+-- ############################################################
+
+BEGIN;
+-- ============================================================
+-- 113_whatsapp_config_secrets
+--
+-- Las credenciales de WhatsApp las lee solo el servidor. El propietario sigue
+-- viendo el resto de la conexión.
+--
+-- CUÁNDO: DESPUÉS de desplegar la versión que las lee desde el servidor. Una
+-- pestaña abierta con la versión anterior no carga los ajustes de WhatsApp
+-- hasta recargar. Idempotente. En una transacción.
+--
+-- Vuelta atrás, en caliente:
+--   GRANT SELECT ON public.whatsapp_config TO authenticated;
+-- Origen: upstream 074_hide_stored_secrets.
+-- ============================================================
+
+SET LOCAL lock_timeout = '3s';
+
+REVOKE SELECT ON public.whatsapp_config FROM PUBLIC, anon, authenticated;
+GRANT SELECT (
+  id, account_id, user_id, phone_number_id, waba_id, status, connected_at,
+  created_at, updated_at, registered_at, subscribed_apps_at, last_registration_error
+) ON public.whatsapp_config TO authenticated;
+
+INSERT INTO public.schema_release (version, bundle)
+VALUES ('113', 'supabase/migrations/113_whatsapp_config_secrets.sql')
+ON CONFLICT (version) DO NOTHING;
+
+NOTIFY pgrst, 'reload schema';
+
+COMMIT;
+
+-- ############################################################
 -- ##  PERMISOS POR DEFECTO: DEJARLOS COMO ESTABAN
 -- ############################################################
 DO $grants$
@@ -21769,7 +22166,10 @@ INSERT INTO public.schema_release (version, bundle) VALUES
   ('107', 'docs/deploy/full-install.sql'),
   ('108', 'docs/deploy/full-install.sql'),
   ('109', 'docs/deploy/full-install.sql'),
-  ('110', 'docs/deploy/full-install.sql')
+  ('110', 'docs/deploy/full-install.sql'),
+  ('111', 'docs/deploy/full-install.sql'),
+  ('112', 'docs/deploy/full-install.sql'),
+  ('113', 'docs/deploy/full-install.sql')
 ON CONFLICT (version) DO NOTHING;
 SELECT
   EXISTS (SELECT 1 FROM public.schema_release WHERE version = '089') AS registrada,

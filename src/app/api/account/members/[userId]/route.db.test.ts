@@ -1,25 +1,48 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 
-import { generateApiKey } from "@/lib/api-keys/keys";
-import { requireApiKey } from "@/lib/auth/api-context";
-import { admin, createChat, createCompany, dropCompany, must, type Company } from "@/test/db/harness";
+import { generateApiKey } from '@/lib/api-keys/keys';
+import { requireApiKey } from '@/lib/auth/api-context';
+import {
+  admin,
+  createChat,
+  createCompany,
+  dropCompany,
+  must,
+  type Company,
+} from '@/test/db/harness';
 
-import { DELETE } from "./route";
+import { DELETE, PATCH } from './route';
 
 const session = vi.hoisted(() => ({ client: null as unknown }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => session.client }));
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: async () => session.client,
+}));
 
 let a: Company;
 let b: Company;
 beforeAll(async () => {
-  b = await createCompany("b");
+  b = await createCompany('b');
 });
 beforeEach(async () => {
-  a = await createCompany("a");
+  a = await createCompany('a');
   return async () => {
     // Quien sale estrena empresa propia, que impide borrar su usuario.
-    await admin.from("accounts").delete().in("owner_user_id", Object.values(a.members).map((member) => member.userId));
+    await admin
+      .from('accounts')
+      .delete()
+      .in(
+        'owner_user_id',
+        Object.values(a.members).map((member) => member.userId)
+      );
     await dropCompany(a);
   };
 });
@@ -27,7 +50,7 @@ afterAll(() => dropCompany(b));
 
 const remove = (client: SupabaseClient, userId: string) => {
   session.client = client;
-  return DELETE(new Request("http://localhost", { method: "DELETE" }), {
+  return DELETE(new Request('http://localhost', { method: 'DELETE' }), {
     params: Promise.resolve({ userId }),
   });
 };
@@ -36,86 +59,260 @@ const remove = (client: SupabaseClient, userId: string) => {
 async function createKey(company: Company, createdBy: string) {
   const { plaintext, prefix, hash } = generateApiKey();
   const row = await must(
-    admin.from("api_keys").insert({
-      account_id: company.accountId, created_by: createdBy, name: "Integración",
-      key_prefix: prefix, key_hash: hash, scopes: ["contacts:read"],
-    }).select("id").single(),
+    admin
+      .from('api_keys')
+      .insert({
+        account_id: company.accountId,
+        created_by: createdBy,
+        name: 'Integración',
+        key_prefix: prefix,
+        key_hash: hash,
+        scopes: ['contacts:read'],
+      })
+      .select('id')
+      .single()
   );
   const status = () =>
-    requireApiKey(new Request("http://localhost", { headers: { authorization: `Bearer ${plaintext}` } })).then(
+    requireApiKey(
+      new Request('http://localhost', {
+        headers: { authorization: `Bearer ${plaintext}` },
+      })
+    ).then(
       () => 200,
-      (error: { status?: number }) => error.status,
+      (error: { status?: number }) => error.status
     );
   return { id: row.id as string, status };
 }
 
-async function assign(company: Company, userId: string) {
-  const { conversationId } = await createChat(company);
-  await must(admin.from("conversations").update({ assigned_agent_id: userId }).eq("id", conversationId).select("id"));
+const changeRole = (client: SupabaseClient, userId: string, role: string) => {
+  session.client = client;
+  return PATCH(
+    new Request('http://localhost', {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    }),
+    {
+      params: Promise.resolve({ userId }),
+    }
+  );
+};
+
+/** Webhook activo creado por una persona, y si sigue activo. */
+async function createWebhook(company: Company, createdBy: string) {
+  const row = await must(
+    admin
+      .from('webhook_endpoints')
+      .insert({
+        account_id: company.accountId,
+        created_by: createdBy,
+        url: 'https://example.invalid/hook',
+        secret: 'synthetic',
+        events: ['message.received'],
+      })
+      .select('id')
+      .single()
+  );
   return async () =>
-    (await must(admin.from("conversations").select("assigned_agent_id").eq("id", conversationId).single())).assigned_agent_id;
+    (
+      await must(
+        admin
+          .from('webhook_endpoints')
+          .select('is_active')
+          .eq('id', row.id)
+          .single()
+      )
+    ).is_active;
 }
 
-describe("baja de un miembro", () => {
-  test("sus claves API dejan de valer y las de los demás siguen (AUTHZ-008)", async () => {
+async function assign(company: Company, userId: string) {
+  const { conversationId } = await createChat(company);
+  await must(
+    admin
+      .from('conversations')
+      .update({ assigned_agent_id: userId })
+      .eq('id', conversationId)
+      .select('id')
+  );
+  return async () =>
+    (
+      await must(
+        admin
+          .from('conversations')
+          .select('assigned_agent_id')
+          .eq('id', conversationId)
+          .single()
+      )
+    ).assigned_agent_id;
+}
+
+describe('baja de un miembro', () => {
+  test('sus claves API dejan de valer y las de los demás siguen (AUTHZ-008)', async () => {
     const leaving = await createKey(a, a.members.admin.userId);
     const staying = await createKey(a, a.ownerId);
-    expect([await leaving.status(), await staying.status()]).toEqual([200, 200]);
+    expect([await leaving.status(), await staying.status()]).toEqual([
+      200, 200,
+    ]);
 
-    expect((await remove(a.members.owner.client, a.members.admin.userId)).status).toBe(200);
+    expect(
+      (await remove(a.members.owner.client, a.members.admin.userId)).status
+    ).toBe(200);
 
-    expect([await leaving.status(), await staying.status()]).toEqual([401, 200]);
+    expect([await leaving.status(), await staying.status()]).toEqual([
+      401, 200,
+    ]);
     // Se conserva la fila: quién la creó y cuándo dejó de valer.
-    const row = await must(admin.from("api_keys").select("created_by, revoked_at").eq("id", leaving.id).single());
-    expect(row).toEqual({ created_by: a.members.admin.userId, revoked_at: expect.any(String) });
+    const row = await must(
+      admin
+        .from('api_keys')
+        .select('created_by, revoked_at')
+        .eq('id', leaving.id)
+        .single()
+    );
+    expect(row).toEqual({
+      created_by: a.members.admin.userId,
+      revoked_at: expect.any(String),
+    });
   });
 
-  test("una clave revocada antes conserva su fecha", async () => {
+  test('una clave revocada antes conserva su fecha', async () => {
     const key = await createKey(a, a.members.admin.userId);
-    const revokedAt = "2026-01-01T00:00:00+00:00";
-    await must(admin.from("api_keys").update({ revoked_at: revokedAt }).eq("id", key.id).select("id"));
+    const revokedAt = '2026-01-01T00:00:00+00:00';
+    await must(
+      admin
+        .from('api_keys')
+        .update({ revoked_at: revokedAt })
+        .eq('id', key.id)
+        .select('id')
+    );
     await remove(a.members.owner.client, a.members.admin.userId);
-    const row = await must(admin.from("api_keys").select("revoked_at").eq("id", key.id).single());
+    const row = await must(
+      admin.from('api_keys').select('revoked_at').eq('id', key.id).single()
+    );
     expect(row.revoked_at).toBe(revokedAt);
   });
 
-  test("sus chats quedan sin asignar y los de los demás no cambian", async () => {
+  test('sus chats quedan sin asignar y los de los demás no cambian', async () => {
     const leaving = await assign(a, a.members.agent.userId);
     const staying = await assign(a, a.members.admin.userId);
 
-    expect((await remove(a.members.owner.client, a.members.agent.userId)).status).toBe(200);
+    expect(
+      (await remove(a.members.owner.client, a.members.agent.userId)).status
+    ).toBe(200);
 
     expect(await leaving()).toBeNull();
     expect(await staying()).toBe(a.members.admin.userId);
   });
 
-  test("pasa a ser propietario de una empresa vacía y su sesión ya no ve la anterior (TEST-006)", async () => {
+  test('pasa a ser propietario de una empresa vacía y su sesión ya no ve la anterior (TEST-006)', async () => {
     await createChat(a);
     const { client, userId } = a.members.agent;
-    expect(await must(client.from("contacts").select("id"))).toHaveLength(1);
+    expect(await must(client.from('contacts').select('id'))).toHaveLength(1);
 
     const response = await remove(a.members.owner.client, userId);
     const { newPersonalAccountId } = await response.json();
 
-    const profile = await must(client.from("profiles").select("account_id, account_role").eq("user_id", userId).single());
-    expect(profile).toEqual({ account_id: newPersonalAccountId, account_role: "owner" });
+    const profile = await must(
+      client
+        .from('profiles')
+        .select('account_id, account_role')
+        .eq('user_id', userId)
+        .single()
+    );
+    expect(profile).toEqual({
+      account_id: newPersonalAccountId,
+      account_role: 'owner',
+    });
     expect(newPersonalAccountId).not.toBe(a.accountId);
-    expect(await must(client.from("contacts").select("id"))).toEqual([]);
-    expect(await must(client.from("conversations").select("id"))).toEqual([]);
+    expect(await must(client.from('contacts').select('id'))).toEqual([]);
+    expect(await must(client.from('conversations').select('id'))).toEqual([]);
   });
 
   test.each([
-    ["un agente", () => a.members.agent.client, () => a.members.viewer.userId],
-    ["el propietario de otra empresa", () => b.members.owner.client, () => a.members.agent.userId],
-  ])("%s no puede dar de baja a nadie, y nada cambia", async (_who, client, target) => {
-    const key = await createKey(a, target());
-    const assignee = await assign(a, target());
+    ['un agente', () => a.members.agent.client, () => a.members.viewer.userId],
+    [
+      'el propietario de otra empresa',
+      () => b.members.owner.client,
+      () => a.members.agent.userId,
+    ],
+  ])(
+    '%s no puede dar de baja a nadie, y nada cambia',
+    async (_who, client, target) => {
+      const key = await createKey(a, target());
+      const assignee = await assign(a, target());
 
-    expect((await remove(client(), target())).status).toBe(403);
+      expect((await remove(client(), target())).status).toBe(403);
 
-    expect(await key.status()).toBe(200);
-    expect(await assignee()).toBe(target());
-    const profile = await must(admin.from("profiles").select("account_id").eq("user_id", target()).single());
-    expect(profile.account_id).toBe(a.accountId);
+      expect(await key.status()).toBe(200);
+      expect(await assignee()).toBe(target());
+      const profile = await must(
+        admin
+          .from('profiles')
+          .select('account_id')
+          .eq('user_id', target())
+          .single()
+      );
+      expect(profile.account_id).toBe(a.accountId);
+    }
+  );
+});
+
+describe('claves y webhooks de quien deja de administrar', () => {
+  test('de administrador a agente: se detienen los suyos; los de otra persona y otra empresa siguen', async () => {
+    const userId = a.members.admin.userId;
+    const key = await createKey(a, userId);
+    const hook = await createWebhook(a, userId);
+    const others = [
+      await createKey(a, a.ownerId),
+      await createKey(b, b.members.admin.userId),
+    ];
+    const otherHooks = [
+      await createWebhook(a, a.ownerId),
+      await createWebhook(b, b.members.admin.userId),
+    ];
+
+    expect(
+      (await changeRole(a.members.owner.client, userId, 'agent')).status
+    ).toBe(200);
+
+    expect([await key.status(), await hook()]).toEqual([401, false]);
+    expect([await others[0].status(), await others[1].status()]).toEqual([
+      200, 200,
+    ]);
+    expect([await otherHooks[0](), await otherHooks[1]()]).toEqual([
+      true,
+      true,
+    ]);
+  });
+
+  test('de propietario a administrador, al transferir la propiedad: todo sigue activo', async () => {
+    const key = await createKey(a, a.ownerId);
+    const hook = await createWebhook(a, a.ownerId);
+
+    await must(
+      a.members.owner.client.rpc('transfer_account_ownership', {
+        p_new_owner_user_id: a.members.admin.userId,
+      })
+    );
+
+    const profile = await must(
+      admin
+        .from('profiles')
+        .select('account_role')
+        .eq('user_id', a.ownerId)
+        .single()
+    );
+    expect(profile.account_role).toBe('admin');
+    expect([await key.status(), await hook()]).toEqual([200, true]);
+  });
+
+  test('la baja desactiva sus webhooks', async () => {
+    const hook = await createWebhook(a, a.members.admin.userId);
+    const staying = await createWebhook(a, a.ownerId);
+
+    expect(
+      (await remove(a.members.owner.client, a.members.admin.userId)).status
+    ).toBe(200);
+
+    expect([await hook(), await staying()]).toEqual([false, true]);
   });
 });

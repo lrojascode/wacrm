@@ -147,6 +147,15 @@ describe('expected schema (OPS-005)', () => {
     expect(health.notices.map(({ code }) => code)).toEqual(['schema_pending']);
   });
 
+  it('las credenciales solo en el servidor (113) no retienen un despliegue', () => {
+    const schema = repositoryMigrations()!.filter(
+      (version) => version !== '113'
+    );
+    const health = evaluate({ ...healthy(), schema }, { uptimeMinutes: 1 });
+    expect(health.ready).toBe(true);
+    expect(health.schema?.pendingAfterDeploy).toContain('113');
+  });
+
   it('la protección estricta de negocios (096) no retiene un despliegue', () => {
     const schema = repositoryMigrations()!.filter(
       (version) => version !== '096'

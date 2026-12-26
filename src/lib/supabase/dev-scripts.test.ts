@@ -18,6 +18,7 @@ import {
 } from '../../../scripts/dev/local.mjs';
 import {
   lastReview,
+  mergedSince,
   parseRegister,
   securityCommits,
   unclassified,
@@ -141,5 +142,27 @@ describe('revisión de avisos del original', () => {
       commit('docs: typo'),
     ]);
     expect(found).toHaveLength(2);
+  });
+
+  test('mergedSince incluye lo fusionado después de la fecha y excluye lo cerrado sin fusionar', () => {
+    const pull = (
+      number: number,
+      created_at: string,
+      merged_at: string | null
+    ) => ({
+      number,
+      created_at,
+      merged_at,
+    });
+    const found = mergedSince(
+      [
+        pull(1, '2026-10-01T00:00:00Z', '2026-12-18T10:00:00Z'),
+        pull(2, '2026-12-17T00:00:00Z', null),
+        pull(3, '2026-12-01T00:00:00Z', '2026-12-15T23:59:59Z'),
+        pull(4, '2026-12-16T00:00:00Z', '2026-12-16T00:00:00Z'),
+      ],
+      '2026-12-16'
+    );
+    expect(found.map((p: { number: number }) => p.number)).toEqual([1, 4]);
   });
 });
