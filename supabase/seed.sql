@@ -94,6 +94,18 @@ GRANT SELECT ON
   public.products, public.quote_settings, public.quotes, public.quote_lines, public.quote_sellers
 TO authenticated;
 
+-- 112 y 113: los secretos guardados solo los lee el servidor.
+REVOKE ALL ON public.webhook_endpoints FROM anon, authenticated;
+GRANT SELECT (
+  id, account_id, created_by, url, events, is_active, last_delivery_at,
+  failure_count, created_at, failing_since, warned_at
+) ON public.webhook_endpoints TO authenticated;
+REVOKE SELECT ON public.whatsapp_config FROM anon, authenticated;
+GRANT SELECT (
+  id, account_id, user_id, phone_number_id, waba_id, status, connected_at,
+  created_at, updated_at, registered_at, subscribed_apps_at, last_registration_error
+) ON public.whatsapp_config TO authenticated;
+
 -- Estos dos limitan también al servidor (081, 089).
 REVOKE ALL ON public.audit_log FROM service_role;
 GRANT SELECT ON public.audit_log TO service_role;
