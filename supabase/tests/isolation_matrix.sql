@@ -109,6 +109,8 @@ INSERT INTO casos VALUES
   ('messages', 'viewer', NULL, NULL, NULL, '{"sender_type": "agent", "content_text": "x"}'),
   -- La fila de muestra la escribió el propietario: solo él la cambia (REACTIONS-OWNER).
   ('message_reactions', 'viewer', 'agent', 'owner', 'owner', '{"actor_type": "agent", "emoji": "$n"}'),
+  -- Copias de los archivos recibidos. Solo el servidor.
+  ('inbound_media', NULL, NULL, NULL, NULL, '{"media_id": "$n"}'),
   -- Embudos.
   ('pipelines', 'viewer', 'admin', 'admin', 'admin', '{"name": "$n"}'),
   ('pipeline_stages', 'viewer', 'admin', 'admin', 'admin', '{"name": "$n"}'),

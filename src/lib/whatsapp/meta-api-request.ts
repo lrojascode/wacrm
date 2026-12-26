@@ -4,6 +4,8 @@
  */
 
 import { parseRange, type ByteRange } from '@/lib/media/byte-range';
+import { log } from '@/lib/observability/log';
+import { metaMediaUrl } from './meta-media-url';
 
 export const LIMIT_SECONDS = {
   /** Reads. */
@@ -24,6 +26,21 @@ const DOWNLOAD_STALL_SECONDS = 30;
 /** The largest file WhatsApp delivers (documents). */
 const DOWNLOAD_MAX_BYTES = 100 * 1024 * 1024;
 
+const MAX_REDIRECTS = 3;
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
+/** Only the server name goes to the log: a new one of Meta's is added to the list. */
+function fileServerUrl(raw: string, base?: URL): URL {
+  const url = metaMediaUrl(raw, base);
+  if (url) return url;
+  let host: string | null = null;
+  try {
+    host = new URL(raw, base).hostname;
+  } catch {}
+  log.warn('meta.media_host_rejected', { host });
+  throw new Error('Media URL is not on a Meta file server');
+}
+
 /** Meta did not answer in time. */
 export class MetaTimeoutError extends Error {
   /**
@@ -38,7 +55,7 @@ export class MetaTimeoutError extends Error {
       `Meta did not answer within ${seconds} seconds. ` +
         (outcomeUnknown
           ? 'The request may have gone through: check before trying again.'
-          : 'Try again in a moment.'),
+          : 'Try again in a moment.')
     );
     this.name = 'MetaTimeoutError';
     this.outcomeUnknown = outcomeUnknown;
@@ -50,7 +67,10 @@ export class MetaApiError extends Error {
   readonly code?: number;
   readonly error_subcode?: number;
 
-  constructor(message: string, codes: { code?: number; error_subcode?: number } = {}) {
+  constructor(
+    message: string,
+    codes: { code?: number; error_subcode?: number } = {}
+  ) {
     super(message);
     this.name = 'MetaApiError';
     this.code = codes.code;
@@ -70,12 +90,17 @@ export class MediaTooLargeError extends Error {
 export function metaFetch(
   kind: MetaCallKind,
   url: string,
-  init: RequestInit = {},
+  init: RequestInit = {}
 ): Promise<Response> {
   const seconds = LIMIT_SECONDS[kind];
   const limit = new AbortController();
-  setTimeout(() => limit.abort(new MetaTimeoutError(kind, seconds)), seconds * 1000).unref();
-  const signal = init.signal ? AbortSignal.any([init.signal, limit.signal]) : limit.signal;
+  setTimeout(
+    () => limit.abort(new MetaTimeoutError(kind, seconds)),
+    seconds * 1000
+  ).unref();
+  const signal = init.signal
+    ? AbortSignal.any([init.signal, limit.signal])
+    : limit.signal;
   return fetch(url, { ...init, signal });
 }
 
@@ -113,16 +138,19 @@ export interface MetaDownloadOptions {
 export async function metaDownload(
   url: string,
   headers: Record<string, string>,
-  options: MetaDownloadOptions = {},
+  options: MetaDownloadOptions = {}
 ): Promise<MetaDownload> {
   // A header we would not answer with one part is not passed on either.
-  const asked = parseRange(options.range ?? null, Infinity) ? options.range : null;
+  const asked = parseRange(options.range ?? null, Infinity)
+    ? options.range
+    : null;
   const abort = new AbortController();
   /** Run one step of the transfer, ending it if nothing arrives in time. */
   const onTime = async <T>(step: Promise<T>): Promise<T> => {
     const timer = setTimeout(
-      () => abort.abort(new MetaTimeoutError('download', DOWNLOAD_STALL_SECONDS)),
-      DOWNLOAD_STALL_SECONDS * 1000,
+      () =>
+        abort.abort(new MetaTimeoutError('download', DOWNLOAD_STALL_SECONDS)),
+      DOWNLOAD_STALL_SECONDS * 1000
     );
     try {
       return await step;
@@ -131,19 +159,40 @@ export async function metaDownload(
     }
   };
 
-  const response = await onTime(
-    fetch(url, {
-      headers: asked ? { ...headers, Range: asked } : headers,
-      signal: abort.signal,
-    }),
-  );
+  // Each hop is checked before the token goes to it.
+  let target = fileServerUrl(url);
+  let response: Response;
+  for (let redirects = 0; ; redirects++) {
+    response = await onTime(
+      fetch(target, {
+        headers: asked ? { ...headers, Range: asked } : headers,
+        signal: abort.signal,
+        redirect: 'manual',
+      })
+    );
+    const location = response.headers.get('location');
+    if (
+      !REDIRECTS.has(response.status) ||
+      !location ||
+      redirects === MAX_REDIRECTS
+    )
+      break;
+    await response.body?.cancel();
+    target = fileServerUrl(location, target);
+  }
   const refuse = (error: Error): never => {
     abort.abort();
     throw error;
   };
   if (asked && response.status === 416) {
-    const total = /\/(\d+)$/.exec(response.headers.get('content-range') ?? '')?.[1];
-    refuse(new RangeNotSatisfiableError(total ? Number(total) : (options.total ?? null)));
+    const total = /\/(\d+)$/.exec(
+      response.headers.get('content-range') ?? ''
+    )?.[1];
+    refuse(
+      new RangeNotSatisfiableError(
+        total ? Number(total) : (options.total ?? null)
+      )
+    );
   }
   if (!response.ok || !response.body) {
     return refuse(new Error(`Media download failed: ${response.status}`));
@@ -160,19 +209,26 @@ export async function metaDownload(
   let skip = 0;
   if (response.status === 206) {
     const [, start, end, total] =
-      /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') ?? '') ?? [];
-    if (!total) return refuse(new Error('Media download failed: part without Content-Range'));
+      /^bytes (\d+)-(\d+)\/(\d+)$/.exec(
+        response.headers.get('content-range') ?? ''
+      ) ?? [];
+    if (!total)
+      return refuse(
+        new Error('Media download failed: part without Content-Range')
+      );
     range = { start: Number(start), end: Number(end), total: Number(total) };
   } else if (asked) {
     const total = size ?? options.total ?? null;
     const part = total === null ? null : parseRange(asked, total);
-    if (part === 'unsatisfiable') return refuse(new RangeNotSatisfiableError(total));
+    if (part === 'unsatisfiable')
+      return refuse(new RangeNotSatisfiableError(total));
     if (part) {
       range = { ...part, total: total! };
       skip = part.start;
     }
   }
-  if ((range?.total ?? size ?? 0) > DOWNLOAD_MAX_BYTES) refuse(new MediaTooLargeError());
+  if ((range?.total ?? size ?? 0) > DOWNLOAD_MAX_BYTES)
+    refuse(new MediaTooLargeError());
 
   const length = range ? range.end - range.start + 1 : size;
   const reader = response.body.getReader();
@@ -203,12 +259,13 @@ export async function metaDownload(
       },
       cancel: (reason) => reader.cancel(reason),
     },
-    { highWaterMark: 0 },
+    { highWaterMark: 0 }
   );
 
   return {
     body,
-    contentType: response.headers.get('content-type') || 'application/octet-stream',
+    contentType:
+      response.headers.get('content-type') || 'application/octet-stream',
     size: length,
     range,
   };
