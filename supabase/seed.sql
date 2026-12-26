@@ -94,6 +94,9 @@ GRANT SELECT ON
   public.products, public.quote_settings, public.quotes, public.quote_lines, public.quote_sellers
 TO authenticated;
 
+-- 111: la tabla de archivos recibidos es solo del servidor.
+REVOKE ALL ON public.inbound_media FROM anon, authenticated;
+
 -- Estos dos limitan también al servidor (081, 089).
 REVOKE ALL ON public.audit_log FROM service_role;
 GRANT SELECT ON public.audit_log TO service_role;
