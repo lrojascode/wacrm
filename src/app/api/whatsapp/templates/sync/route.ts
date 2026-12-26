@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { metaFetch } from '@/lib/whatsapp/meta-api-request';
+import { META_API_BASE } from '@/lib/whatsapp/meta-version';
 import { normalizeStatus } from '@/lib/whatsapp/template-status-normalize';
 import type { TemplateButton, TemplateSampleValues } from '@/types';
 import { withRoute } from '@/lib/auth/guard';
@@ -18,9 +19,6 @@ import { withRoute } from '@/lib/auth/guard';
  * Locally-created templates (no Meta counterpart) are NOT deleted —
  * they remain visible so the user can notice drift and clean up.
  */
-
-const META_API_VERSION = 'v21.0';
-const META_API_BASE = `https://graph.facebook.com/${META_API_VERSION}`;
 
 interface MetaButton {
   type: string;
