@@ -88,7 +88,7 @@ INSERT INTO casos VALUES
   ('broadcast_settings', 'viewer', NULL, NULL, NULL, '{}'),
   -- Integraciones.
   ('api_keys', 'viewer', 'owner', 'owner', 'owner', '{"name": "$n", "key_prefix": "x", "key_hash": "$n"}'),
-  ('webhook_endpoints', 'viewer', 'admin', 'admin', 'admin', '{"url": "https://example.invalid/$n", "secret": "x"}'),
+  ('webhook_endpoints', 'viewer', NULL, NULL, NULL, '{"url": "https://example.invalid/$n", "secret": "x"}'),
   ('whatsapp_config', 'owner', NULL, NULL, NULL, '{"phone_number_id": "$n", "access_token": "x", "webhook_token": "$n"}'),
   ('message_templates', 'viewer', 'admin', 'admin', 'admin', '{"name": "$n", "body_text": "x"}'),
   ('quick_replies', 'viewer', 'agent', 'agent', 'agent', '{"title": "$n"}'),

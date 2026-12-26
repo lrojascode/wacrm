@@ -4,7 +4,7 @@ Este proyecto parte de [ArnasDon/wacrm](https://github.com/ArnasDon/wacrm) (MIT)
 entonces evoluciona por su cuenta. Los avisos de seguridad y los arreglos que se publican en
 el original no llegan solos: este registro dice cuáles se han revisado y qué se hizo.
 
-Ultima revision: 2026-12-16
+Ultima revision: 2026-12-24
 
 ## Cómo se revisa (cada lunes)
 
@@ -68,6 +68,12 @@ una migración nueva con el siguiente número de este proyecto; no se copia el a
 | Commit del original | Decisión | Motivo |
 |---|---|---|
 | `a3b2e57`, `cc3fa21`, `bea6377`, `f2ce3e0` | revisados | Arreglos de automatizaciones, campañas y envío; aquí se resuelven con código propio, no con el commit original |
+| `44e3e9e0` (#847) | portado | Las credenciales guardadas solo las lee el servidor (migraciones 112 y 113, `stored-secrets.db.test.ts`) |
+| `f58e8d02` (#846) | portado | Claves y webhooks se detienen cuando su autor deja de administrar (migración 112); las invitaciones ya se comprobaban al canjear (061) |
+| `49fd6cc8` | se porta | El token de Meta solo va a servidores de archivos de Meta; el cambio se entrega en una rama aparte |
+| `63d60ccd` (#844) | cubierto | La 061 quitó al navegador la escritura de `automation_steps`; el servidor guarda un árbol y regenera los ids ajenos |
+| `6a19f56f` (#845) | cubierto | Migración 073, `enforce_same_account` |
+| `b3f10031` (#843) | cubierto | Webhooks y automatizaciones no leen el cuerpo de la respuesta; las imágenes tienen tope de tamaño |
 
 ## Plan si un aviso es crítico
 

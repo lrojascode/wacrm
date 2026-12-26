@@ -652,6 +652,18 @@ WITH checks AS (
     'supabase/migrations/109_quoted_deal_value.sql'
   UNION ALL
   SELECT
+    '112 former admin access',
+    to_regprocedure('public.stop_former_admin_access()') IS NOT NULL
+      AND NOT has_column_privilege('authenticated', 'public.webhook_endpoints', 'secret', 'SELECT'),
+    'docs/deploy/former-admin-access.sql'
+  UNION ALL
+  SELECT
+    -- Va DESPUES de desplegar: MISSING es normal hasta entonces.
+    '113 whatsapp config secrets',
+    NOT has_column_privilege('authenticated', 'public.whatsapp_config', 'access_token', 'SELECT'),
+    'docs/deploy/whatsapp-config-secrets.sql'
+  UNION ALL
+  SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la
     -- aplicacion anterior siga usando esta base. MISSING aqui es normal
     -- durante la transicion y no debe serlo despues. Comprueba ausencias:

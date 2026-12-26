@@ -1,9 +1,9 @@
 -- ============================================================
 -- CRM — full install (fresh deployment, all migrations)
--- Migrations 001 through 109, in order.
+-- Migrations 001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 045 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 077 078 079 080 081 082 083 084 085 086 087 088 089 090 091 092 093 094 095 096 097 098 099 100 101 102 103 104 105 106 107 108 109 112 113, in order.
 --
 -- GENERATED FILE — do not edit. Regenerate with:
---   ./scripts/deploy/bundle-migrations.sh docs/deploy/full-install.sql 001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 045 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 077 078 079 080 081 082 083 084 085 086 087 088 089 090 091 092 093 094 095 096 097 098 099 100 101 102 103 104 105 106 107 108 109
+--   ./scripts/deploy/bundle-migrations.sh docs/deploy/full-install.sql 001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 045 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 077 078 079 080 081 082 083 084 085 086 087 088 089 090 091 092 093 094 095 096 097 098 099 100 101 102 103 104 105 106 107 108 109 112 113
 --
 -- HOW TO APPLY
 --   1. Supabase Cloud -> SQL Editor -> New query, on an EMPTY project.
@@ -21521,6 +21521,134 @@ NOTIFY pgrst, 'reload schema';
 COMMIT;
 
 -- ############################################################
+-- ##  112_former_admin_access.sql
+-- ############################################################
+
+BEGIN;
+-- ============================================================
+-- 112_former_admin_access
+--
+-- Las claves API y los webhooks valen mientras quien los creó administre la
+-- empresa. El secreto de un webhook solo lo lee el servidor.
+--
+-- Va ANTES del despliegue: el código anterior funciona con ella. No cambia
+-- claves ni webhooks de quien salió antes. Idempotente. En una transacción.
+-- Origen: upstream 073_former_admin_access y 074_hide_stored_secrets.
+-- ============================================================
+
+SET LOCAL lock_timeout = '3s';
+
+CREATE OR REPLACE FUNCTION public.stop_former_admin_access()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE public.api_keys SET revoked_at = now()
+    WHERE account_id = OLD.account_id AND created_by = OLD.user_id AND revoked_at IS NULL;
+  UPDATE public.webhook_endpoints SET is_active = false
+    WHERE account_id = OLD.account_id AND created_by = OLD.user_id AND is_active;
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.stop_former_admin_access() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE TRIGGER stop_former_admin_access
+  AFTER UPDATE OF account_id, account_role ON public.profiles
+  FOR EACH ROW
+  WHEN (
+    OLD.account_id IS DISTINCT FROM NEW.account_id
+    OR (OLD.account_role IN ('owner', 'admin') AND NEW.account_role NOT IN ('owner', 'admin'))
+  )
+  EXECUTE FUNCTION public.stop_former_admin_access();
+
+-- Al borrar un usuario de Auth, la clave foránea deja `created_by` en nulo.
+CREATE OR REPLACE FUNCTION public.stop_api_key_without_author()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  NEW.revoked_at := coalesce(NEW.revoked_at, now());
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.stop_api_key_without_author() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE TRIGGER stop_api_key_without_author
+  BEFORE UPDATE OF created_by ON public.api_keys
+  FOR EACH ROW WHEN (OLD.created_by IS NOT NULL AND NEW.created_by IS NULL)
+  EXECUTE FUNCTION public.stop_api_key_without_author();
+
+CREATE OR REPLACE FUNCTION public.stop_webhook_without_author()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  NEW.is_active := false;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.stop_webhook_without_author() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE TRIGGER stop_webhook_without_author
+  BEFORE UPDATE OF created_by ON public.webhook_endpoints
+  FOR EACH ROW WHEN (OLD.created_by IS NOT NULL AND NEW.created_by IS NULL)
+  EXECUTE FUNCTION public.stop_webhook_without_author();
+
+-- Ninguna pantalla usa esta tabla: la escribe solo el servidor.
+REVOKE ALL ON public.webhook_endpoints FROM PUBLIC, anon, authenticated;
+GRANT SELECT (
+  id, account_id, created_by, url, events, is_active, last_delivery_at,
+  failure_count, created_at, failing_since, warned_at
+) ON public.webhook_endpoints TO authenticated;
+
+INSERT INTO public.schema_release (version, bundle)
+VALUES ('112', 'supabase/migrations/112_former_admin_access.sql')
+ON CONFLICT (version) DO NOTHING;
+
+NOTIFY pgrst, 'reload schema';
+
+COMMIT;
+
+-- ############################################################
+-- ##  113_whatsapp_config_secrets.sql
+-- ############################################################
+
+BEGIN;
+-- ============================================================
+-- 113_whatsapp_config_secrets
+--
+-- Las credenciales de WhatsApp las lee solo el servidor. El propietario sigue
+-- viendo el resto de la conexión.
+--
+-- CUÁNDO: DESPUÉS de desplegar la versión que las lee desde el servidor. Una
+-- pestaña abierta con la versión anterior no carga los ajustes de WhatsApp
+-- hasta recargar. Idempotente. En una transacción.
+--
+-- Vuelta atrás, en caliente:
+--   GRANT SELECT ON public.whatsapp_config TO authenticated;
+-- Origen: upstream 074_hide_stored_secrets.
+-- ============================================================
+
+SET LOCAL lock_timeout = '3s';
+
+REVOKE SELECT ON public.whatsapp_config FROM PUBLIC, anon, authenticated;
+GRANT SELECT (
+  id, account_id, user_id, phone_number_id, waba_id, status, connected_at,
+  created_at, updated_at, registered_at, subscribed_apps_at, last_registration_error
+) ON public.whatsapp_config TO authenticated;
+
+INSERT INTO public.schema_release (version, bundle)
+VALUES ('113', 'supabase/migrations/113_whatsapp_config_secrets.sql')
+ON CONFLICT (version) DO NOTHING;
+
+NOTIFY pgrst, 'reload schema';
+
+COMMIT;
+
+-- ############################################################
 -- ##  PERMISOS POR DEFECTO: DEJARLOS COMO ESTABAN
 -- ############################################################
 DO $grants$
@@ -21665,7 +21793,9 @@ INSERT INTO public.schema_release (version, bundle) VALUES
   ('106', 'docs/deploy/full-install.sql'),
   ('107', 'docs/deploy/full-install.sql'),
   ('108', 'docs/deploy/full-install.sql'),
-  ('109', 'docs/deploy/full-install.sql')
+  ('109', 'docs/deploy/full-install.sql'),
+  ('112', 'docs/deploy/full-install.sql'),
+  ('113', 'docs/deploy/full-install.sql')
 ON CONFLICT (version) DO NOTHING;
 SELECT
   EXISTS (SELECT 1 FROM public.schema_release WHERE version = '089') AS registrada,
