@@ -1,15 +1,35 @@
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { requireRole } from '@/lib/auth/account';
 import { GET, HEAD } from './route';
 
 vi.mock('@/lib/auth/account', () => ({
   requireRole: vi.fn(),
-  toErrorResponse: (error: { status: number }) => new Response(null, { status: error.status }),
+  toErrorResponse: (error: { status: number }) =>
+    new Response(null, { status: error.status }),
 }));
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => ({ from }) }));
 vi.mock('@/lib/whatsapp/encryption', () => ({ decrypt: () => 'meta-token' }));
+const copy = vi.hoisted(() => ({
+  findStoredMedia: vi.fn(),
+  openStoredMedia: vi.fn(),
+}));
+vi.mock('@/lib/storage/inbound-media', () => copy);
 
 const messageLookup = {
   select: vi.fn().mockReturnThis(),
@@ -23,13 +43,18 @@ const configLookup = {
   eq: vi.fn().mockReturnThis(),
   single: vi.fn(),
 };
-const from = vi.fn((table: string) => table === 'messages' ? messageLookup : configLookup);
+const from = vi.fn((table: string) =>
+  table === 'messages' ? messageLookup : configLookup
+);
 const mediaId = 'opaque_123';
+const META_FILE = 'https://lookaside.fbsbx.com/file';
 const mediaPath = `/api/whatsapp/media/${mediaId}`;
 const params = { params: Promise.resolve({ mediaId }) };
 
-const get = (headers?: HeadersInit) => GET(new Request(`http://localhost${mediaPath}`, { headers }), params);
-const head = () => HEAD(new Request(`http://localhost${mediaPath}`, { method: 'HEAD' }), params);
+const get = (headers?: HeadersInit) =>
+  GET(new Request(`http://localhost${mediaPath}`, { headers }), params);
+const head = () =>
+  HEAD(new Request(`http://localhost${mediaPath}`, { method: 'HEAD' }), params);
 
 // Meta answers the lookup with a double; the file comes over a real
 // connection from this server, so reading it behaves as in production.
@@ -56,23 +81,40 @@ beforeEach(() => {
   mimeType = 'application/pdf';
   fileSize = undefined;
   serveFile = (res) => {
-    res.writeHead(200, { 'content-type': 'application/octet-stream' }).end('%PDF-1.7 fixture');
+    res
+      .writeHead(200, { 'content-type': 'application/octet-stream' })
+      .end('%PDF-1.7 fixture');
   };
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
     if (new URL(url).hostname === 'graph.facebook.com') {
       lookup(url);
-      const file = `http://127.0.0.1:${(cdn.address() as AddressInfo).port}/file`;
-      return Promise.resolve(Response.json({ url: file, mime_type: mimeType, file_size: fileSize }));
+      return Promise.resolve(
+        Response.json({
+          url: META_FILE,
+          mime_type: mimeType,
+          file_size: fileSize,
+        })
+      );
     }
     download(url);
-    return realFetch(url, init);
+    return realFetch(
+      `http://127.0.0.1:${(cdn.address() as AddressInfo).port}/file`,
+      init
+    );
   });
   vi.mocked(requireRole).mockResolvedValue({
     accountId: 'allowed-account',
     supabase: { from, rpc: async () => ({ data: true, error: null }) },
   } as unknown as Awaited<ReturnType<typeof requireRole>>);
-  messageLookup.maybeSingle.mockResolvedValue({ data: { id: 'inbox-message' }, error: null });
-  configLookup.single.mockResolvedValue({ data: { access_token: 'encrypted' }, error: null });
+  messageLookup.maybeSingle.mockResolvedValue({
+    data: { id: 'inbox-message' },
+    error: null,
+  });
+  configLookup.single.mockResolvedValue({
+    data: { access_token: 'encrypted' },
+    error: null,
+  });
+  copy.findStoredMedia.mockResolvedValue(null);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -85,7 +127,10 @@ describe('authenticated WhatsApp media proxy', () => {
     const response = await head();
 
     expect(messageLookup.eq).toHaveBeenCalledWith('media_url', mediaPath);
-    expect(messageLookup.eq).toHaveBeenCalledWith('conversations.account_id', 'allowed-account');
+    expect(messageLookup.eq).toHaveBeenCalledWith(
+      'conversations.account_id',
+      'allowed-account'
+    );
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('application/pdf');
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
@@ -126,18 +171,25 @@ describe('authenticated WhatsApp media proxy', () => {
 describe('what the browser may render from an attachment (SEC-002)', () => {
   const serveAs = (type: string) => {
     mimeType = type;
-    serveFile = (res) => res.writeHead(200, { 'content-type': type }).end('file');
+    serveFile = (res) =>
+      res.writeHead(200, { 'content-type': type }).end('file');
   };
 
-  it.each(['image/jpeg', 'image/png', 'image/webp', 'audio/ogg; codecs=opus', 'audio/mpeg', 'video/mp4'])(
-    'shows %s in place',
-    async (type) => {
-      serveAs(type);
-      const response = await get();
-      expect(response.headers.get('Content-Disposition')).toMatch(/^inline; filename="opaque_123\./);
-      expect(response.headers.get('Content-Type')).toBe(type.split(';')[0]);
-    },
-  );
+  it.each([
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'audio/ogg; codecs=opus',
+    'audio/mpeg',
+    'video/mp4',
+  ])('shows %s in place', async (type) => {
+    serveAs(type);
+    const response = await get();
+    expect(response.headers.get('Content-Disposition')).toMatch(
+      /^inline; filename="opaque_123\./
+    );
+    expect(response.headers.get('Content-Type')).toBe(type.split(';')[0]);
+  });
 
   it.each([
     'text/html; charset=utf-8',
@@ -151,16 +203,23 @@ describe('what the browser may render from an attachment (SEC-002)', () => {
     serveAs(type);
     const response = await get();
     expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Disposition')).toMatch(/^attachment; filename="opaque_123\./);
+    expect(response.headers.get('Content-Disposition')).toMatch(
+      /^attachment; filename="opaque_123\./
+    );
   });
 
-  it.each(['image/png', 'text/html'])('isolates the answer itself (%s)', async (type) => {
-    serveAs(type);
-    for (const response of [await get(), await head()]) {
-      expect(response.headers.get('Content-Security-Policy')).toBe("default-src 'none'; sandbox");
-      expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  it.each(['image/png', 'text/html'])(
+    'isolates the answer itself (%s)',
+    async (type) => {
+      serveAs(type);
+      for (const response of [await get(), await head()]) {
+        expect(response.headers.get('Content-Security-Policy')).toBe(
+          "default-src 'none'; sandbox"
+        );
+        expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+      }
     }
-  });
+  );
 });
 
 describe('transfer of large or slow files (BE-005)', () => {
@@ -243,13 +302,17 @@ describe('transfer of large or slow files (BE-005)', () => {
 describe('a part of the file, which Safari asks for to play it (MEDIA-RANGE)', () => {
   const MB = 1024 * 1024;
   const file = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 251));
-  const bytes = async (response: Response) => Buffer.from(await response.arrayBuffer());
+  const bytes = async (response: Response) =>
+    Buffer.from(await response.arrayBuffer());
 
   /** The file server sends the whole file whatever it is asked for. */
-  const wholeFile = (headers: Record<string, string> = { 'content-length': '1000' }) => {
+  const wholeFile = (
+    headers: Record<string, string> = { 'content-length': '1000' }
+  ) => {
     serveFile = (res) => {
       res.writeHead(200, { 'content-type': 'video/mp4', ...headers });
-      for (let at = 0; at < file.length; at += 90) res.write(file.subarray(at, at + 90));
+      for (let at = 0; at < file.length; at += 90)
+        res.write(file.subarray(at, at + 90));
       res.end();
     };
   };
@@ -258,14 +321,24 @@ describe('a part of the file, which Safari asks for to play it (MEDIA-RANGE)', (
     serveFile = (res, req) => {
       const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '')!;
       const [start, end] = [Number(from), Math.min(Number(to || 999), 999)];
-      if (start > 999) return void res.writeHead(416, { 'content-range': 'bytes */1000' }).end();
-      res.writeHead(206, {
-        'content-type': 'video/mp4', 'content-range': `bytes ${start}-${end}/1000`, 'content-length': String(end - start + 1),
-      }).end(file.subarray(start, end + 1));
+      if (start > 999)
+        return void res
+          .writeHead(416, { 'content-range': 'bytes */1000' })
+          .end();
+      res
+        .writeHead(206, {
+          'content-type': 'video/mp4',
+          'content-range': `bytes ${start}-${end}/1000`,
+          'content-length': String(end - start + 1),
+        })
+        .end(file.subarray(start, end + 1));
     };
   };
 
-  describe.each([['sends it all', wholeFile], ['sends the part', rangedFile]])('when the file server %s', (_label, serve) => {
+  describe.each([
+    ['sends it all', wholeFile],
+    ['sends the part', rangedFile],
+  ])('when the file server %s', (_label, serve) => {
     beforeEach(() => serve());
 
     it.each([
@@ -276,8 +349,12 @@ describe('a part of the file, which Safari asks for to play it (MEDIA-RANGE)', (
     ])('answers %s', async (range, start, end) => {
       const response = await get({ range });
       expect(response.status).toBe(206);
-      expect(response.headers.get('Content-Range')).toBe(`bytes ${start}-${end}/1000`);
-      expect(response.headers.get('Content-Length')).toBe(String(end - start + 1));
+      expect(response.headers.get('Content-Range')).toBe(
+        `bytes ${start}-${end}/1000`
+      );
+      expect(response.headers.get('Content-Length')).toBe(
+        String(end - start + 1)
+      );
       expect(await bytes(response)).toEqual(file.subarray(start, end + 1));
     });
 
@@ -292,7 +369,9 @@ describe('a part of the file, which Safari asks for to play it (MEDIA-RANGE)', (
     wholeFile();
     const response = await get({ range: 'bytes=0-1' });
     expect(response.headers.get('Content-Type')).toBe('video/mp4');
-    expect(response.headers.get('Content-Security-Policy')).toBe("default-src 'none'; sandbox");
+    expect(response.headers.get('Content-Security-Policy')).toBe(
+      "default-src 'none'; sandbox"
+    );
     expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
   });
@@ -308,7 +387,11 @@ describe('a part of the file, which Safari asks for to play it (MEDIA-RANGE)', (
   it.each([
     ['nobody knows the size', {}, { range: 'bytes=0-1' }],
     ['several parts are asked for', undefined, { range: 'bytes=0-1,5-6' }],
-    ['the part depends on a version we do not give', undefined, { range: 'bytes=0-1', 'if-range': '"abc"' }],
+    [
+      'the part depends on a version we do not give',
+      undefined,
+      { range: 'bytes=0-1', 'if-range': '"abc"' },
+    ],
   ])('sends the whole file when %s', async (_label, served, headers) => {
     wholeFile(served);
     let passedOn: string | undefined;
@@ -328,7 +411,11 @@ describe('a part of the file, which Safari asks for to play it (MEDIA-RANGE)', (
     wholeFile();
     expect((await get()).headers.get('Accept-Ranges')).toBe('bytes');
     const response = await HEAD(
-      new Request(`http://localhost${mediaPath}`, { method: 'HEAD', headers: { range: 'bytes=0-1' } }), params,
+      new Request(`http://localhost${mediaPath}`, {
+        method: 'HEAD',
+        headers: { range: 'bytes=0-1' },
+      }),
+      params
     );
     expect(response.status).toBe(200);
     expect(response.headers.get('Accept-Ranges')).toBe('bytes');
@@ -338,7 +425,10 @@ describe('a part of the file, which Safari asks for to play it (MEDIA-RANGE)', (
   it('ends the transfer once the part is sent, without reading the rest', async () => {
     const progress = { sent: 0, closed: false };
     serveFile = (res) => {
-      res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': String(90 * MB) });
+      res.writeHead(200, {
+        'content-type': 'video/mp4',
+        'content-length': String(90 * MB),
+      });
       res.on('close', () => (progress.closed = true));
       const next = () => {
         while (progress.sent < 90 * MB && !res.destroyed) {
@@ -355,19 +445,152 @@ describe('a part of the file, which Safari asks for to play it (MEDIA-RANGE)', (
     expect(progress.sent).toBeLessThan(25 * MB);
   });
 
-  it.each([200, 206])('refuses a part of a file over the limit (%s)', async (status) => {
-    serveFile = (res) => {
-      res.writeHead(status, {
-        'content-type': 'video/mp4',
-        ...(status === 206 ? { 'content-range': `bytes 0-1/${101 * MB}`, 'content-length': '2' } : { 'content-length': String(101 * MB) }),
-      });
-      res.write('ab');
-    };
-    expect((await get({ range: 'bytes=0-1' })).status).toBe(413);
-  });
+  it.each([200, 206])(
+    'refuses a part of a file over the limit (%s)',
+    async (status) => {
+      serveFile = (res) => {
+        res.writeHead(status, {
+          'content-type': 'video/mp4',
+          ...(status === 206
+            ? {
+                'content-range': `bytes 0-1/${101 * MB}`,
+                'content-length': '2',
+              }
+            : { 'content-length': String(101 * MB) }),
+        });
+        // The part is complete by its length: end it, or the connection stays busy.
+        if (status === 206) res.end('ab');
+        else res.write('ab');
+      };
+      expect((await get({ range: 'bytes=0-1' })).status).toBe(413);
+    }
+  );
 
   it('does not pass off as a part what the file server does not describe', async () => {
-    serveFile = (res) => void res.writeHead(206, { 'content-type': 'video/mp4' }).end('ab');
+    serveFile = (res) =>
+      void res.writeHead(206, { 'content-type': 'video/mp4' }).end('ab');
     expect((await get({ range: 'bytes=0-1' })).status).toBe(500);
+  });
+});
+
+describe('our own copy of a received file', () => {
+  const file = '0123456789';
+  const stored = (contentType = 'video/mp4') => ({
+    path: 'account-x/message',
+    contentType,
+    bytes: file.length,
+  });
+  /** The store attends to the part, unless told to send it all. */
+  const serveCopy = (whole = false) =>
+    copy.openStoredMedia.mockImplementation(
+      async (_media, range: { start: number; end: number } | null) =>
+        range && !whole
+          ? new Response(file.slice(range.start, range.end + 1), {
+              status: 206,
+            })
+          : new Response(file, { headers: { 'content-type': 'image/png' } })
+    );
+
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    copy.findStoredMedia.mockResolvedValue(stored());
+    serveCopy();
+  });
+
+  it('is served without asking Meta or reading its credentials', async () => {
+    const response = await get();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('video/mp4');
+    expect(response.headers.get('Content-Length')).toBe('10');
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(await response.text()).toBe(file);
+    expect(copy.findStoredMedia).toHaveBeenCalledWith(
+      'allowed-account',
+      mediaId
+    );
+    expect(from).not.toHaveBeenCalledWith('whatsapp_config');
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('answers a part', async () => {
+    const response = await get({ range: 'bytes=2-4' });
+
+    expect(response.status).toBe(206);
+    expect(response.headers.get('Content-Range')).toBe('bytes 2-4/10');
+    expect(response.headers.get('Content-Length')).toBe('3');
+    expect(await response.text()).toBe('234');
+  });
+
+  it('refuses a part after the end', async () => {
+    const response = await get({ range: 'bytes=10-' });
+
+    expect(response.status).toBe(416);
+    expect(response.headers.get('Content-Range')).toBe('bytes */10');
+    expect(copy.openStoredMedia).not.toHaveBeenCalled();
+  });
+
+  it('ignores the range when it depends on a version', async () => {
+    const response = await get({ range: 'bytes=0-1', 'if-range': '"abc"' });
+    expect(response.status).toBe(200);
+    expect(copy.openStoredMedia.mock.calls[0][1]).toBeNull();
+  });
+
+  it('answers the whole file when the store ignores the range', async () => {
+    serveCopy(true);
+    const response = await get({ range: 'bytes=2-4' });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.has('Content-Range')).toBe(false);
+    expect(response.headers.get('Content-Length')).toBe('10');
+    expect(await response.text()).toBe(file);
+  });
+
+  it('answers HEAD without asking Meta or the store', async () => {
+    const response = await head();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('video/mp4');
+    expect(lookup).not.toHaveBeenCalled();
+    expect(copy.openStoredMedia).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'the object is missing',
+      () => copy.openStoredMedia.mockResolvedValue(null),
+    ],
+    [
+      'the store is down',
+      () => copy.openStoredMedia.mockRejectedValue(new Error('store down')),
+    ],
+    [
+      'the copy cannot be looked up',
+      () => copy.findStoredMedia.mockRejectedValue(new Error('db down')),
+    ],
+  ])('comes from Meta when %s', async (_label, broken) => {
+    broken();
+    const response = await get();
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('%PDF-1.7 fixture');
+    expect(lookup).toHaveBeenCalled();
+  });
+
+  it('downloads what cannot be shown, whatever the store says', async () => {
+    copy.findStoredMedia.mockResolvedValue(stored('text/html'));
+    const response = await get();
+
+    expect(response.headers.get('Content-Disposition')).toMatch(/^attachment;/);
+    expect(response.headers.get('Content-Security-Policy')).toBe(
+      "default-src 'none'; sandbox"
+    );
+  });
+
+  it('is not looked up for a message of another account', async () => {
+    messageLookup.maybeSingle.mockResolvedValue({ data: null, error: null });
+
+    expect((await get()).status).toBe(404);
+    expect(copy.findStoredMedia).not.toHaveBeenCalled();
   });
 });
