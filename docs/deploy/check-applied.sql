@@ -659,6 +659,11 @@ WITH checks AS (
     'docs/deploy/campaign-name-filter.sql'
   UNION ALL
   SELECT
+    '111 inbound media',
+    to_regclass('public.inbound_media') IS NOT NULL,
+    'supabase/migrations/111_inbound_media.sql'
+  UNION ALL
+  SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la
     -- aplicacion anterior siga usando esta base. MISSING aqui es normal
     -- durante la transicion y no debe serlo despues. Comprueba ausencias:

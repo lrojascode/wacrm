@@ -18,6 +18,8 @@ Bajar de 24 horas exige la recuperación a un punto en el tiempo de Supabase, qu
 
 **Las claves, en un gestor de contraseñas**, con dos personas con acceso. Nunca junto a la copia de la base: quien tuviera las dos cosas leería las credenciales de todos.
 
+**Los archivos que mandan los clientes** se copian además a su propio bucket (`MEDIA_S3_*`). Ese bucket **no** entra en `backup.sh`: duplicarlos en la misma cuenta gastaría el doble de espacio gratuito. Su copia será la descarga a disco desde la aplicación, que todavía no existe: hasta entonces, si se pierde el bucket, solo quedan los que Meta aún conserve. No le pongas regla de ciclo de vida: borraría objetos que la base da por guardados.
+
 ## Copia diaria
 
 `scripts/deploy/backup.sh` vuelca la base, comprueba que trae las tablas esenciales, la sube, copia los archivos de Storage y, solo si todo salió bien, avisa a la aplicación. Corre en un contenedor aparte, no en el de la aplicación:

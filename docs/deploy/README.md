@@ -44,7 +44,7 @@ para construir y probar esta entrega, igual que en CI.
 
 ### `full-install.sql` — instalación nueva
 
-Contiene las migraciones 001 a 102 en orden, en un solo archivo. Es lo
+Contiene las migraciones 001 a 111 en orden, en un solo archivo. Es lo
 que hay que correr cuando se levanta el CRM en una cuenta de Supabase nueva:
 otro cliente, otro entorno, una migración de proveedor.
 
@@ -100,6 +100,39 @@ Aplica `ad-conversions.sql` (097) antes de desplegar el código. Solo añade: do
 apagado mientras no haya ajustes guardados. Necesita la 094; es independiente de la 096. Después, `check-applied.sql` debe mostrar
 la 097 como `APPLIED`, y `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname =
 'notifications_type_check';` debe contener `conversion_failed` y `scheduled_message_failed`.
+
+## Archivos recibidos (111)
+
+Los archivos que manda un cliente se copian a un bucket S3 privado, porque Meta los conserva pocos días.
+Aplica `inbound-media.sql` (111) antes de desplegar el código. La aplicación anterior sigue igual y los
+trabajos esperan al código nuevo; mientras tanto puede salir la alerta `queue_stuck:jobs`, que se cierra sola.
+
+1. Mide lo que vendrá:
+
+   ```sql
+   SELECT c.account_id, m.content_type, count(*) AS archivos_30_dias
+   FROM public.messages m JOIN public.conversations c ON c.id = m.conversation_id
+   WHERE m.sender_type = 'customer' AND m.created_at > now() - interval '30 days'
+     AND m.media_url LIKE '/api/whatsapp/media/%'
+   GROUP BY 1, 2 ORDER BY 3 DESC;
+   ```
+
+2. Si los respaldos comparten la cuenta de Cloudflare, mide lo que ocupan (`rclone size`) y pon
+   `MEDIA_LIMIT_GB` en 9 menos esos GB, y como mucho 5.
+3. En Cloudflare → R2, crea un bucket **sin acceso público ni dominio** y un token «Object Read & Write»
+   limitado **solo a ese bucket**, distinto del de respaldos. Guarda las variables `MEDIA_S3_*`
+   (`.env.local.example`) solo en ejecución. No le pongas regla de ciclo de vida.
+4. La web de pruebas usa **otro bucket y otro token**, o se apaga allí:
+   `UPDATE public.accounts SET save_inbound_media = false;`.
+5. Pega el bundle, despliega y fija la parte de cada empresa que ya existía:
+   `UPDATE public.accounts SET media_limit_bytes = <bytes> WHERE id = '<empresa>';`
+6. Con el código en marcha, rescata lo que Meta aún conserva: `SELECT public.queue_recent_inbound_media();`.
+   Repítelo si devuelve 5000.
+7. Al día siguiente: `SELECT status, count(*), pg_size_pretty(sum(bytes)) FROM public.inbound_media GROUP BY 1;`.
+
+**Revertir:** vuelve al código anterior; los archivos se piden otra vez a Meta. Para dejar de apuntar:
+`DROP TRIGGER message_inbound_media ON public.messages;`. No borres la tabla ni el bucket: contienen
+archivos que Meta ya no tiene.
 
 ### El registro de aplicación
 
