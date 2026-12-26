@@ -59,6 +59,13 @@ describe("bundles de despliegue · registro de aplicación", () => {
     expect(check).toContain("docs/deploy/wacrm-next-4-compat-close.sql");
   });
 
+  it("el cierre del puente conserva la lectura del filtro de campañas (110)", () => {
+    // El cierre revoca la lectura de la tabla, y con ella las de columna.
+    const close = readFileSync(join(DEPLOY_DIR, "wacrm-next-4-compat-close.sql"), "utf8");
+    expect(close.lastIndexOf("GRANT SELECT (campaign_name_prefix) ON public.ad_accounts TO authenticated"))
+      .toBeGreaterThan(close.indexOf("REVOKE SELECT ON public.ad_accounts"));
+  });
+
   it("todos crean la tabla del registro si falta", () => {
     // Sin esto, un bundle solo funcionaría en un proyecto donde alguien
     // recordó correr la 053 antes — y los bundles se aplican en el

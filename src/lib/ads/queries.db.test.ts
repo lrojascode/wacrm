@@ -1,5 +1,5 @@
 // Anuncios con más contactos, días y ventas de los que caben en una respuesta.
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { loadCampaigns } from "@/lib/ads/queries";
 import { admin, createCompany, dropCompany, must, type Company } from "@/test/db/harness";
@@ -91,8 +91,80 @@ test("Otra empresa no ve estas campañas", async () => {
   const other = await createCompany("ads-otra");
   try {
     const range = { since: new Date("2026-01-01T12:00:00Z"), until: new Date("2026-12-01T12:00:00Z") };
-    expect(await loadCampaigns(other.members.owner.client, range)).toEqual({ campaigns: [], hasAdAccounts: false });
+    expect(await loadCampaigns(other.members.owner.client, range)).toEqual({ campaigns: [], hasAdAccounts: false, namePrefixes: [] });
   } finally {
     await dropCompany(other);
   }
+});
+
+describe("filtro por inicio del nombre", () => {
+  const range = { since: new Date("2026-01-01T12:00:00Z"), until: new Date("2026-12-01T12:00:00Z") };
+  let filtered: Company;
+  let first: string;
+
+  const setPrefix = (role: "owner" | "admin", id: string, campaign_name_prefix: string | null) =>
+    filtered.members[role].client.from("ad_accounts").update({ campaign_name_prefix }).eq("id", id).select("id");
+
+  const matches = async () => {
+    const result = await loadCampaigns(filtered.members.agent.client, range);
+    return { ...result, byName: Object.fromEntries(result.campaigns.map((c) => [c.name, c.matchesFilter])) };
+  };
+
+  beforeAll(async () => {
+    filtered = await createCompany("ads-filtro");
+    const account_id = filtered.accountId;
+    const [meta, second, google] = await insertAll("ad_accounts", [
+      { account_id, platform: "meta", external_id: "act_10", name: "Uno", currency: "PEN" },
+      { account_id, platform: "meta", external_id: "act_11", name: "Dos", currency: "PEN" },
+      { account_id, platform: "google", external_id: "manual", name: "Google", currency: "PEN" },
+    ]);
+    first = meta.id;
+    const campaign = (ad_account_id: string, name: string, is_manual = false) => ({
+      account_id, ad_account_id, external_id: name, name, currency: "PEN", is_manual,
+    });
+    await insertAll("ad_campaigns", [
+      campaign(meta.id, "VENTAS-lima"),
+      campaign(meta.id, "  ventas-cusco"),
+      campaign(meta.id, "Marca VENTAS-"),
+      campaign(meta.id, "Manual", true),
+      campaign(second.id, "Otra cuenta"),
+      campaign(google.id, "Buscador"),
+    ]);
+  }, 60_000);
+  afterAll(() => dropCompany(filtered));
+
+  test("Sin prefijo coinciden todas", async () => {
+    const { byName, namePrefixes } = await matches();
+    expect(Object.values(byName)).toEqual(Array(6).fill(true));
+    expect(namePrefixes).toEqual([]);
+  });
+
+  test("Solo el propietario cambia el prefijo", async () => {
+    expect(await must(setPrefix("admin", first, "VENTAS-"))).toEqual([]);
+    expect((await matches()).namePrefixes).toEqual([]);
+    expect(await must(setPrefix("owner", first, "Ventas-"))).toEqual([{ id: first }]);
+    expect((await matches()).namePrefixes).toEqual(["Ventas-"]);
+  });
+
+  test("Coincide sin mayúsculas; manuales, Google y las otras cuentas siempre coinciden", async () => {
+    await must(setPrefix("owner", first, "Ventas-"));
+    expect((await matches()).byName).toEqual({
+      "VENTAS-lima": true,
+      "  ventas-cusco": true,
+      "Marca VENTAS-": false,
+      Manual: true,
+      "Otra cuenta": true,
+      Buscador: true,
+    });
+  });
+
+  test.each(["%", "_", "VENTAS_", "%VENTAS"])("`%%` y `_` son texto literal: %s", async (prefix) => {
+    await must(setPrefix("owner", first, prefix));
+    const { byName } = await matches();
+    expect([byName["VENTAS-lima"], byName["Marca VENTAS-"]]).toEqual([false, false]);
+  });
+
+  test.each(["", " VENTAS-", "a".repeat(61)])("La base rechaza el prefijo %j", async (prefix) => {
+    expect((await setPrefix("owner", first, prefix)).error?.message).toContain("ad_accounts_campaign_name_prefix_check");
+  });
 });

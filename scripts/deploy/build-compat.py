@@ -3,7 +3,7 @@
 Genera los tres archivos que abren, cierran o revierten la convivencia de
 la aplicacion c0fbc4a con el esquema de WACRM Next.
 
-Lo que se vuelve a cerrar se COPIA de las migraciones 061, 062, 064 y 065,
+Lo que se vuelve a cerrar se COPIA de las migraciones 061, 062, 064, 065 y 110,
 en vez de escribirlo aqui otra vez: si cambian, o esto las sigue o falla.
 Lo llama build-wacrm-next.sh.
 """
@@ -36,6 +36,13 @@ closing = "\n\n".join([
     take("064", r"GRANT SELECT \([^)]*\) ON public\.ai_configs TO authenticated;"),
     take("065", r"REVOKE SELECT ON public\.call_sessions FROM [^;]*;"),
     take("065", r"GRANT SELECT \([^)]*\)\s+ON public\.call_sessions TO authenticated;"),
+    # La 110 concede otra columna y el REVOKE de arriba se la lleva. Se repite
+    # solo si la columna ya existe: el cierre puede aplicarse antes que la 110.
+    "DO $$\nBEGIN\n"
+    "  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'\n"
+    "    AND table_name = 'ad_accounts' AND column_name = 'campaign_name_prefix') THEN\n"
+    "    " + take("110", r"GRANT SELECT \(campaign_name_prefix\) ON public\.ad_accounts TO authenticated;") + "\n"
+    "  END IF;\nEND $$;",
 ])
 
 RULE = "-- ============================================================"

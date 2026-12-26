@@ -109,6 +109,8 @@ export type Database = {
           theme: string
           mode: string
           timezone: string
+          save_inbound_media: boolean
+          media_limit_bytes: number | null
         }
         Insert: {
           id?: string
@@ -124,6 +126,8 @@ export type Database = {
           theme?: string
           mode?: string
           timezone?: string
+          save_inbound_media?: boolean
+          media_limit_bytes?: number | null
         }
         Update: {
           id?: string
@@ -139,6 +143,8 @@ export type Database = {
           theme?: string
           mode?: string
           timezone?: string
+          save_inbound_media?: boolean
+          media_limit_bytes?: number | null
         }
         Relationships: [
           {
@@ -167,6 +173,7 @@ export type Database = {
           created_at: string
           updated_at: string
           timezone: string | null
+          campaign_name_prefix: string | null
         }
         Insert: {
           id?: string
@@ -184,6 +191,7 @@ export type Database = {
           created_at?: string
           updated_at?: string
           timezone?: string | null
+          campaign_name_prefix?: string | null
         }
         Update: {
           id?: string
@@ -201,6 +209,7 @@ export type Database = {
           created_at?: string
           updated_at?: string
           timezone?: string | null
+          campaign_name_prefix?: string | null
         }
         Relationships: [
           {
@@ -3742,6 +3751,54 @@ export type Database = {
           }
         ]
       }
+      inbound_media: {
+        Row: {
+          message_id: string
+          account_id: string
+          media_id: string
+          status: string
+          content_type: string | null
+          bytes: number | null
+          created_at: string
+          stored_at: string | null
+        }
+        Insert: {
+          message_id: string
+          account_id: string
+          media_id: string
+          status?: string
+          content_type?: string | null
+          bytes?: number | null
+          created_at?: string
+          stored_at?: string | null
+        }
+        Update: {
+          message_id?: string
+          account_id?: string
+          media_id?: string
+          status?: string
+          content_type?: string | null
+          bytes?: number | null
+          created_at?: string
+          stored_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inbound_media_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inbound_media_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: true
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       loss_analysis_items: {
         Row: {
           id: string
@@ -5969,6 +6026,10 @@ export type Database = {
         Args: { target_account_id: string; target_permission: string }
         Returns: boolean
       }
+      inbound_media_usage: {
+        Args: { p_account: string }
+        Returns: { files: number; bytes: number; others_bytes: number; not_saved: number }[]
+      }
       inbox_changed: {
         Args: { p_since: string }
         Returns: Database["public"]["Tables"]["conversations"]["Row"][]
@@ -6153,6 +6214,14 @@ export type Database = {
         Args: { p_account: string; p_broadcast: string; p_delay_seconds?: number }
         Returns: boolean
       }
+      queue_inbound_media: {
+        Args: { p_message: string; p_account: string; p_media_url: string }
+        Returns: boolean
+      }
+      queue_recent_inbound_media: {
+        Args: { p_account?: string; p_limit?: number }
+        Returns: number
+      }
       quote_can_edit_prices: {
         Args: { p_account: string; p_user: string }
         Returns: boolean
@@ -6272,6 +6341,10 @@ export type Database = {
       reserve_ai_reply: {
         Args: { p_account: string; p_conversation: string; p_dispatch: string; p_transfer: boolean }
         Returns: boolean
+      }
+      reserve_inbound_media: {
+        Args: { p_account: string; p_message: string; p_bytes: number; p_total: number }
+        Returns: string
       }
       retry_ai_summary_job: {
         Args: { target_conversation_id: string; token: string; retry_after_seconds: number }

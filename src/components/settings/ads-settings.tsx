@@ -30,6 +30,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
+import { AdsCampaignPrefixField } from './ads-campaign-prefix-field';
 import { SettingsPanelHead } from './settings-panel-head';
 
 interface AdAccount {
@@ -42,6 +43,7 @@ interface AdAccount {
   status: 'connected' | 'disconnected' | 'error';
   last_error: string | null;
   last_synced_at: string | null;
+  campaign_name_prefix: string | null;
 }
 
 /**
@@ -223,56 +225,75 @@ export function AdsSettings() {
               {accounts.map((a) => (
                 <div
                   key={a.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3"
+                  className="space-y-3 rounded-lg border border-border bg-muted/40 p-3"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {a.name}
-                      </span>
-                      <Badge
-                        variant={a.status === 'connected' ? 'default' : 'destructive'}
-                        className="shrink-0 text-[10px]"
-                      >
-                        {t(`status.${a.status}`)}
-                      </Badge>
-                    </div>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {a.external_id} · {a.currency}
-                      {a.timezone && ` · ${a.timezone}`}
-                      {a.last_synced_at &&
-                        ` · ${t('lastSynced', { time: format.dateTime(new Date(a.last_synced_at), { dateStyle: 'medium', timeStyle: 'short' }) })}`}
-                    </p>
-                    {a.status === 'error' && a.last_error && (
-                      <p className="mt-0.5 text-xs text-destructive">{t('lastSyncError')}</p>
-                    )}
-                    {/* Meta reports each day's spend in the ad account's
-                        timezone, but this page's date range is computed in
-                        the business's. When they differ, a day's spend can
-                        look shifted — say so rather than leaving the
-                        operator to wonder why the numbers seem off by one. */}
-                    {a.timezone && localZone && a.timezone !== localZone && (
-                      <p className="mt-0.5 flex items-start gap-1 text-xs text-warning">
-                        <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                        {t('timezoneMismatch', { adTimezone: a.timezone, localTimezone: localZone })}
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-medium text-foreground">
+                          {a.name}
+                        </span>
+                        <Badge
+                          variant={a.status === 'connected' ? 'default' : 'destructive'}
+                          className="shrink-0 text-[10px]"
+                        >
+                          {t(`status.${a.status}`)}
+                        </Badge>
+                      </div>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {a.external_id} · {a.currency}
+                        {a.timezone && ` · ${a.timezone}`}
+                        {a.last_synced_at &&
+                          ` · ${t('lastSynced', { time: format.dateTime(new Date(a.last_synced_at), { dateStyle: 'medium', timeStyle: 'short' }) })}`}
                       </p>
+                      {a.status === 'error' && a.last_error && (
+                        <p className="mt-0.5 text-xs text-destructive">{t('lastSyncError')}</p>
+                      )}
+                      {/* Meta reports each day's spend in the ad account's
+                          timezone, but this page's date range is computed in
+                          the business's. When they differ, a day's spend can
+                          look shifted — say so rather than leaving the
+                          operator to wonder why the numbers seem off by one. */}
+                      {a.timezone && localZone && a.timezone !== localZone && (
+                        <p className="mt-0.5 flex items-start gap-1 text-xs text-warning">
+                          <AlertTriangle className="mt-0.5 size-3 shrink-0" />
+                          {t('timezoneMismatch', { adTimezone: a.timezone, localTimezone: localZone })}
+                        </p>
+                      )}
+                    </div>
+                    {isOwner && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0 text-muted-foreground hover:text-destructive"
+                        disabled={removingId === a.id}
+                        onClick={() => handleDisconnect(a.id)}
+                        aria-label={t('disconnectNamed', { name: a.name })}
+                      >
+                        {removingId === a.id ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="size-4" />
+                        )}
+                      </Button>
                     )}
                   </div>
-                  {isOwner && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="shrink-0 text-muted-foreground hover:text-destructive"
-                      disabled={removingId === a.id}
-                      onClick={() => handleDisconnect(a.id)}
-                      aria-label={t('disconnectNamed', { name: a.name })}
-                    >
-                      {removingId === a.id ? (
-                        <Loader2 className="size-4 animate-spin" />
-                      ) : (
-                        <Trash2 className="size-4" />
-                      )}
-                    </Button>
+                  {a.platform === 'meta' && (
+                    <AdsCampaignPrefixField
+                      accountId={a.id}
+                      accountName={a.name}
+                      prefix={a.campaign_name_prefix}
+                      isOwner={isOwner}
+                      onSaved={(prefix) =>
+                        setAccounts((current) =>
+                          current.map((account) =>
+                            account.id === a.id
+                              ? { ...account, campaign_name_prefix: prefix }
+                              : account,
+                          ),
+                        )
+                      }
+                    />
                   )}
                 </div>
               ))}

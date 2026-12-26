@@ -38,6 +38,14 @@ GRANT SELECT (id, account_id, conversation_id, contact_id, status, direction, ri
   answered_by, answered_at, ended_at, created_at, expires_at, duration_seconds, outcome)
   ON public.call_sessions TO authenticated;
 
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'
+    AND table_name = 'ad_accounts' AND column_name = 'campaign_name_prefix') THEN
+    GRANT SELECT (campaign_name_prefix) ON public.ad_accounts TO authenticated;
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.audit_ai_conversation_state() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN

@@ -7,22 +7,48 @@ const line = { phoneNumberId: 'line', accessToken: 'tok' };
 const chat = { ...line, to: '51999' };
 const waba = { wabaId: 'waba', accessToken: 'tok' };
 
-type Case = [call: () => Promise<unknown>, seconds: number, outcomeUnknown: boolean];
+type Case = [
+  call: () => Promise<unknown>,
+  seconds: number,
+  outcomeUnknown: boolean,
+];
 
 /** Every call to Meta: how long it may wait and whether it may have had effect. */
 const CALLS: Record<string, Case> = {
   verifyPhoneNumber: [() => metaApi.verifyPhoneNumber(line), 8, false],
   getSubscribedApps: [() => metaApi.getSubscribedApps(waba), 8, false],
-  getMediaUrl: [() => metaApi.getMediaUrl({ mediaId: 'm', accessToken: 'tok' }), 8, false],
-  sendTextMessage: [() => metaApi.sendTextMessage({ ...chat, text: 'hola' }), 15, true],
-  sendMediaMessage: [
-    () => metaApi.sendMediaMessage({ ...chat, kind: 'image', link: 'https://x.test/a.png' }),
+  getMediaUrl: [
+    () => metaApi.getMediaUrl({ mediaId: 'm', accessToken: 'tok' }),
+    8,
+    false,
+  ],
+  sendTextMessage: [
+    () => metaApi.sendTextMessage({ ...chat, text: 'hola' }),
     15,
     true,
   ],
-  sendTemplateMessage: [() => metaApi.sendTemplateMessage({ ...chat, templateName: 't' }), 15, true],
+  sendMediaMessage: [
+    () =>
+      metaApi.sendMediaMessage({
+        ...chat,
+        kind: 'image',
+        link: 'https://x.test/a.png',
+      }),
+    15,
+    true,
+  ],
+  sendTemplateMessage: [
+    () => metaApi.sendTemplateMessage({ ...chat, templateName: 't' }),
+    15,
+    true,
+  ],
   sendReactionMessage: [
-    () => metaApi.sendReactionMessage({ ...chat, targetMessageId: 'w', emoji: 'x' }),
+    () =>
+      metaApi.sendReactionMessage({
+        ...chat,
+        targetMessageId: 'w',
+        emoji: 'x',
+      }),
     15,
     true,
   ],
@@ -47,7 +73,11 @@ const CALLS: Record<string, Case> = {
     15,
     true,
   ],
-  registerPhoneNumber: [() => metaApi.registerPhoneNumber({ ...line, pin: '123456' }), 30, true],
+  registerPhoneNumber: [
+    () => metaApi.registerPhoneNumber({ ...line, pin: '123456' }),
+    30,
+    true,
+  ],
   subscribeWabaToApp: [() => metaApi.subscribeWabaToApp(waba), 30, true],
   submitMessageTemplate: [
     () => metaApi.submitMessageTemplate({ ...waba, payload: {} as never }),
@@ -55,11 +85,20 @@ const CALLS: Record<string, Case> = {
     true,
   ],
   editMessageTemplate: [
-    () => metaApi.editMessageTemplate({ metaTemplateId: 't', accessToken: 'tok', components: [] }),
+    () =>
+      metaApi.editMessageTemplate({
+        metaTemplateId: 't',
+        accessToken: 'tok',
+        components: [],
+      }),
     30,
     true,
   ],
-  deleteMessageTemplate: [() => metaApi.deleteMessageTemplate({ ...waba, name: 't' }), 30, true],
+  deleteMessageTemplate: [
+    () => metaApi.deleteMessageTemplate({ ...waba, name: 't' }),
+    30,
+    true,
+  ],
   uploadResumableMedia: [
     () =>
       metaApi.uploadResumableMedia({
@@ -73,7 +112,11 @@ const CALLS: Record<string, Case> = {
     false,
   ],
   downloadMedia: [
-    () => metaApi.downloadMedia({ downloadUrl: 'https://cdn.test/m', accessToken: 'tok' }),
+    () =>
+      metaApi.downloadMedia({
+        downloadUrl: 'https://lookaside.fbsbx.com/m',
+        accessToken: 'tok',
+      }),
     30,
     false,
   ],
@@ -83,8 +126,10 @@ const CALLS: Record<string, Case> = {
 const silent = vi.fn(
   (_url: unknown, init?: RequestInit) =>
     new Promise<Response>((_resolve, reject) => {
-      init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
-    }),
+      init?.signal?.addEventListener('abort', () =>
+        reject(init.signal!.reason)
+      );
+    })
 );
 
 beforeEach(() => {
@@ -114,17 +159,23 @@ describe('a call Meta never answers ends on time (API-006)', () => {
     expect(Object.keys(CALLS).sort()).toEqual(exported.sort());
   });
 
-  it.each(Object.entries(CALLS))('%s', async (_name, [call, seconds, outcomeUnknown]) => {
-    const error = await errorAfter(call, seconds);
-    expect(error).toBeInstanceOf(MetaTimeoutError);
-    expect((error as MetaTimeoutError).outcomeUnknown).toBe(outcomeUnknown);
-    expect(silent).toHaveBeenCalledOnce();
-  });
+  it.each(Object.entries(CALLS))(
+    '%s',
+    async (_name, [call, seconds, outcomeUnknown]) => {
+      const error = await errorAfter(call, seconds);
+      expect(error).toBeInstanceOf(MetaTimeoutError);
+      expect((error as MetaTimeoutError).outcomeUnknown).toBe(outcomeUnknown);
+      expect(silent).toHaveBeenCalledOnce();
+    }
+  );
 
   it('also when the headers arrive and the body does not', async () => {
     vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
       const body = new ReadableStream({
-        start: (c) => init.signal!.addEventListener('abort', () => c.error(init.signal!.reason)),
+        start: (c) =>
+          init.signal!.addEventListener('abort', () =>
+            c.error(init.signal!.reason)
+          ),
       });
       return new Response(body);
     });
@@ -137,7 +188,11 @@ describe('a call Meta never answers ends on time (API-006)', () => {
     const own = new AbortController();
     setTimeout(() => own.abort(reason), 2000);
     const call = () =>
-      metaApi.getMediaUrl({ mediaId: 'm', accessToken: 'tok', signal: own.signal });
+      metaApi.getMediaUrl({
+        mediaId: 'm',
+        accessToken: 'tok',
+        signal: own.signal,
+      });
     expect(await errorAfter(call, 2)).toBe(reason);
   });
 
@@ -150,8 +205,14 @@ describe('a call Meta never answers ends on time (API-006)', () => {
 describe('errors reported by Meta', () => {
   const rejected = () =>
     Response.json(
-      { error: { message: 'Error validating access token', code: 190, error_subcode: 463 } },
-      { status: 401 },
+      {
+        error: {
+          message: 'Error validating access token',
+          code: 190,
+          error_subcode: 463,
+        },
+      },
+      { status: 401 }
     );
 
   it.each(['sendTextMessage', 'verifyPhoneNumber', 'registerPhoneNumber'])(
@@ -163,11 +224,13 @@ describe('errors reported by Meta', () => {
         code: 190,
         error_subcode: 463,
       });
-    },
+    }
   );
 
   it('keeps the generic message when the answer is not JSON', async () => {
     vi.stubGlobal('fetch', async () => new Response('<html>', { status: 502 }));
-    await expect(CALLS.sendTextMessage[0]()).rejects.toThrow('Meta API error: 502');
+    await expect(CALLS.sendTextMessage[0]()).rejects.toThrow(
+      'Meta API error: 502'
+    );
   });
 });

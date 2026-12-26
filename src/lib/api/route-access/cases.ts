@@ -219,6 +219,12 @@ export const ROUTES: Record<string, RouteCase> = {
     access: owner,
     call: () => ({ body: { platform: 'google' } }),
   },
+  'ads/accounts/[id]#PATCH': {
+    access: owner,
+    call: byId((r) => r.metaAdAccount(), {
+      body: { campaignNamePrefix: 'VENTAS-' },
+    }),
+  },
   'ads/accounts/[id]#DELETE': {
     access: owner,
     call: byId((r) => r.adAccount()),
