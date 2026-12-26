@@ -189,6 +189,18 @@ const jobs = (company: Company, kind: string) =>
       .eq('kind', kind)
       .order('id')
   );
+const conversationIds = async (...companies: Company[]) =>
+  (
+    await must(
+      admin
+        .from('conversations')
+        .select('id')
+        .in(
+          'account_id',
+          companies.map((company) => company.accountId)
+        )
+    )
+  ).map((row: { id: string }) => row.id);
 const save = () => drainJobs({ kinds: [SAVE_MEDIA_JOB] });
 const erase = () => drainJobs({ kinds: [DELETE_INBOUND_MEDIA_JOB] });
 const pathOf = (company: Company, messageId: string) =>
@@ -224,7 +236,7 @@ const reserve = (
   );
 
 describe('apuntar la copia', () => {
-  test('un archivo de cliente deja la fila y su trabajo, con la cola de entrada apagada', async () => {
+  test('un archivo de cliente se apunta y se copia, con la cola de entrada apagada', async () => {
     const from = `5193${String(Date.now()).slice(-8)}`;
     const id = mediaId();
     const { accepted, work } = await receiveDelivery(
@@ -239,10 +251,15 @@ describe('apuntar la copia', () => {
     expect(accepted).toBe(true);
     await work();
 
+    // Tras atender el mensaje se vacía la cola: la copia no espera al cron.
     const [row] = await rows(a);
-    expect(row).toMatchObject({ media_id: id, status: 'pending', bytes: null });
+    expect(row).toMatchObject({
+      media_id: id,
+      status: 'stored',
+      bytes: FILE.length,
+    });
     expect(await jobs(a, SAVE_MEDIA_JOB)).toMatchObject([
-      { payload: { message: row.message_id }, dedupe_key: row.message_id },
+      { status: 'done', dedupe_key: row.message_id },
     ]);
   });
 
@@ -301,6 +318,15 @@ describe('apuntar la copia', () => {
           .in('id', [a.accountId, b.accountId])
           .select('id')
       );
+    // Los mensajes que dejaron los casos anteriores.
+    await must(
+      admin
+        .from('messages')
+        .delete()
+        .like('media_url', '/api/whatsapp/media/%')
+        .in('conversation_id', await conversationIds(a, b))
+        .select('id')
+    );
     await setting(false);
     const recent = await sendMessage(a, { ageDays: 6 });
     const old = await sendMessage(a, { ageDays: 8 });
