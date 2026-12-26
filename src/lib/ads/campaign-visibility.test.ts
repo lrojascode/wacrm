@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countHiddenByName,
   countPausedCampaigns,
+  matchingCampaigns,
   isPausedCampaign,
   visibleCampaigns,
 } from './campaign-visibility';
@@ -59,5 +61,35 @@ describe('countPausedCampaigns', () => {
 
   it('is 0 when nothing is paused, so the toggle stays hidden', () => {
     expect(countPausedCampaigns([active, manual])).toBe(0);
+  });
+});
+
+describe('filtro por inicio del nombre', () => {
+  const pasa = { effectiveStatus: 'ACTIVE', matchesFilter: true };
+  const noPasa = { effectiveStatus: 'ACTIVE', matchesFilter: false };
+  const pausadaQuePasa = { effectiveStatus: 'PAUSED', matchesFilter: true };
+  const pausadaQueNoPasa = { effectiveStatus: 'PAUSED', matchesFilter: false };
+  const rows = [pasa, noPasa, pausadaQuePasa, pausadaQueNoPasa];
+
+  it('deja solo las que pasan', () => {
+    expect(matchingCampaigns(rows)).toEqual([pasa, pausadaQuePasa]);
+  });
+
+  it('una fila sin el dato pasa', () => {
+    const antigua: { effectiveStatus: string; matchesFilter?: boolean } = {
+      effectiveStatus: 'ACTIVE',
+    };
+    expect(matchingCampaigns([antigua])).toEqual([antigua]);
+    expect(countHiddenByName([antigua])).toBe(0);
+  });
+
+  it('cuenta las ocultas por el nombre, pausadas incluidas', () => {
+    expect(countHiddenByName(rows)).toBe(2);
+  });
+
+  it('las pausadas se cuentan y se ocultan sobre las que pasan', () => {
+    const matching = matchingCampaigns(rows);
+    expect(countPausedCampaigns(matching)).toBe(1);
+    expect(visibleCampaigns(matching, false)).toEqual([pasa]);
   });
 });

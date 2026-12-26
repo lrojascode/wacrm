@@ -109,7 +109,7 @@ describe('puente de la versión anterior (OPS-007, AUTHZ-012)', () => {
     } finally {
       await sql(`REVOKE SELECT ON public.ad_accounts FROM authenticated;
         GRANT SELECT (id, account_id, platform, external_id, name, currency, token_expires_at, status, last_error,
-          last_synced_at, created_by, created_at, updated_at, timezone) ON public.ad_accounts TO authenticated`)
+          last_synced_at, created_by, created_at, updated_at, timezone, campaign_name_prefix) ON public.ad_accounts TO authenticated`)
     }
   })
 })

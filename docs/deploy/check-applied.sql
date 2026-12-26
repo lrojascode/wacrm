@@ -652,6 +652,13 @@ WITH checks AS (
     'supabase/migrations/109_quoted_deal_value.sql'
   UNION ALL
   SELECT
+    '110 campaign name filter',
+    EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'
+      AND table_name = 'ad_accounts' AND column_name = 'campaign_name_prefix'
+      AND has_column_privilege('authenticated', 'public.ad_accounts', column_name::text, 'SELECT')),
+    'docs/deploy/campaign-name-filter.sql'
+  UNION ALL
+  SELECT
     '111 inbound media',
     to_regclass('public.inbound_media') IS NOT NULL,
     'supabase/migrations/111_inbound_media.sql'

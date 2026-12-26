@@ -4,7 +4,7 @@ import { useRememberedState } from '@/hooks/use-remembered-state'
 import { RequireWorkspacePermission } from '@/components/auth/require-workspace-permission';
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import { Megaphone, RefreshCw, Loader2, Eye, EyeOff } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -13,7 +13,12 @@ import { useAuth } from '@/hooks/use-auth'
 import { formatCurrency, formatTotals } from '@/lib/currency'
 import { daysAgoStart } from '@/lib/dashboard/date-utils'
 import { loadCampaigns, type CampaignRow } from '@/lib/ads/queries'
-import { countPausedCampaigns, visibleCampaigns } from '@/lib/ads/campaign-visibility'
+import {
+  countHiddenByName,
+  countPausedCampaigns,
+  matchingCampaigns,
+  visibleCampaigns,
+} from '@/lib/ads/campaign-visibility'
 import { EmptyState } from '@/components/dashboard/empty-state'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -42,16 +47,20 @@ export default function CampaignsPage() {
 
 function CampaignsContent() {
   const t = useTranslations('Campaigns.page')
+  const format = useFormatter()
   const { canEditSettings, defaultCurrency } = useAuth()
   const supabase = createClient()
 
   const [range, setRange] = useRememberedState<RangeDays>('campaigns.range', 30)
   const [campaigns, setCampaigns, known] = useRememberedState<CampaignRow[]>('campaigns.rows', [])
   const [hasAdAccounts, setHasAdAccounts] = useRememberedState('campaigns.hasAccounts', true)
+  const [namePrefixes, setNamePrefixes] = useRememberedState<string[]>('campaigns.namePrefixes', [])
   const [loading, setLoading] = useState(!known)
   const [error, setError] = useState<string | null>(null)
   const [syncing, setSyncing] = useState(false)
   const [showPaused, setShowPaused] = useState(false)
+  // No se recuerda: al volver a la pantalla se filtra otra vez.
+  const [showAll, setShowAll] = useState(false)
 
   const fetchCampaigns = useCallback(async () => {
     setError(null)
@@ -61,23 +70,30 @@ function CampaignsContent() {
         { since: daysAgoStart(range - 1), until: new Date() },
       )
       setCampaigns(result.campaigns)
+      setNamePrefixes(result.namePrefixes)
       setHasAdAccounts(result.hasAdAccounts)
     } catch {
       setError(t('loadErrorHint'))
     }
     setLoading(false)
-  }, [supabase, range, setCampaigns, setHasAdAccounts, t])
+  }, [supabase, range, setCampaigns, setNamePrefixes, setHasAdAccounts, t])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchCampaigns()
   }, [fetchCampaigns])
 
+  // Primero el filtro de nombre y después las pausadas, para que «Ver
+  // pausadas (N)» solo cuente las que pasan.
+  const hiddenByName = countHiddenByName(campaigns)
+  const namedRows = showAll ? campaigns : matchingCampaigns(campaigns)
+  const prefixList = format.list(namePrefixes, { type: 'disjunction' })
+
   // See campaign-visibility.ts for why paused rows are filtered here
   // rather than in the query, and why the check is an equality against
   // 'PAUSED'.
-  const pausedCount = countPausedCampaigns(campaigns)
-  const visibleRows = visibleCampaigns(campaigns, showPaused)
+  const pausedCount = countPausedCampaigns(namedRows)
+  const visibleRows = visibleCampaigns(namedRows, showPaused)
 
   async function handleSyncNow() {
     setSyncing(true)
@@ -170,6 +186,27 @@ function CampaignsContent() {
         </div>
       </div>
 
+      {!loading && !error && namePrefixes.length > 0 && hiddenByName > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <p className="min-w-0 break-words">
+            {showAll
+              ? t('nameFilterOff', { prefixes: prefixList })
+              : t('nameFilterOn', { prefixes: prefixList, count: hiddenByName })}
+          </p>
+          {canEditSettings && (
+            <Button
+              variant="ghost"
+              size="xs"
+              aria-pressed={showAll}
+              onClick={() => setShowAll((v) => !v)}
+              className="text-primary"
+            >
+              {showAll ? t('applyNameFilter') : t('showAllCampaigns')}
+            </Button>
+          )}
+        </div>
+      )}
+
       <div className="rounded-xl border border-border bg-card">
         {loading ? (
           <div className="flex items-center justify-center py-16 text-muted-foreground">
@@ -182,6 +219,12 @@ function CampaignsContent() {
             icon={Megaphone}
             title={t('noAdAccountTitle')}
             hint={canEditSettings ? t('noAdAccountHintAdmin') : t('noAdAccountHint')}
+          />
+        ) : campaigns.length > 0 && namedRows.length === 0 ? (
+          <EmptyState
+            icon={Megaphone}
+            title={t('noMatchTitle')}
+            hint={t('noMatchHint', { prefixes: prefixList })}
           />
         ) : visibleRows.length === 0 ? (
           // Distinguish "this account has no campaigns" from "every
@@ -284,7 +327,7 @@ function CampaignsContent() {
         </p>
       )}
 
-      <TrackedLinksCard campaigns={campaigns.map((c) => ({ id: c.id, name: c.name }))} />
+      <TrackedLinksCard campaigns={namedRows.map((c) => ({ id: c.id, name: c.name }))} />
     </div>
   )
 }
