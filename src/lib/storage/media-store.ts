@@ -50,14 +50,26 @@ export function mediaStore(): MediaStore | null {
     secretAccessKey,
     service: 's3',
     region: process.env.MEDIA_S3_REGION?.trim() || 'auto',
-    retries: 0,
   });
   const address = (path: string) => {
     if (!PATH.test(path)) throw new Error('Invalid media path');
     return `${endpoint}/${bucket}/${path}`;
   };
-  const call = (url: string, init: RequestInit) =>
-    client.fetch(url, { ...init, cache: 'no-store' });
+  const call = async (
+    url: string,
+    { body, signal, ...init }: RequestInit
+  ): Promise<Response> => {
+    const signed = await client.sign(url, init);
+    // Not the signed Request: Next.js rebuilds those from a stream, which has
+    // no known length, and the store requires Content-Length.
+    return fetch(signed.url, {
+      method: signed.method,
+      headers: signed.headers,
+      body,
+      signal,
+      cache: 'no-store',
+    });
+  };
 
   return {
     async put(path, body, signal) {
