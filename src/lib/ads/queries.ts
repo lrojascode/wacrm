@@ -37,6 +37,8 @@ export interface CampaignRow {
    *  conversion, so ROI/ROAS would silently mix them if shown as a number.
    *  The page shows a warning instead. */
   roiComparable: boolean
+  /** False cuando el nombre no empieza por el prefijo de su cuenta de Meta. */
+  matchesFilter: boolean
 }
 
 export interface CampaignsResult {
@@ -45,6 +47,8 @@ export interface CampaignsResult {
    *  empty `campaigns` list, which the page needs to tell "connect an
    *  account" from "no campaigns matched this range" apart. */
   hasAdAccounts: boolean
+  /** Prefijos distintos de las cuentas publicitarias de la empresa. */
+  namePrefixes: string[]
 }
 
 /** A row of `campaign_report`. */
@@ -62,6 +66,7 @@ interface ReportRow {
   leads: number
   deals_won: number
   revenue: Money[]
+  matches_filter?: boolean
 }
 
 /**
@@ -74,7 +79,7 @@ export async function loadCampaigns(
   range: { since: Date; until: Date },
 ): Promise<CampaignsResult> {
   const [accounts, report] = await Promise.all([
-    db.from('ad_accounts').select('id', { count: 'exact', head: true }),
+    db.from('ad_accounts').select('campaign_name_prefix'),
     db.rpc('campaign_report', { p_since: range.since.toISOString(), p_until: range.until.toISOString() }),
   ])
   if (accounts.error) throw new Error(`Failed to load ad accounts: ${accounts.error.message}`)
@@ -105,7 +110,10 @@ export async function loadCampaigns(
       roi,
       roas,
       roiComparable: comparable,
+      matchesFilter: row.matches_filter !== false,
     }
   })
-  return { campaigns, hasAdAccounts: (accounts.count ?? 0) > 0 }
+  const adAccounts = (accounts.data ?? []) as { campaign_name_prefix: string | null }[]
+  const namePrefixes = [...new Set(adAccounts.flatMap((a) => a.campaign_name_prefix ?? []))]
+  return { campaigns, hasAdAccounts: adAccounts.length > 0, namePrefixes }
 }

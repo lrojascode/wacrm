@@ -44,3 +44,24 @@ export function visibleCampaigns<T extends CampaignVisibility>(
 export function countPausedCampaigns(campaigns: CampaignVisibility[]): number {
   return campaigns.filter(isPausedCampaign).length
 }
+
+/** Lo que mira el filtro por inicio del nombre de cada cuenta. */
+export interface CampaignNameMatch {
+  matchesFilter?: boolean
+}
+
+// Sin el dato la fila pasa: son las recordadas antes de existir el filtro.
+const isHiddenByName = (campaign: CampaignNameMatch) =>
+  campaign.matchesFilter === false
+
+/** Las que pasan el filtro de nombre. Va antes que el de pausadas. */
+export function matchingCampaigns<T extends CampaignNameMatch>(
+  campaigns: T[],
+): T[] {
+  return campaigns.filter((c) => !isHiddenByName(c))
+}
+
+/** Cuántas oculta el filtro de nombre. */
+export function countHiddenByName(campaigns: CampaignNameMatch[]): number {
+  return campaigns.filter(isHiddenByName).length
+}

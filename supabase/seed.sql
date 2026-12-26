@@ -49,7 +49,8 @@ GRANT SELECT ON public.ai_conversation_summaries TO authenticated;
 REVOKE SELECT ON public.ad_accounts FROM anon, authenticated;
 GRANT SELECT (
   id, account_id, platform, external_id, name, currency, token_expires_at,
-  status, last_error, last_synced_at, created_by, created_at, updated_at, timezone
+  status, last_error, last_synced_at, created_by, created_at, updated_at, timezone,
+  campaign_name_prefix
 ) ON public.ad_accounts TO authenticated;
 
 REVOKE UPDATE ON public.accounts FROM authenticated;

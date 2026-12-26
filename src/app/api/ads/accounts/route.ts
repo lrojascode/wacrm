@@ -33,9 +33,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { encrypt } from '@/lib/whatsapp/encryption'
 import { verifyAdAccount } from '@/lib/ads/meta'
 import { ensureManualAdAccount, isManualPlatform } from '@/lib/ads/manual-account'
-
-const SAFE_COLUMNS =
-  'id, platform, external_id, name, currency, timezone, status, last_error, last_synced_at, token_expires_at, created_at'
+import { SAFE_COLUMNS } from '@/lib/ads/account-columns'
 
 export async function GET() {
   try {

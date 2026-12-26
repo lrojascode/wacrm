@@ -1790,7 +1790,13 @@
         "PAUSED": "Pausada",
         "ARCHIVED": "Archivada",
         "DELETED": "Eliminada"
-      }
+      },
+      "nameFilterOn": "Solo campañas que empiezan con {prefixes} · {count, plural, one {# oculta} other {# ocultas}}",
+      "nameFilterOff": "Viendo todas las campañas, también las que no empiezan con {prefixes}",
+      "showAllCampaigns": "Ver todas",
+      "applyNameFilter": "Aplicar filtro",
+      "noMatchTitle": "Ninguna campaña pasa el filtro",
+      "noMatchHint": "Solo se muestran las campañas que empiezan con {prefixes}. Se cambia en Configuración → Cuentas publicitarias."
     },
     "manual": {
       "trigger": "Agregar campaña manual",
@@ -3826,7 +3832,15 @@
       "googleStep5_2": "Cada fecha guarda un monto propio, así el ROI de «últimos 7 días» compara el gasto y las ventas del mismo periodo.",
       "metaDocs": "Documentación de la Marketing API de Meta",
       "lastSyncError": "La última sincronización falló. Comprueba que el token siga vigente y tenga permiso sobre esta cuenta publicitaria.",
-      "disconnectNamed": "Desconectar la cuenta publicitaria {name}"
+      "disconnectNamed": "Desconectar la cuenta publicitaria {name}",
+      "prefixLabel": "Mostrar solo campañas que empiecen con",
+      "prefixHint": "Si lo dejas vacío se ven todas. No distingue mayúsculas. Solo cambia lo que se ve en Campañas; los contactos no se ocultan.",
+      "prefixPlaceholder": "p. ej. VENTAS-",
+      "prefixSave": "Guardar",
+      "prefixSaveNamed": "Guardar el filtro de {name}",
+      "prefixReadOnly": "Solo se muestran las campañas que empiezan con {prefix}",
+      "prefixSaved": "Filtro guardado",
+      "prefixSaveFailed": "No se pudo guardar el filtro"
     },
     "aiConfig": {
       "title": "Configuración del agente",

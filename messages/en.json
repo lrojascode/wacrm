@@ -1790,7 +1790,13 @@
         "PAUSED": "Paused",
         "ARCHIVED": "Archived",
         "DELETED": "Deleted"
-      }
+      },
+      "nameFilterOn": "Only campaigns starting with {prefixes} · {count, plural, one {# hidden} other {# hidden}}",
+      "nameFilterOff": "Showing all campaigns, including those that do not start with {prefixes}",
+      "showAllCampaigns": "Show all",
+      "applyNameFilter": "Apply filter",
+      "noMatchTitle": "No campaign matches the filter",
+      "noMatchHint": "Only campaigns starting with {prefixes} are shown. Change this in Settings → Ad accounts."
     },
     "manual": {
       "trigger": "Add manual campaign",
@@ -3826,7 +3832,15 @@
       "googleStep5_2": "Each date holds its own amount, so the ROI for “last 7 days” compares spend and sales from the same period.",
       "metaDocs": "Meta Marketing API documentation",
       "lastSyncError": "The last sync failed. Check that the token is still valid and has access to this ad account.",
-      "disconnectNamed": "Disconnect the ad account {name}"
+      "disconnectNamed": "Disconnect the ad account {name}",
+      "prefixLabel": "Show only campaigns starting with",
+      "prefixHint": "Leave it empty to see them all. Not case-sensitive. It only changes what you see in Campaigns; contacts are not hidden.",
+      "prefixPlaceholder": "e.g. SALES-",
+      "prefixSave": "Save",
+      "prefixSaveNamed": "Save the filter for {name}",
+      "prefixReadOnly": "Only campaigns starting with {prefix} are shown",
+      "prefixSaved": "Filter saved",
+      "prefixSaveFailed": "Could not save the filter"
     },
     "aiConfig": {
       "title": "Agent setup",

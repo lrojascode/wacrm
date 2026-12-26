@@ -167,6 +167,7 @@ export type Database = {
           created_at: string
           updated_at: string
           timezone: string | null
+          campaign_name_prefix: string | null
         }
         Insert: {
           id?: string
@@ -184,6 +185,7 @@ export type Database = {
           created_at?: string
           updated_at?: string
           timezone?: string | null
+          campaign_name_prefix?: string | null
         }
         Update: {
           id?: string
@@ -201,6 +203,7 @@ export type Database = {
           created_at?: string
           updated_at?: string
           timezone?: string | null
+          campaign_name_prefix?: string | null
         }
         Relationships: [
           {
