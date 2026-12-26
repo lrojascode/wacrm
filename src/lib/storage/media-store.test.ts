@@ -19,7 +19,9 @@ beforeEach(() => {
   vi.stubEnv('MEDIA_LIMIT_GB', '');
   fetchMock.mockReset();
   fetchMock.mockImplementation(async () => new Response(null));
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', (input: string, init: RequestInit) =>
+    fetchMock(new Request(input, init))
+  );
 });
 afterEach(() => {
   vi.unstubAllEnvs();
