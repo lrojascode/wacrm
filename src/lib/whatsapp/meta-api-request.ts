@@ -4,7 +4,6 @@
  */
 
 import { parseRange, type ByteRange } from '@/lib/media/byte-range';
-import { log } from '@/lib/observability/log';
 import { metaMediaUrl } from './meta-media-url';
 
 export const LIMIT_SECONDS = {
@@ -29,16 +28,18 @@ const DOWNLOAD_MAX_BYTES = 100 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
-/** Only the server name goes to the log: a new one of Meta's is added to the list. */
+/**
+ * The error names only the server: a new one of Meta's is added to the list.
+ * No server-only import here: the browser also loads this file.
+ */
 function fileServerUrl(raw: string, base?: URL): URL {
   const url = metaMediaUrl(raw, base);
   if (url) return url;
-  let host: string | null = null;
+  let host = 'invalid address';
   try {
     host = new URL(raw, base).hostname;
   } catch {}
-  log.warn('meta.media_host_rejected', { host });
-  throw new Error('Media URL is not on a Meta file server');
+  throw new Error(`Media URL is not on a Meta file server: ${host}`);
 }
 
 /** Meta did not answer in time. */

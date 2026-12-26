@@ -14,7 +14,6 @@ const text = async (body: ReadableStream<Uint8Array>) =>
 beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -23,14 +22,11 @@ afterEach(() => {
 
 describe('descarga de un archivo de Meta', () => {
   it('no pide nada a un servidor que no es de Meta', async () => {
+    // Solo el nombre del servidor: ni la dirección completa ni el token.
     await expect(
       metaDownload('https://example.com/file?secreto=1', AUTH)
-    ).rejects.toThrow(/not on a Meta file server/);
+    ).rejects.toThrow(/^Media URL is not on a Meta file server: example\.com$/);
     expect(fetchMock).not.toHaveBeenCalled();
-    const logged = vi.mocked(console.warn).mock.calls.join(' ');
-    expect(logged).toContain('example.com');
-    expect(logged).not.toContain('secreto');
-    expect(logged).not.toContain('tok');
   });
 
   it.each([301, 302, 303, 307, 308])(
