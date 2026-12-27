@@ -35,7 +35,7 @@ import {
   quoteNumberLabel,
 } from '@/lib/quotes/status';
 import type { Quote, QuoteDisplayStatus } from '@/lib/quotes/types';
-import { createClient } from '@/lib/supabase/client';
+import { mediaPath } from '@/lib/storage/media-ref';
 import { AcceptQuoteDialog } from './accept-quote-dialog';
 import { QuoteBuilderDialog } from './quote-builder-dialog';
 
@@ -219,9 +219,7 @@ export function ContactQuotes({
 
   function viewFile(quote: Quote) {
     if (!quote.file_path) return;
-    const url = createClient()
-      .storage.from('chat-media')
-      .getPublicUrl(quote.file_path).data.publicUrl;
+    const url = mediaPath('chat-media', quote.file_path);
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 

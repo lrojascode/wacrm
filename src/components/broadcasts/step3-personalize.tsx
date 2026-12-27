@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { mediaSrc } from '@/lib/storage/media-ref';
 import { Contact, CustomField, MessageTemplate } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -181,7 +182,10 @@ export function Step3Personalize({
   }, [placeholders, variables]);
 
   function updateVariable(key: string, patch: Partial<VariableMapping>) {
-    const current = variables[key] ?? { type: 'static' as VariableType, value: '' };
+    const current = variables[key] ?? {
+      type: 'static' as VariableType,
+      value: '',
+    };
     onUpdate({
       ...variables,
       [key]: { ...current, ...patch },
@@ -237,18 +241,22 @@ export function Step3Personalize({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-foreground">{t('personalize.title')}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <h2 className="text-foreground text-lg font-semibold">
+          {t('personalize.title')}
+        </h2>
+        <p className="text-muted-foreground mt-1 text-sm">
           {t('personalize.subtitle')}
         </p>
       </div>
 
       {mediaHeaderType && (
-        <div className="rounded-xl border border-border bg-card/50 p-4">
+        <div className="border-border bg-card/50 rounded-xl border p-4">
           <div className="mb-3 flex items-center gap-2">
-            <ImageIcon className="h-4 w-4 text-primary" />
-            <p className="text-sm font-medium text-foreground">{t('personalize.headerImage')}</p>
-            <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium uppercase text-primary">
+            <ImageIcon className="text-primary h-4 w-4" />
+            <p className="text-foreground text-sm font-medium">
+              {t('personalize.headerImage')}
+            </p>
+            <span className="bg-primary/10 text-primary inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium uppercase">
               {mediaHeaderType}
             </span>
           </div>
@@ -281,17 +289,17 @@ export function Step3Personalize({
             headerMediaUrl.trim() && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={headerMediaUrl.trim()}
+                src={mediaSrc(headerMediaUrl.trim())}
                 alt={t('personalize.headerPreviewAlt')}
-                className="mt-3 max-h-40 rounded-lg border border-border object-contain"
+                className="border-border mt-3 max-h-40 rounded-lg border object-contain"
               />
             )}
         </div>
       )}
 
       {placeholders.length === 0 && !mediaHeaderType ? (
-        <div className="rounded-xl border border-border bg-card/50 p-6 text-center">
-          <p className="text-sm text-muted-foreground">
+        <div className="border-border bg-card/50 rounded-xl border p-6 text-center">
+          <p className="text-muted-foreground text-sm">
             {t('personalize.noPreview')}
           </p>
         </div>
@@ -304,37 +312,47 @@ export function Step3Personalize({
             return (
               <div
                 key={placeholder}
-                className="rounded-xl border border-border bg-card/50 p-4"
+                className="border-border bg-card/50 rounded-xl border p-4"
               >
                 <div className="mb-3 flex items-center gap-2">
-                  <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-mono font-medium text-primary">
+                  <span className="bg-primary/10 text-primary inline-flex items-center rounded-md px-2 py-0.5 font-mono text-xs font-medium">
                     {placeholder}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label={t('personalize.type')} labelClassName="text-xs text-muted-foreground">
+                  <Field
+                    label={t('personalize.type')}
+                    labelClassName="text-xs text-muted-foreground"
+                  >
                     {(control) => (
-                    <Select
-                      value={mapping.type}
-                      onValueChange={(val) =>
-                        updateVariable(key, {
-                          type: val as VariableType,
-                          value: '',
-                        })
-                      }
-                    >
-                      <SelectTrigger {...control} className="w-full bg-muted text-foreground">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="border-border bg-popover">
-                        <SelectItem value="static">{t('personalize.typeStatic')}</SelectItem>
-                        <SelectItem value="field">{t('personalize.typeContact')}</SelectItem>
-                        <SelectItem value="custom_field">
-                          {t('personalize.typeCustom')}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
+                      <Select
+                        value={mapping.type}
+                        onValueChange={(val) =>
+                          updateVariable(key, {
+                            type: val as VariableType,
+                            value: '',
+                          })
+                        }
+                      >
+                        <SelectTrigger
+                          {...control}
+                          className="bg-muted text-foreground w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="border-border bg-popover">
+                          <SelectItem value="static">
+                            {t('personalize.typeStatic')}
+                          </SelectItem>
+                          <SelectItem value="field">
+                            {t('personalize.typeContact')}
+                          </SelectItem>
+                          <SelectItem value="custom_field">
+                            {t('personalize.typeCustom')}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
                     )}
                   </Field>
 
@@ -350,61 +368,70 @@ export function Step3Personalize({
                     required
                   >
                     {(control) =>
-                    mapping.type === 'static' ? (
-                      <Input
-                        {...control}
-                        value={mapping.value}
-                        onChange={(e) =>
-                          updateVariable(key, { value: e.target.value })
-                        }
-                        placeholder={t('personalize.enterValue')}
-                        className="bg-muted text-foreground placeholder:text-muted-foreground"
-                      />
-                    ) : mapping.type === 'field' ? (
-                      <Select
-                        value={mapping.value || undefined}
-                        onValueChange={(val) =>
-                          updateVariable(key, { value: val || '' })
-                        }
-                      >
-                        <SelectTrigger {...control} className="w-full bg-muted text-foreground">
-                          <SelectValue placeholder={t('personalize.selectContactField')} />
-                        </SelectTrigger>
-                        <SelectContent className="border-border bg-popover">
-                          {contactFields.map((field) => (
-                            <SelectItem key={field.value} value={field.value}>
-                              {t(`personalize.fieldMap.${field.labelKey}`)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <Select
-                        value={mapping.value || undefined}
-                        onValueChange={(val) =>
-                          updateVariable(key, { value: val || '' })
-                        }
-                      >
-                        <SelectTrigger {...control} className="w-full bg-muted text-foreground">
-                          <SelectValue
-                            placeholder={
-                              loadingFields
-                                ? t('personalize.loading')
-                                : customFields.length === 0
-                                  ? t('personalize.noCustomFields')
-                                  : t('personalize.selectCustomField')
-                            }
-                          />
-                        </SelectTrigger>
-                        <SelectContent className="border-border bg-popover">
-                          {customFields.map((f) => (
-                            <SelectItem key={f.id} value={f.id}>
-                              {f.field_name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
+                      mapping.type === 'static' ? (
+                        <Input
+                          {...control}
+                          value={mapping.value}
+                          onChange={(e) =>
+                            updateVariable(key, { value: e.target.value })
+                          }
+                          placeholder={t('personalize.enterValue')}
+                          className="bg-muted text-foreground placeholder:text-muted-foreground"
+                        />
+                      ) : mapping.type === 'field' ? (
+                        <Select
+                          value={mapping.value || undefined}
+                          onValueChange={(val) =>
+                            updateVariable(key, { value: val || '' })
+                          }
+                        >
+                          <SelectTrigger
+                            {...control}
+                            className="bg-muted text-foreground w-full"
+                          >
+                            <SelectValue
+                              placeholder={t('personalize.selectContactField')}
+                            />
+                          </SelectTrigger>
+                          <SelectContent className="border-border bg-popover">
+                            {contactFields.map((field) => (
+                              <SelectItem key={field.value} value={field.value}>
+                                {t(`personalize.fieldMap.${field.labelKey}`)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <Select
+                          value={mapping.value || undefined}
+                          onValueChange={(val) =>
+                            updateVariable(key, { value: val || '' })
+                          }
+                        >
+                          <SelectTrigger
+                            {...control}
+                            className="bg-muted text-foreground w-full"
+                          >
+                            <SelectValue
+                              placeholder={
+                                loadingFields
+                                  ? t('personalize.loading')
+                                  : customFields.length === 0
+                                    ? t('personalize.noCustomFields')
+                                    : t('personalize.selectCustomField')
+                              }
+                            />
+                          </SelectTrigger>
+                          <SelectContent className="border-border bg-popover">
+                            {customFields.map((f) => (
+                              <SelectItem key={f.id} value={f.id}>
+                                {f.field_name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )
+                    }
                   </Field>
                 </div>
               </div>
@@ -415,18 +442,22 @@ export function Step3Personalize({
 
       {/* Live Preview — rendered as a WhatsApp-style bubble so the user
           sees approximately what the recipient will see. */}
-      <div className="rounded-xl border border-border bg-card/50 p-4">
+      <div className="border-border bg-card/50 rounded-xl border p-4">
         <div className="mb-3 flex items-center gap-2">
-          <Eye className="h-4 w-4 text-primary" />
-          <p className="text-sm font-medium text-foreground">{t('personalize.preview')}</p>
-          <span className="text-xs text-muted-foreground">({previewLabel})</span>
+          <Eye className="text-primary h-4 w-4" />
+          <p className="text-foreground text-sm font-medium">
+            {t('personalize.preview')}
+          </p>
+          <span className="text-muted-foreground text-xs">
+            ({previewLabel})
+          </span>
           {loadingPreview && (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+            <Loader2 className="text-primary h-3.5 w-3.5 animate-spin" />
           )}
         </div>
-        <div className="rounded-lg bg-muted p-3">
-          <div className="ml-auto max-w-[85%] rounded-lg bg-primary/15 px-3 py-2 shadow-sm">
-            <p className="whitespace-pre-wrap break-words text-sm text-foreground">
+        <div className="bg-muted rounded-lg p-3">
+          <div className="bg-primary/15 ml-auto max-w-[85%] rounded-lg px-3 py-2 shadow-sm">
+            <p className="text-foreground text-sm break-words whitespace-pre-wrap">
               {previewText}
             </p>
           </div>
@@ -434,15 +465,20 @@ export function Step3Personalize({
       </div>
 
       {unmappedKeys.length > 0 && (
-        <div role="status" className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+        <div
+          role="status"
+          className="border-warning/30 bg-warning/10 text-warning rounded-md border px-3 py-2 text-xs"
+        >
           {t.rich('personalize.mapMissing', {
             keys: unmappedKeys.join(', '),
-            code: (chunks) => <span className="font-mono font-semibold">{chunks}</span>,
+            code: (chunks) => (
+              <span className="font-mono font-semibold">{chunks}</span>
+            ),
           })}
         </div>
       )}
 
-      <div className="flex items-center justify-between border-t border-border pt-4">
+      <div className="border-border flex items-center justify-between border-t pt-4">
         <Button
           variant="outline"
           onClick={onBack}

@@ -15,6 +15,7 @@ import {
 } from '@/lib/quotes/money';
 import { matchesProduct } from '@/lib/quotes/search';
 import type { Product } from '@/lib/quotes/types';
+import { mediaSrc } from '@/lib/storage/media-ref';
 import { cn } from '@/lib/utils';
 import type { BuilderLine } from './line-model';
 
@@ -180,8 +181,9 @@ export function QuoteProductPicker({
                   {product.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={product.image_url}
+                      src={mediaSrc(product.image_url)}
                       alt=""
+                      loading="lazy"
                       className="size-full object-cover"
                     />
                   ) : (

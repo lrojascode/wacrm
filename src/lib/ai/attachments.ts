@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { findStoredMedia, storedMediaUrl } from '@/lib/storage/inbound-media';
+import { signMedia } from '@/lib/storage/media-access';
+import { mediaRef } from '@/lib/storage/media-ref';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { getMediaUrl } from '@/lib/whatsapp/meta-api';
 import { metaMediaUrl } from '@/lib/whatsapp/meta-media-url';
@@ -105,30 +107,23 @@ async function readAccountStorage(
   accountId: string,
   signal: AbortSignal
 ): Promise<Buffer | null> {
-  const configured = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!configured) return null;
-
-  const base = new URL(configured);
-  const url = new URL(rawUrl);
-  if (url.origin !== base.origin || url.username || url.password) return null;
-
-  const prefix = `${base.pathname.replace(/\/$/, '')}/storage/v1/object/public/chat-media/`;
-  if (!url.pathname.startsWith(prefix)) return null;
-  const [account, file, extra] = url.pathname
-    .slice(prefix.length)
-    .split('/')
-    .map(decodeURIComponent);
-  if (
-    account !== `account-${accountId}` ||
-    !file ||
-    extra !== undefined ||
-    /[/\\]/.test(file)
-  ) {
+  const ref = mediaRef(rawUrl);
+  if (ref?.bucket !== 'chat-media') return null;
+  const [account, file, extra] = ref.path.split('/');
+  if (account !== `account-${accountId}` || !file || extra !== undefined) {
     return null;
   }
-  url.search = '';
-  url.hash = '';
-  return readBoundedBytes(url, signal);
+  // Signing takes no signal, and it must not outlast the deadline.
+  const signed = await Promise.race([signMedia(ref, 60), aborted(signal)]);
+  return signed ? readBoundedBytes(new URL(signed), signal) : null;
+}
+
+function aborted(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    const stop = () => reject(signal.reason);
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
+  });
 }
 
 async function readBoundedBytes(

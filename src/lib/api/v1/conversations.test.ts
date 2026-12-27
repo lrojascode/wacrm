@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { Conversation, Message } from '@/types';
 import { serializeConversation, serializeMessage } from './conversations';
 
@@ -26,10 +26,14 @@ describe('serializeConversation', () => {
     const out = serializeConversation(conv);
     expect(out).not.toHaveProperty('user_id');
     expect(out).not.toHaveProperty('account_id');
-    expect(out.contact?.tags).toEqual([{ id: 't1', name: 'vip', color: '#fff' }]);
+    expect(out.contact?.tags).toEqual([
+      { id: 't1', name: 'vip', color: '#fff' },
+    ]);
     expect(out.unread_count).toBe(2);
   });
 });
+
+const ORIGIN = 'https://app.test';
 
 describe('serializeMessage', () => {
   it('maps message_id → whatsapp_message_id and derives direction', () => {
@@ -43,12 +47,29 @@ describe('serializeMessage', () => {
       status: 'delivered',
       created_at: '2026-01-01T00:00:00Z',
     } as unknown as Message;
-    const outMsg = serializeMessage(inbound);
+    const outMsg = serializeMessage(inbound, ORIGIN);
     expect(outMsg.direction).toBe('inbound');
     expect(outMsg.whatsapp_message_id).toBe('wamid.123');
     expect(outMsg).not.toHaveProperty('message_id');
 
     const agent = { ...inbound, sender_type: 'agent' } as unknown as Message;
-    expect(serializeMessage(agent).direction).toBe('outbound');
+    expect(serializeMessage(agent, ORIGIN).direction).toBe('outbound');
+  });
+
+  it('gives an own file as an absolute address of the public API', () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://files.test');
+    const url = (media_url: string) =>
+      serializeMessage({ media_url } as Message, ORIGIN).media_url;
+    expect(
+      url(
+        'https://files.test/storage/v1/object/public/chat-media/account-a/1%20a.pdf'
+      )
+    ).toBe(`${ORIGIN}/api/v1/media/chat-media/account-a/1%20a.pdf`);
+    for (const other of [
+      '/api/whatsapp/media/1200',
+      'https://example.com/file.pdf',
+    ])
+      expect(url(other)).toBe(other);
+    vi.unstubAllEnvs();
   });
 });

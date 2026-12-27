@@ -46,6 +46,8 @@ export interface RouteCase {
   access: Access;
   /** Petición válida. Sin ella, la ruta no recibe nada. */
   call?: BuildCall;
+  /** Respuesta a lo propio, si no es 2xx. */
+  ownStatus?: number;
   /** Respuesta a un recurso de otra empresa; 404 si no se indica. */
   foreign?: number;
   /** Otras formas de nombrar un recurso ajeno en la misma ruta. */
@@ -117,6 +119,12 @@ const claimedBy = async (
   fields: Record<string, unknown> = {}
 ) =>
   (await other.claimedCall({ answered_by: own.userId('agent'), ...fields })).id;
+
+/** El archivo de una empresa, como lo nombra la dirección de las rutas. */
+const file: BuildCall = async (_own, other) => {
+  const [bucket, ...path] = (await other.file()).split('/');
+  return { params: { bucket, path: path.join('/') } };
+};
 
 const tagging: Pick<RouteCase, 'access' | 'call' | 'alsoForeign'> = {
   access: agent,
@@ -1017,6 +1025,14 @@ export const ROUTES: Record<string, RouteCase> = {
     call: () => ({ params: { size: '192' } }),
   },
 
+  // --- Archivos del chat
+  'media/[bucket]/[...path]#GET': {
+    access: viewer,
+    call: file,
+    ownStatus: 302,
+  },
+  'media/[bucket]/[...path]#HEAD': { access: viewer, call: file },
+
   // --- WhatsApp
   'whatsapp/broadcast#POST': {
     access: admin,
@@ -1191,6 +1207,11 @@ export const ROUTES: Record<string, RouteCase> = {
   },
 
   // --- API pública
+  'v1/media/[bucket]/[...path]#GET': {
+    access: { scope: 'messages:read' },
+    call: file,
+    ownStatus: 302,
+  },
   'v1/me#GET': { access: { scope: null } },
   'v1/messages#POST': {
     access: { scope: 'messages:send' },

@@ -1,15 +1,15 @@
-"use client";
+'use client';
 
-import { Download } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
-import { useBackToClose } from "@/lib/inbox/back-layers";
+import { Download } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { Button } from '@/components/ui/button';
+import { useBackToClose } from '@/lib/inbox/back-layers';
 import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from '@/components/ui/dialog';
 
 interface ImageLightboxProps {
   open: boolean;
@@ -23,26 +23,16 @@ interface ImageLightboxProps {
  * Turns a media URL into one the browser will actually save to disk.
  *
  * Two cases, and they behave differently:
- *  - Our own `/api/whatsapp/media/...` proxy is same-origin, so the plain
- *    `download` attribute is honoured (and the route already sends a
+ *  - Our own `/api/whatsapp/media/...` proxy answers the file itself, so the
+ *    plain `download` attribute is honoured (and the route already sends a
  *    `Content-Disposition` filename).
- *  - Supabase Storage public URLs are cross-origin, where browsers *ignore*
- *    `download` and just navigate to the image instead. Storage accepts a
- *    `?download=` param that makes it reply with `attachment`, which is the
- *    only thing that works there.
+ *  - `/api/media/...` redirects to Storage, another origin, where browsers
+ *    *ignore* `download` and just navigate to the image instead. `?download=`
+ *    makes Storage reply with `attachment`, the only thing that works there.
  */
 function toDownloadUrl(url: string): string {
-  if (url.startsWith("/")) return url;
-  try {
-    const parsed = new URL(url);
-    if (!parsed.pathname.includes("/storage/v1/object/")) return url;
-    const filename = parsed.pathname.split("/").pop() || "image";
-    parsed.searchParams.set("download", filename);
-    return parsed.toString();
-  } catch {
-    // Not a parseable absolute URL — leave it alone rather than mangle it.
-    return url;
-  }
+  if (!url.startsWith('/api/media/')) return url;
+  return `${url}?download=${url.split('/').pop()}`;
 }
 
 export function ImageLightbox({
@@ -51,7 +41,7 @@ export function ImageLightbox({
   url,
   alt,
 }: ImageLightboxProps) {
-  const t = useTranslations("Inbox.bubble");
+  const t = useTranslations('Inbox.bubble');
   useBackToClose(open, () => onOpenChange(false));
 
   return (
@@ -86,10 +76,10 @@ export function ImageLightbox({
             }
           >
             <Download className="size-4" />
-            {t("download")}
+            {t('download')}
           </Button>
           <DialogClose render={<Button variant="secondary" size="sm" />}>
-            {t("close")}
+            {t('close')}
           </DialogClose>
         </div>
       </DialogContent>

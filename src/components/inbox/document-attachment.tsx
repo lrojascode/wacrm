@@ -6,6 +6,7 @@ import { FileText, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useBackToClose } from '@/lib/inbox/back-layers';
+import { mediaPath, mediaRef } from '@/lib/storage/media-ref';
 import {
   Dialog,
   DialogClose,
@@ -39,32 +40,15 @@ const PdfPages = dynamic(
 
 type DocumentKind = 'pdf' | 'link' | 'unknown';
 
-function storageAttachment(url: string): URL | null {
-  try {
-    const parsed = new URL(url);
-    const projectUrl = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || '');
-    if (
-      parsed.origin === projectUrl.origin &&
-      parsed.pathname.startsWith('/storage/v1/object/public/chat-media/')
-    ) {
-      return parsed;
-    }
-  } catch {
-    // A relative/invalid URL is not a URL from this project's bucket.
-  }
-  return null;
-}
-
 function classifyDocument(url: string, label: string): DocumentKind {
   if (url.startsWith('/api/whatsapp/media/')) {
     return /\.pdf$/i.test(label.trim()) ? 'pdf' : 'unknown';
   }
 
-  const storage = storageAttachment(url);
-  if (!storage) return 'link';
-  if (/\.pdf$/i.test(storage.pathname) || /\.pdf$/i.test(label.trim()))
-    return 'pdf';
-  return /\.[a-z\d]{1,10}$/i.test(storage.pathname) ? 'link' : 'unknown';
+  const stored = mediaRef(url);
+  if (!stored) return 'link';
+  if (/\.pdf$/i.test(stored.path) || /\.pdf$/i.test(label.trim())) return 'pdf';
+  return /\.[a-z\d]{1,10}$/i.test(stored.path) ? 'link' : 'unknown';
 }
 
 function useDocumentKind(url: string, label: string, onFail: () => void) {
@@ -161,8 +145,10 @@ export function DocumentAttachment({
     );
   }
 
-  const downloadUrl = storageAttachment(url);
-  if (downloadUrl) downloadUrl.searchParams.set('download', label);
+  const stored = mediaRef(url);
+  const downloadUrl = stored
+    ? `${mediaPath(stored.bucket, stored.path)}?download=${encodeURIComponent(label)}`
+    : url;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -184,7 +170,7 @@ export function DocumentAttachment({
           <div className="flex shrink-0 gap-1">
             <a
               className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-              href={downloadUrl?.toString() || url}
+              href={downloadUrl}
               download
               rel="noopener"
             >

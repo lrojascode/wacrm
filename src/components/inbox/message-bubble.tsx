@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { mediaSrc } from '@/lib/storage/media-ref';
 import { cn } from '@/lib/utils';
 import type { Message, MessageReaction } from '@/types';
 import type { ConversationAd } from '@/lib/attribution/conversation-ads';
@@ -272,7 +273,7 @@ function MessageContent({
         <div className="flex w-fit max-w-60 flex-col">
           {message.media_url ? (
             <MediaImage
-              url={message.media_url}
+              url={mediaSrc(message.media_url)}
               alt={message.content_text || t('photo')}
             />
           ) : (
@@ -294,7 +295,7 @@ function MessageContent({
       return (
         <div className="flex w-fit max-w-60 flex-col">
           {message.media_url ? (
-            <Playable url={message.media_url} kind="video" />
+            <Playable url={mediaSrc(message.media_url)} kind="video" />
           ) : (
             <MediaUnavailable label={t('video')} t={t} />
           )}
@@ -314,7 +315,7 @@ function MessageContent({
       return (
         <div>
           {message.media_url ? (
-            <Playable url={message.media_url} kind="audio" />
+            <Playable url={mediaSrc(message.media_url)} kind="audio" />
           ) : (
             <MediaUnavailable label={t('audio')} t={t} />
           )}
@@ -332,7 +333,7 @@ function MessageContent({
       }
       return (
         <DocumentAttachment
-          url={message.media_url}
+          url={mediaSrc(message.media_url)}
           label={message.content_text || t('document')}
         />
       );

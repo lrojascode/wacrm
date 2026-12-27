@@ -31,6 +31,7 @@ import {
   MAX_UNIT,
 } from '@/lib/quotes/limits';
 import type { Product } from '@/lib/quotes/types';
+import { mediaSrc } from '@/lib/storage/media-ref';
 
 const BUCKET = 'chat-media';
 const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
@@ -293,7 +294,11 @@ function ProductForm({
             <div className="bg-muted flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md">
               {imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={imageUrl} alt="" className="size-full object-cover" />
+                <img
+                  src={mediaSrc(imageUrl)}
+                  alt=""
+                  className="size-full object-cover"
+                />
               ) : (
                 <Package className="text-muted-foreground size-5" aria-hidden />
               )}

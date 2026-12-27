@@ -243,6 +243,25 @@ Paginated. Each message includes its `direction` (`inbound` /
 `content_*`. The conversation is verified to belong to your account
 first (`404` otherwise).
 
+`media_url` is either a link you or a tracked ad already had, a path under
+`/api/whatsapp/media/` (files customers send; it needs a dashboard session, not
+a key), or, for the files of your team, an address of the next endpoint.
+
+### `GET /api/v1/media/{bucket}/{path}`
+
+Download a file of your account. Scope: `messages:read`. Use the `media_url`
+exactly as a message carries it. The answer is a `302` to a temporary link on
+another domain: follow it **without** sending your API key there. `404` if the
+file is not yours or does not exist; `503` if storage cannot answer.
+
+```bash
+curl -L -o file.pdf "$MEDIA_URL" \
+  -H "Authorization: Bearer wacrm_live_xxx"
+```
+
+`curl -L` drops the `Authorization` header when the redirect changes host. With
+another client, check that yours does the same.
+
 ### `POST /api/v1/broadcasts`
 
 Launch a template broadcast to a list of recipients. Scope:

@@ -31,21 +31,42 @@ export async function ownsMedia(
   return data !== null;
 }
 
+// The client puts the path in a URL as it comes.
+const inUrl = (path: string) => path.replace(/[%?# ]/g, encodeURIComponent);
+
 /** Null when the object does not exist. Throws MediaUnavailableError if Storage fails. */
+async function fromStorage<T>(
+  request: PromiseLike<{ data: T | null; error: unknown }>
+): Promise<T | null> {
+  const { data, error } = await Promise.resolve(request).catch(
+    (cause: unknown) => ({ data: null, error: cause })
+  );
+  if (data) return data;
+  const failure = error as { status?: number; statusCode?: string } | null;
+  if (failure?.status === 404 || failure?.statusCode === '404') return null;
+  throw new MediaUnavailableError();
+}
+
+/** A temporary address of the object; null when it does not exist. */
 export async function signMedia(
   ref: MediaRef,
   seconds: number
 ): Promise<string | null> {
-  // The client puts the path in a URL as it comes.
-  const path = ref.path.replace(/[%?# ]/g, encodeURIComponent);
-  const { data, error } = await supabaseAdmin()
-    .storage.from(ref.bucket)
-    .createSignedUrl(path, seconds)
-    .catch((cause: unknown) => ({ data: null, error: cause }));
-  if (data) return data.signedUrl;
-  const failure = error as { status?: number; statusCode?: string } | null;
-  if (failure?.status === 404 || failure?.statusCode === '404') return null;
-  throw new MediaUnavailableError();
+  const data = await fromStorage(
+    supabaseAdmin()
+      .storage.from(ref.bucket)
+      .createSignedUrl(inUrl(ref.path), seconds)
+  );
+  return data?.signedUrl ?? null;
+}
+
+/** Type and size of the object; null when it does not exist. */
+export async function mediaInfo(
+  ref: MediaRef
+): Promise<{ contentType?: string; size?: number } | null> {
+  return fromStorage(
+    supabaseAdmin().storage.from(ref.bucket).info(inUrl(ref.path))
+  );
 }
 
 const MAX_LINKS = 500;

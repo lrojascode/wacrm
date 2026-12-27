@@ -55,6 +55,7 @@ import {
   type QuickReplyAttachmentKind,
 } from '@/lib/quick-replies/attachment';
 import { shrinkImage } from '@/lib/media/shrink-image';
+import { mediaSrc } from '@/lib/storage/media-ref';
 import {
   deleteAccountMedia,
   libraryMediaUrl,
@@ -630,7 +631,8 @@ function AttachmentField({
 }) {
   const t = useTranslations('Settings.quickReplies');
   const url =
-    attachment && libraryMediaUrl(QUICK_REPLY_MEDIA_BUCKET, attachment.path);
+    attachment &&
+    mediaSrc(libraryMediaUrl(QUICK_REPLY_MEDIA_BUCKET, attachment.path));
   return (
     <div className="space-y-2">
       <div>

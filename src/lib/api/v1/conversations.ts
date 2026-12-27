@@ -8,6 +8,7 @@
 // endpoint's response vocabulary.
 // ============================================================
 
+import { mediaPath, mediaRef } from '@/lib/storage/media-ref';
 import type { Conversation, Message } from '@/types';
 
 export interface ApiConversation {
@@ -67,7 +68,8 @@ export function serializeConversation(conv: Conversation): ApiConversation {
       ? {
           id: c.id,
           phone: c.phone,
-          whatsapp_user_id: (c as { wa_user_id?: string | null }).wa_user_id ?? null,
+          whatsapp_user_id:
+            (c as { wa_user_id?: string | null }).wa_user_id ?? null,
           name: c.name ?? null,
           email: c.email ?? null,
           company: c.company ?? null,
@@ -81,8 +83,15 @@ export function serializeConversation(conv: Conversation): ApiConversation {
   };
 }
 
+/** A file of ours is read through the API, with the key. */
+function publicMediaUrl(url: string, origin: string): string {
+  const ref = mediaRef(url);
+  if (!ref) return url;
+  return `${origin}${mediaPath(ref.bucket, ref.path).replace('/api/', '/api/v1/')}`;
+}
+
 /** Project a `messages` row into the public shape. */
-export function serializeMessage(m: Message): ApiMessage {
+export function serializeMessage(m: Message, origin: string): ApiMessage {
   return {
     id: m.id,
     conversation_id: m.conversation_id,
@@ -91,7 +100,7 @@ export function serializeMessage(m: Message): ApiMessage {
     sender_type: m.sender_type,
     content_type: m.content_type,
     content_text: m.content_text ?? null,
-    media_url: m.media_url ?? null,
+    media_url: m.media_url ? publicMediaUrl(m.media_url, origin) : null,
     template_name: m.template_name ?? null,
     whatsapp_message_id: m.message_id ?? null,
     status: m.status,

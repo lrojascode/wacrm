@@ -13,8 +13,12 @@ const copy = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/storage/inbound-media', () => copy);
 
+const signMedia = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/storage/media-access', () => ({ signMedia }));
+
 const SUPABASE = 'https://project.supabase.co';
 const PDF_URL = `${SUPABASE}/storage/v1/object/public/chat-media/account-acme/123-file.pdf`;
+const SIGNED = `${SUPABASE}/storage/v1/object/sign/x?token=t`;
 const PNG = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01);
 
 function createDb(): SupabaseClient {
@@ -37,6 +41,7 @@ beforeEach(() => {
   getMediaUrl.mockReset();
   copy.findStoredMedia.mockReset().mockResolvedValue(null);
   copy.storedMediaUrl.mockReset();
+  signMedia.mockReset().mockResolvedValue(SIGNED);
 });
 
 afterEach(() => {
@@ -86,8 +91,12 @@ describe('resolveAiAttachment', () => {
       content_text: 'receipt.pdf',
     });
 
+    expect(signMedia).toHaveBeenCalledWith(
+      { bucket: 'chat-media', path: 'account-acme/123-file.pdf' },
+      60
+    );
     expect(fetch).toHaveBeenCalledWith(
-      new URL(PDF_URL),
+      new URL(SIGNED),
       expect.objectContaining({ redirect: 'error' })
     );
     expect(result).toMatchObject({
@@ -110,9 +119,37 @@ describe('resolveAiAttachment', () => {
           media_url,
         })
       ).toBeNull();
+      expect(signMedia).not.toHaveBeenCalled();
       expect(fetch).not.toHaveBeenCalled();
     }
   );
+
+  it.each([
+    ['is missing', () => signMedia.mockResolvedValue(null)],
+    ['cannot be signed', () => signMedia.mockRejectedValue(new Error('down'))],
+  ])('leaves out a file that %s', async (_label, broken) => {
+    broken();
+    expect(
+      await resolveAiAttachment(createDb(), 'acme', {
+        content_type: 'document',
+        media_url: PDF_URL,
+      })
+    ).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not wait for a signature past its deadline', async () => {
+    signMedia.mockReturnValue(new Promise(() => {}));
+    const deadline = new AbortController();
+    const result = resolveAiAttachment(
+      createDb(),
+      'acme',
+      { content_type: 'document', media_url: PDF_URL },
+      deadline.signal
+    );
+    deadline.abort();
+    expect(await result).toBeNull();
+  });
 
   it('rejects a Meta media lookup pointing outside the Meta CDN', async () => {
     getMediaUrl.mockResolvedValue({

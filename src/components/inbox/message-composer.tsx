@@ -68,6 +68,7 @@ import {
 } from '@/lib/storage/upload-media';
 import { createClient } from '@/lib/supabase/client';
 import { shrinkImage } from '@/lib/media/shrink-image';
+import { mediaSrc } from '@/lib/storage/media-ref';
 import { ReplyQuote } from './reply-quote';
 import { useTranslations } from 'next-intl';
 import { useRouteError } from '@/lib/i18n/use-route-error';
@@ -1816,20 +1817,20 @@ function MediaDraftPreview({
           {draft.kind === 'image' && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={draft.mediaUrl}
+              src={mediaSrc(draft.mediaUrl)}
               alt={draft.filename}
               className="max-h-40 rounded-lg object-cover"
             />
           )}
           {draft.kind === 'video' && (
             <video
-              src={draft.mediaUrl}
+              src={mediaSrc(draft.mediaUrl)}
               controls
               className="max-h-40 rounded-lg"
             />
           )}
           {draft.kind === 'audio' && (
-            <audio src={draft.mediaUrl} controls className="w-full" />
+            <audio src={mediaSrc(draft.mediaUrl)} controls className="w-full" />
           )}
           {draft.kind === 'document' && (
             <div className="text-foreground flex items-center gap-2 text-sm">

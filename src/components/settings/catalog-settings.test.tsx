@@ -111,3 +111,21 @@ it('exportar descarga un CSV con los encabezados fijos', () => {
   expect(String(content)).toContain('"Polo básico M"');
   expect(String(content)).toContain('"39.90"');
 });
+
+it('pide la foto propia con sesión, sin cargar las que no se ven', () => {
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://files.test');
+  products.list = [
+    product('p1', 'Polo', {
+      image_url:
+        'https://files.test/storage/v1/object/public/chat-media/account-a1/p.png',
+    }),
+  ];
+  const { container } = renderEs(<CatalogSettings />);
+  const photo = container.querySelector('img')!;
+  expect(photo).toHaveAttribute(
+    'src',
+    '/api/media/chat-media/account-a1/p.png'
+  );
+  expect(photo).toHaveAttribute('loading', 'lazy');
+  vi.unstubAllEnvs();
+});

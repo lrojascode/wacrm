@@ -1,7 +1,7 @@
-import type { NextConfig } from "next";
-import createNextIntlPlugin from "next-intl/plugin";
+import type { NextConfig } from 'next';
+import createNextIntlPlugin from 'next-intl/plugin';
 
-const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
+const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 /**
  * Orígenes de Supabase permitidos para XHR, WebSocket y media.
@@ -28,19 +28,19 @@ function supabaseOrigins(): string[] {
     // Sin la variable no se puede derivar nada. Se cae al comodín de
     // Supabase gestionado, que es el caso mayoritario, en vez de
     // emitir una política que bloquearía todo.
-    return ["https://*.supabase.co", "wss://*.supabase.co"];
+    return ['https://*.supabase.co', 'wss://*.supabase.co'];
   }
   try {
     const { protocol, host } = new URL(raw);
-    const ws = protocol === "https:" ? "wss:" : "ws:";
+    const ws = protocol === 'https:' ? 'wss:' : 'ws:';
     return [`${protocol}//${host}`, `${ws}//${host}`];
   } catch {
-    return ["https://*.supabase.co", "wss://*.supabase.co"];
+    return ['https://*.supabase.co', 'wss://*.supabase.co'];
   }
 }
 
 const SUPABASE_ORIGINS = supabaseOrigins();
-const IS_DEV = process.env.NODE_ENV === "development";
+const IS_DEV = process.env.NODE_ENV === 'development';
 
 /**
  * Baseline security headers applied to every response.
@@ -64,21 +64,21 @@ const IS_DEV = process.env.NODE_ENV === "development";
  */
 const SECURITY_HEADERS = [
   {
-    key: "Strict-Transport-Security",
-    value: "max-age=63072000; includeSubDomains; preload",
+    key: 'Strict-Transport-Security',
+    value: 'max-age=63072000; includeSubDomains; preload',
   },
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   {
     // El micrófono se permite para el propio origen (`self`) porque el
     // compositor del inbox graba notas de voz con MediaRecorder. Lo
     // demás sigue denegado.
-    key: "Permissions-Policy",
-    value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(self), geolocation=(), payment=(), usb=()',
   },
   {
-    key: "Content-Security-Policy",
+    key: 'Content-Security-Policy',
     value: [
       "default-src 'self'",
       // `unsafe-inline` sigue aquí porque Next inyecta su propio script
@@ -101,7 +101,7 @@ const SECURITY_HEADERS = [
       // Opus de las notas de voz (/opus/encoderWorker.min.js). Sin él,
       // en producción la grabación no arranca y el navegador no avisa
       // de nada; en desarrollo lo tapaba `unsafe-eval`.
-      `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${IS_DEV ? " 'unsafe-eval'" : ""}`,
+      `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${IS_DEV ? " 'unsafe-eval'" : ''}`,
       // Tailwind y los atributos `style` en línea de 25 componentes,
       // más los que genera Recharts al dibujar.
       "style-src 'self' 'unsafe-inline'",
@@ -116,7 +116,7 @@ const SECURITY_HEADERS = [
       "font-src 'self' data:",
       // REST + realtime. Las llamadas a la API de Meta salen del
       // servidor, así que graph.facebook.com no pinta nada aquí.
-      `connect-src 'self' ${SUPABASE_ORIGINS.join(" ")}`,
+      `connect-src 'self' ${SUPABASE_ORIGINS.join(' ')}`,
       // No usamos <object>, <embed> ni <applet>. `default-src 'self'`
       // los permitiría del propio origen; 'none' cierra del todo una
       // vía clásica de inyección.
@@ -124,13 +124,13 @@ const SECURITY_HEADERS = [
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
-    ].join("; "),
+    ].join('; '),
   },
 ] as const;
 
 const nextConfig: NextConfig = {
   // The development toolbar otherwise covers the mobile composer during E2E.
-  ...(process.env.E2E_PROVIDER_MOCKS === "1"
+  ...(process.env.E2E_PROVIDER_MOCKS === '1'
     ? { devIndicators: false as const }
     : {}),
   /**
@@ -149,13 +149,13 @@ const nextConfig: NextConfig = {
    * has no effect on a production build.
    */
   allowedDevOrigins: [
-    "*.ngrok-free.app",
-    "*.ngrok.app",
-    "*.ngrok.io",
-    "*.trycloudflare.com",
-    "*.loca.lt",
+    '*.ngrok-free.app',
+    '*.ngrok.app',
+    '*.ngrok.io',
+    '*.trycloudflare.com',
+    '*.loca.lt',
     ...(process.env.ALLOWED_DEV_ORIGINS
-      ? process.env.ALLOWED_DEV_ORIGINS.split(",")
+      ? process.env.ALLOWED_DEV_ORIGINS.split(',')
           .map((origin) => origin.trim())
           .filter(Boolean)
       : []),
@@ -178,7 +178,9 @@ const nextConfig: NextConfig = {
    *     stale if we force immutable caching here; Next already emits
    *     the correct production headers for hashed assets.
    *   - /api/*          — no-store. API responses are per-user and
-   *     must never be shared across requests at the edge.
+   *     must never be shared across requests at the edge. The team's
+   *     files (/api/media, /api/v1/media) are the exception: their
+   *     route sets `private` itself, and no header here may replace it.
    *   - Everything else — public, brief s-maxage + generous
    *     stale-while-revalidate. The edge serves instantly from cache
    *     for the first 5 min, then returns cached content while
@@ -198,16 +200,16 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/api/:path*",
-        headers: [{ key: "Cache-Control", value: "no-store" }],
+        source: '/api/:path((?!media/|v1/media/).*)',
+        headers: [{ key: 'Cache-Control', value: 'no-store' }],
       },
       {
-        source: "/:path((?!_next/static|_next/image|api).*)",
+        source: '/:path((?!_next/static|_next/image|api).*)',
         headers: [
           {
-            key: "Cache-Control",
+            key: 'Cache-Control',
             value:
-              "public, max-age=0, s-maxage=300, stale-while-revalidate=86400",
+              'public, max-age=0, s-maxage=300, stale-while-revalidate=86400',
           },
         ],
       },
@@ -248,29 +250,33 @@ const nextConfig: NextConfig = {
         // Cache-Control with "no-cache, must-revalidate" on every page
         // unconditionally (`if (this.dev)`), which hides this rule and
         // makes it look like it never applied.
-        source:
-          "/:path((?!_next/|api/|login|signup|forgot-password).+)",
-        headers: [{ key: "Cache-Control", value: "private, no-store" }],
+        source: '/:path((?!_next/|api/|login|signup|forgot-password).+)',
+        headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
       },
       {
-        source: "/wacrm-sw.js",
-        headers: [{ key: "Cache-Control", value: "no-store" }],
+        source: '/wacrm-sw.js',
+        headers: [{ key: 'Cache-Control', value: 'no-store' }],
       },
       {
         // Security headers on every response, including /_next/static
         // assets (nosniff matters there) and /api/* (HSTS + referrer-
         // policy don't hurt).
-        source: "/:path*",
+        source: '/:path*',
         headers: [...SECURITY_HEADERS],
+      },
+      {
+        // The redirect to a file names no page of ours.
+        source: '/api/:path((?:v1/)?media/.*)',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
       },
       {
         // What customers send is inert. It goes here, after the rule
         // above, because a route handler cannot replace a header that
         // this file already set.
-        source: "/api/whatsapp/media/:id",
+        source: '/api/whatsapp/media/:id',
         headers: [
           {
-            key: "Content-Security-Policy",
+            key: 'Content-Security-Policy',
             value: "default-src 'none'; sandbox",
           },
         ],
