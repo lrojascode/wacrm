@@ -13,6 +13,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { MediaGone } from './media-gone';
+import { useMediaGone } from './use-media-gone';
 
 function PdfLoading() {
   const t = useTranslations('Inbox.bubble');
@@ -65,7 +67,7 @@ function classifyDocument(url: string, label: string): DocumentKind {
   return /\.[a-z\d]{1,10}$/i.test(storage.pathname) ? 'link' : 'unknown';
 }
 
-function useDocumentKind(url: string, label: string) {
+function useDocumentKind(url: string, label: string, onFail: () => void) {
   const hint = classifyDocument(url, label);
   const [metadata, setMetadata] = useState<{
     url: string;
@@ -87,6 +89,7 @@ function useDocumentKind(url: string, label: string) {
           .trim()
           .toLowerCase();
         if (!controller.signal.aborted) {
+          if (!response.ok) onFail();
           setMetadata({
             url,
             kind: response.ok && mime === 'application/pdf' ? 'pdf' : 'link',
@@ -98,7 +101,7 @@ function useDocumentKind(url: string, label: string) {
     };
     void check();
     return () => controller.abort();
-  }, [hint, url]);
+  }, [hint, url, onFail]);
 
   return hint === 'unknown' && metadata?.url === url ? metadata.kind : hint;
 }
@@ -117,7 +120,8 @@ export function DocumentAttachment({
   label: string;
 }) {
   const t = useTranslations('Inbox.bubble');
-  const kind = useDocumentKind(url, label);
+  const [gone, check] = useMediaGone(url);
+  const kind = useDocumentKind(url, label, check);
   const [open, setOpen] = useState(false);
   useBackToClose(open, () => setOpen(false));
   const file = (
@@ -129,6 +133,8 @@ export function DocumentAttachment({
       <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">{label}</span>
     </>
   );
+
+  if (gone) return <MediaGone state={gone} />;
 
   if (kind === 'unknown') {
     return (
@@ -189,7 +195,7 @@ export function DocumentAttachment({
             </DialogClose>
           </div>
         </div>
-        {open && <PdfPages key={url} url={url} />}
+        {open && <PdfPages key={url} url={url} onLoadFailed={check} />}
       </DialogContent>
     </Dialog>
   );

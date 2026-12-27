@@ -28,6 +28,8 @@ import { mediaLimitBytes, mediaStore, type MediaStore } from './media-store';
 /** Written by `queue_inbound_media` and `release_inbound_media` in migration 111. */
 export const SAVE_MEDIA_JOB = 'media.save';
 export const DELETE_INBOUND_MEDIA_JOB = 'media.delete';
+/** Written by `free_inbound_media` and `retry_inbound_media` in migration 115. */
+export const FREE_MEDIA_JOB = 'media.free';
 
 const MAX_BYTES = 100 * 1024 * 1024;
 const GIVE_UP_AFTER_MS = 8 * 24 * 60 * 60_000;
@@ -107,6 +109,8 @@ async function reserve(
   });
   if (error) throw error;
   if (data === 'ok') return true;
+  // Older files are being removed to make room: try again shortly.
+  if (data === 'wait') throw new Error('Media space is being freed');
   if (data === 'full') log.warn('media.full', { accountId, bytes });
   else if (data !== 'gone')
     throw new Error('Unexpected answer reserving media space');
@@ -206,6 +210,36 @@ registerHandler<{ message: string } | null>(
     const store = mediaStore();
     if (!store) throw new Error('Media store not configured');
     await store.delete(inboundPath(job.accountId, message), job.signal);
+  },
+  { concurrency: 4, perAccount: 2, maxAttempts: 12, backoffMs: BACKOFF_MS }
+);
+
+registerHandler<{ message: string } | null>(
+  FREE_MEDIA_JOB,
+  async (payload, job) => {
+    const message = payload?.message;
+    if (typeof message !== 'string' || !UUID.test(message))
+      throw new PermanentJobError('Invalid message id');
+    const db = supabaseAdmin();
+    const { data, error } = await db
+      .from('inbound_media')
+      .select('status')
+      .eq('message_id', message)
+      .eq('account_id', job.accountId)
+      .maybeSingle();
+    if (error) throw error;
+    if (data?.status !== 'releasing') return;
+    const store = mediaStore();
+    if (!store) throw new Error('Media store not configured');
+    // The object first: it takes up space until it is gone.
+    await store.delete(inboundPath(job.accountId, message), job.signal);
+    const released = await db
+      .from('inbound_media')
+      .update({ status: 'released', released_at: new Date().toISOString() })
+      .eq('message_id', message)
+      .eq('account_id', job.accountId)
+      .eq('status', 'releasing');
+    if (released.error) throw released.error;
   },
   { concurrency: 4, perAccount: 2, maxAttempts: 12, backoffMs: BACKOFF_MS }
 );

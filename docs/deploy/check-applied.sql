@@ -681,6 +681,11 @@ WITH checks AS (
     'supabase/migrations/114_media_exports.sql'
   UNION ALL
   SELECT
+    '115 media space',
+    to_regprocedure('public.free_inbound_media(uuid, bigint, boolean)') IS NOT NULL,
+    'supabase/migrations/115_media_space.sql'
+  UNION ALL
+  SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la
     -- aplicacion anterior siga usando esta base. MISSING aqui es normal
     -- durante la transicion y no debe serlo despues. Comprueba ausencias:

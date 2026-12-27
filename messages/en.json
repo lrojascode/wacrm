@@ -80,6 +80,8 @@
       "compat_bridge_open": "The access the previous version needs is still open: any member can read encrypted credentials. Once that installation is off, apply docs/deploy/wacrm-next-4-compat-close.sql.",
       "operations_alert": "The installation needs attention: {detail}",
       "ads_sync_stale": "Ads have not synced for more than 48 hours. Spend and ROI may be incomplete.",
+      "media_space_low": "Customer files use {detail}% of the space. Download them in Settings → Export data.",
+      "media_full": "Space has run out and new customer files are not being saved. Free some up in Settings → Export data.",
       "dismiss": "Hide notice"
     }
   },
@@ -744,6 +746,8 @@
       "video": "Video",
       "audio": "Audio",
       "unavailable": "{label} unavailable",
+      "mediaReleased": "File removed from the CRM to free up space",
+      "mediaNotSaved": "This file was not saved and WhatsApp has deleted it",
       "document": "Document",
       "pdfOpen": "Open {label} in the PDF viewer",
       "pdfLoading": "Loading PDF…",
@@ -3665,7 +3669,21 @@
       "notConfigured": "This installation has nowhere to keep files yet.",
       "loading": "Loading…",
       "loadFailed": "File usage could not be loaded.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "fullTitle": "When space runs out",
+      "release_exported": "Delete the ones you downloaded",
+      "release_exportedHint": "If there are none, new files are not saved and you are told.",
+      "release_oldest": "Always delete the oldest",
+      "release_oldestHint": "Including ones you have not downloaded.",
+      "stop": "Delete nothing",
+      "stopHint": "New files are not saved until there is space.",
+      "oldestTitle": "Delete files you have not downloaded?",
+      "oldestBody": "When space runs out, the oldest files will be deleted and cannot be recovered.",
+      "exportedSize": "{size} downloaded and still in the cloud",
+      "release": "Delete from the cloud",
+      "releaseBody": "They will no longer open in chats. Make sure you keep the ZIP files.",
+      "released": "The files are being deleted",
+      "cancel": "Cancel"
     },
     "export": {
       "title": "Export data",

@@ -11,6 +11,7 @@ const EXPECTED = [
   'loss.analysis',
   'loss.analysis.weekly',
   'media.delete',
+  'media.free',
   'media.save',
   'message.save',
   'storage.delete',

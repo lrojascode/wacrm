@@ -7,6 +7,20 @@ Cada propietario puede descargar los de su empresa desde **Ajustes → Exportar 
 de hasta 500 MB, con carpetas por mes y contacto y un índice (`indice.csv`) que se abre en Excel.
 Hasta descargar una parte, sus archivos están solo en R2: conviene hacerlo una vez al mes.
 
+## Cuando se llena el espacio
+
+Cada propietario elige en la misma pantalla qué pasa:
+
+| Opción (`accounts.media_when_full`) | Qué ocurre |
+|---|---|
+| Borrar los que ya descargaste (`release_exported`, por defecto) | Se retiran los confirmados más antiguos. Si no hay, los nuevos no se guardan y se avisa |
+| Borrar siempre los más antiguos (`release_oldest`) | También los que no se descargaron |
+| No borrar nada (`stop`) | Los nuevos no se guardan hasta que haya espacio |
+
+También puede borrar de la nube, cuando quiera, lo ya confirmado. Un archivo retirado solo está en los ZIP y
+copias que se hayan hecho. La tarea diaria repite los borrados que quedaron a medias y vuelve a intentar los
+archivos de menos de 7 días que no cupieron, si ya hay hueco.
+
 ## Copia automática a un disco o NAS
 
 Es para quien opera la instalación, no para cada empresa: la clave da acceso a los archivos de **todas**.
@@ -85,6 +99,7 @@ Con una empresa de 4 GB y una nueva ya son 5 GB. Desde la tercera, elige:
 
 - **Subir `MEDIA_LIMIT_GB`** 1 GB por empresa (recomendado). Lo que pase de los 10 GB gratuitos,
   respaldos incluidos, cuesta 0,0185 USD por GB y mes: diez empresas más serían unos 0,19 USD al mes.
-- **Bajar la parte de la empresa que ya estaba**, antes de que la llene. Bajarla no borra nada.
+- **Bajar la parte de la empresa que ya estaba**, antes de que la llene. Bajarla no borra nada en el
+  momento: con el siguiente archivo se aplica lo que esa empresa eligió para cuando se llena.
 
-Cada propietario ve y descarga solo lo suyo. El reparto solo lo cambia quien opera la instalación.
+Cada propietario ve, descarga y borra solo lo suyo, y elige su propia opción. El reparto solo lo cambia quien opera la instalación.

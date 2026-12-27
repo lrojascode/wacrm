@@ -80,6 +80,8 @@
       "compat_bridge_open": "Sigue abierto el acceso que necesita la versión anterior: cualquier miembro puede leer credenciales cifradas. Cuando esa instalación esté apagada, aplica docs/deploy/wacrm-next-4-compat-close.sql.",
       "operations_alert": "La instalación necesita atención: {detail}",
       "ads_sync_stale": "Los anuncios llevan más de 48 horas sin sincronizar. El gasto y el ROI pueden estar incompletos.",
+      "media_space_low": "Los archivos de clientes ocupan el {detail} % del espacio. Descárgalos en Ajustes → Exportar datos.",
+      "media_full": "No hay espacio y los archivos nuevos de tus clientes no se están guardando. Libéralo en Ajustes → Exportar datos.",
       "dismiss": "Ocultar aviso"
     }
   },
@@ -744,6 +746,8 @@
       "video": "Video",
       "audio": "Audio",
       "unavailable": "{label} no disponible",
+      "mediaReleased": "Archivo retirado del CRM para liberar espacio",
+      "mediaNotSaved": "Este archivo no se guardó y WhatsApp ya lo borró",
       "document": "Documento",
       "pdfOpen": "Abrir {label} en el visor de PDF",
       "pdfLoading": "Cargando PDF…",
@@ -3665,7 +3669,21 @@
       "notConfigured": "Esta instalación todavía no tiene dónde guardar los archivos.",
       "loading": "Cargando…",
       "loadFailed": "No se pudo cargar el uso de archivos.",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "fullTitle": "Cuando se llene el espacio",
+      "release_exported": "Borrar los que ya descargaste",
+      "release_exportedHint": "Si no hay ninguno, los nuevos no se guardan y te avisamos.",
+      "release_oldest": "Borrar siempre los más antiguos",
+      "release_oldestHint": "También los que no descargaste.",
+      "stop": "No borrar nada",
+      "stopHint": "Los archivos nuevos no se guardan hasta que haya espacio.",
+      "oldestTitle": "¿Borrar archivos sin descargar?",
+      "oldestBody": "Al llenarse el espacio se borrarán los más antiguos y no se podrán recuperar.",
+      "exportedSize": "{size} descargados y todavía en la nube",
+      "release": "Borrar de la nube",
+      "releaseBody": "Dejarán de verse en los chats. Asegúrate de conservar los ZIP.",
+      "released": "Se están borrando los archivos",
+      "cancel": "Cancelar"
     },
     "export": {
       "title": "Exportar datos",

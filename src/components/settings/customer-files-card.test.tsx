@@ -1,4 +1,10 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,6 +28,7 @@ const STATE = {
   exportable: { files: 2, bytes: 4_200_000_000 },
   exported: { files: 0, bytes: 0 },
   open: null,
+  whenFull: 'release_exported',
 };
 const PART = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -309,5 +316,119 @@ describe('descarga por partes', () => {
     await pass(POLL * 4);
     visibility('visible');
     expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe('cuando se llena el espacio', () => {
+  const radio = (name: string) => screen.getByRole('radio', { name });
+  const sent = () => request.mock.calls.at(-1)!;
+
+  it('marca lo elegido y guarda el cambio', async () => {
+    answer({});
+    renderEs(<CustomerFilesCard />);
+    expect(
+      await screen.findByRole('group', { name: 'Cuando se llene el espacio' })
+    ).toBeVisible();
+    expect(radio('Borrar los que ya descargaste')).toBeChecked();
+
+    answer({ whenFull: 'stop' });
+    fireEvent.click(radio('No borrar nada'));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('Cambios guardados')
+    );
+    expect(sent()[1]).toMatchObject({
+      method: 'PUT',
+      body: '{"whenFull":"stop"}',
+    });
+    expect(radio('No borrar nada')).toBeChecked();
+  });
+
+  it('borrar siempre los más antiguos pide confirmación', async () => {
+    answer({});
+    renderEs(<CustomerFilesCard />);
+    await screen.findByRole('group');
+
+    fireEvent.click(radio('Borrar siempre los más antiguos'));
+    expect(
+      await screen.findByRole('dialog', {
+        name: '¿Borrar archivos sin descargar?',
+      })
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(radio('Borrar los que ya descargaste')).toBeChecked();
+
+    fireEvent.click(radio('Borrar siempre los más antiguos'));
+    answer({ whenFull: 'release_oldest' });
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Borrar siempre los más antiguos',
+      })
+    );
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    expect(sent()[1]).toMatchObject({
+      body: '{"whenFull":"release_oldest"}',
+    });
+  });
+
+  it('sin nada confirmado no ofrece borrar de la nube', async () => {
+    answer({});
+    renderEs(<CustomerFilesCard />);
+    await screen.findByRole('group');
+    expect(
+      screen.queryByRole('button', { name: 'Borrar de la nube' })
+    ).toBeNull();
+  });
+
+  const openRelease = async () => {
+    answer({ exported: { files: 3, bytes: 200_000_000 } });
+    renderEs(<CustomerFilesCard />);
+    expect(
+      await screen.findByText(/200\sMB descargados y todavía en la nube/)
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar de la nube' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Borrar de la nube',
+    });
+    expect(dialog).toHaveTextContent('Dejarán de verse en los chats.');
+    expect(request).toHaveBeenCalledTimes(1);
+    return dialog;
+  };
+  const confirm = (dialog: HTMLElement) =>
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Borrar de la nube' })
+    );
+
+  it('borra de la nube tras confirmar', async () => {
+    const dialog = await openRelease();
+    answer({});
+    confirm(dialog);
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'Se están borrando los archivos'
+      )
+    );
+    expect(sent()[0]).toBe('/api/account/inbound-media/release');
+    expect(sent()[1]).toMatchObject({ method: 'POST' });
+    expect(
+      screen.queryByRole('button', { name: 'Borrar de la nube' })
+    ).toBeNull();
+  });
+
+  it('si hay que volver a entrar, lo dice', async () => {
+    const dialog = await openRelease();
+    request.mockResolvedValueOnce(
+      Response.json({ code: 'reauth_required' }, { status: 403 })
+    );
+    // Lo que se vuelve a leer después.
+    answer({ exported: { files: 3, bytes: 200_000_000 } });
+    confirm(dialog);
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Vuelve a iniciar sesión para continuar.'
+      )
+    );
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

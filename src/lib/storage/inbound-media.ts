@@ -5,6 +5,7 @@
 // ============================================================
 
 import type { ByteRange } from '@/lib/media/byte-range';
+import type { MediaState } from '@/lib/media/media-state';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 import { mediaStore } from './media-store';
@@ -39,6 +40,27 @@ export async function findStoredMedia(
     contentType: data.content_type as string,
     bytes: Number(data.bytes),
   };
+}
+
+/**
+ * Why there will be no copy of a file, taking every message that carries it.
+ * Null while one is stored or on its way, or when none was written down.
+ */
+export async function findDroppedMedia(
+  accountId: string,
+  mediaId: string
+): Promise<MediaState | null> {
+  const { data, error } = await supabaseAdmin()
+    .from('inbound_media')
+    .select('status')
+    .eq('account_id', accountId)
+    .eq('media_id', mediaId);
+  if (error) throw error;
+  const statuses = data.map((row) => row.status as string);
+  if (statuses.some((s) => s === 'stored' || s === 'pending')) return null;
+  if (statuses.some((s) => s === 'releasing' || s === 'released'))
+    return 'released';
+  return statuses.length > 0 ? 'not_saved' : null;
 }
 
 /**
