@@ -22,7 +22,10 @@ export const SECTIONS = {
     label: 'campaigns',
     messages: ['Campaigns', 'Dashboard.emptyState'],
   },
-  broadcasts: { label: 'broadcasts', messages: ['Broadcasts'] },
+  broadcasts: {
+    label: 'broadcasts',
+    messages: ['Broadcasts', 'WhatsappHealth'],
+  },
   automations: { label: 'automations', messages: ['Automations'] },
   flows: { label: 'flows', messages: ['Flows'] },
   agents: {
@@ -33,6 +36,7 @@ export const SECTIONS = {
     label: 'settings',
     messages: [
       'Settings',
+      'WhatsappHealth',
       'Contacts.customFields',
       'Conversions.settings',
       'Conversions.log',

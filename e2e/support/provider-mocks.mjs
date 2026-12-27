@@ -123,6 +123,17 @@ if (process.env.E2E_PROVIDER_MOCKS === '1') {
     if (url.hostname === 'graph.facebook.com') {
       const conversions = await conversionsDouble(url, init);
       if (conversions) return conversions;
+      if (
+        url.searchParams
+          .get('fields')
+          ?.includes('whatsapp_business_manager_messaging_limit')
+      )
+        return Response.json({
+          display_phone_number: '+1 555 0100',
+          quality_rating: 'GREEN',
+          status: 'CONNECTED',
+          whatsapp_business_manager_messaging_limit: 'TIER_2K',
+        });
       const call = callDouble(url, init);
       if (call) return call;
       const mediaId = url.pathname.split('/').at(-1);

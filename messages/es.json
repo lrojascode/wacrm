@@ -4632,5 +4632,32 @@
       "empty": "No hay cotizaciones enviadas en este periodo.",
       "loadFailed": "No se pudo cargar el informe."
     }
+  },
+  "WhatsappHealth": {
+    "title": "Salud del número",
+    "loading": "Consultando a Meta…",
+    "quality": {
+      "GREEN": "Calidad alta",
+      "YELLOW": "Calidad media",
+      "RED": "Calidad baja",
+      "UNKNOWN": "Calidad sin datos todavía"
+    },
+    "limit": {
+      "tier": "Hasta {count, number} personas en 24 h",
+      "unlimited": "Sin límite de personas",
+      "unknown": "Meta no indica el límite"
+    },
+    "limitHelp": "Cuenta a las personas a las que escribes tú primero. Lo comparten todos los números de tu empresa en Meta, y aquí no se ve cuánto llevas usado.",
+    "checked": "Consultado: {time}",
+    "checkedStale": "Meta no responde. Último dato: {time}",
+    "openMeta": "Ver en Meta",
+    "unavailable": "No se pudo consultar la salud del número. Puedes seguir trabajando con normalidad.",
+    "accessLost": "Meta no acepta el acceso guardado. El propietario debe revisar la conexión en Ajustes.",
+    "lineAttention": "Meta no da este número por conectado. Revísalo antes de enviar.",
+    "warning": {
+      "line": "Meta no da el número por conectado: puede que la difusión no salga.",
+      "over_limit": "Vas a escribir a {recipients, number} contactos y tu límite es de {limit, number} personas en 24 h. Puede que Meta no entregue a todos.",
+      "low_quality": "La calidad del número es baja. Envía solo a quien espera tu mensaje."
+    }
   }
 }

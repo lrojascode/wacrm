@@ -33,6 +33,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { SettingsPanelHead } from './settings-panel-head';
 import { RequireRole } from '@/components/auth/require-role';
 import { MetaAppSettings } from './meta-app-settings';
+import { NumberHealth } from '@/components/whatsapp/number-health';
 import {
   Accordion,
   AccordionItem,
@@ -491,6 +492,10 @@ export function WhatsAppConfig() {
                   : t('notConnectedDesc')}
             </AlertDescription>
           </Alert>
+
+          {config && (
+            <NumberHealth key={config.phone_number_id} variant="card" />
+          )}
 
           {/* Registration Status — the "is it actually live?" check.
             Credentials being valid is necessary but not sufficient;

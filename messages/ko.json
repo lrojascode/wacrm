@@ -4632,5 +4632,32 @@
       "empty": "이 기간에 전송된 견적서가 없습니다.",
       "loadFailed": "보고서를 불러오지 못했습니다."
     }
+  },
+  "WhatsappHealth": {
+    "title": "번호 상태",
+    "loading": "Meta에서 확인하는 중…",
+    "quality": {
+      "GREEN": "품질 높음",
+      "YELLOW": "품질 보통",
+      "RED": "품질 낮음",
+      "UNKNOWN": "품질 데이터 없음"
+    },
+    "limit": {
+      "tier": "24시간 동안 최대 {count, number}명",
+      "unlimited": "인원 제한 없음",
+      "unknown": "Meta에서 한도를 제공하지 않음"
+    },
+    "limitHelp": "먼저 메시지를 보낸 사람 수를 셉니다. Meta에 등록된 회사의 모든 번호가 함께 사용하며, 사용량은 여기에 표시되지 않습니다.",
+    "checked": "확인: {time}",
+    "checkedStale": "Meta가 응답하지 않습니다. 마지막 데이터: {time}",
+    "openMeta": "Meta에서 보기",
+    "unavailable": "번호 상태를 확인하지 못했습니다. 평소처럼 계속 사용할 수 있습니다.",
+    "accessLost": "Meta가 저장된 액세스를 허용하지 않습니다. 소유자가 설정에서 연결을 확인해야 합니다.",
+    "lineAttention": "Meta에서 이 번호가 연결된 상태가 아닙니다. 보내기 전에 확인하세요.",
+    "warning": {
+      "line": "Meta에서 번호가 연결된 상태가 아니므로 브로드캐스트가 발송되지 않을 수 있습니다.",
+      "over_limit": "연락처 {recipients, number}개로 보내지만 한도는 24시간에 {limit, number}명입니다. 일부에게 전달되지 않을 수 있습니다.",
+      "low_quality": "번호 품질이 낮습니다. 메시지를 기다리는 사람에게만 보내세요."
+    }
   }
 }
