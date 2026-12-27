@@ -152,3 +152,36 @@ describe('una imagen o un vídeo con texto', () => {
     expect(video).toHaveClass('self-center');
   });
 });
+
+describe('las direcciones se pueden pulsar', () => {
+  const url = 'https://example.com/catalogo';
+
+  it.each([
+    ['en un texto', { content_type: 'text' }],
+    [
+      'en el pie de una imagen',
+      { content_type: 'image', media_url: 'https://example.com/foto.png' },
+    ],
+    ['en una plantilla', { content_type: 'template' }],
+    ['en un mensaje de la IA', { sender_type: 'bot', ai_generated: true }],
+  ] as const)('%s', (_name, extra) => {
+    show({ ...extra, content_text: `Mira ${url}` });
+    const link = screen.getByRole('link', { name: url });
+    expect(link).toHaveAttribute('href', url);
+    expect(link).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('en el cuerpo de un interactivo', () => {
+    show({
+      content_type: 'interactive',
+      interactive_payload: {
+        kind: 'buttons',
+        body: `Mira ${url}`,
+        buttons: [{ id: 'si', title: 'Sí' }],
+      },
+    });
+    const link = screen.getByRole('link', { name: url });
+    expect(link).toHaveAttribute('tabindex', '-1');
+    expect(link.closest('button, a a')).toBeNull();
+  });
+});

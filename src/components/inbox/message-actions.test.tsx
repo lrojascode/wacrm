@@ -5,7 +5,7 @@ import {
   render,
   screen,
 } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Message } from '@/types';
 import { MessageActions } from './message-actions';
 
@@ -176,4 +176,54 @@ it('highlighted marca la burbuja', () => {
   );
   renderQuotable({});
   expect(document.querySelector('.group\\/actions')).not.toHaveClass('ring-2');
+});
+
+describe('un enlace dentro del mensaje', () => {
+  const link = () => screen.getByRole('link', { name: 'enlace' });
+  beforeEach(() => {
+    cleanup();
+    render(
+      <MessageActions
+        message={message}
+        onReply={onReply}
+        onReact={onReact}
+        tabStop
+      >
+        <a href="#destino" data-message-link>
+          enlace
+        </a>
+      </MessageActions>
+    );
+  });
+  const toolbar = () => document.querySelector('[data-message-toolbar]')!;
+
+  it('con ratón, el clic derecho deja el menú del navegador', () => {
+    fireEvent.pointerDown(link(), { ...finger, pointerType: 'mouse' });
+    expect(fireEvent.contextMenu(link())).toBe(true);
+    expect(toolbar()).not.toHaveAttribute('data-open');
+  });
+
+  it('con el dedo, abre el menú del mensaje', async () => {
+    fireEvent.pointerDown(link(), finger);
+    expect(fireEvent.contextMenu(link())).toBe(false);
+    await hold(50);
+    expect(sheet()).toBeVisible();
+  });
+
+  it('tras mantener pulsado, levantar el dedo no lo abre', async () => {
+    fireEvent.pointerDown(link(), finger);
+    const held = link();
+    await hold(500);
+    expect(sheet()).toBeVisible();
+    fireEvent.pointerUp(held, finger);
+    expect(fireEvent.click(held)).toBe(false);
+  });
+
+  it('un toque corto lo abre', async () => {
+    fireEvent.pointerDown(link(), finger);
+    await hold(100);
+    fireEvent.pointerUp(link(), finger);
+    expect(fireEvent.click(link())).toBe(true);
+    expect(sheet()).toBeNull();
+  });
 });

@@ -1363,7 +1363,7 @@ export function MessageThread({
   ]);
 
   /** One Tab stop for the thread: up and down between messages, sideways
-   *  through the actions of one. */
+   *  through the links and actions of one. */
   const handleThreadKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (
       !(event.target instanceof HTMLElement) ||
@@ -1376,7 +1376,7 @@ export function MessageThread({
     if (
       !current ||
       (event.target !== current &&
-        !event.target.closest('[data-message-toolbar]'))
+        !event.target.closest('[data-message-toolbar], [data-message-link]'))
     )
       return;
     const rows = [
@@ -1384,7 +1384,9 @@ export function MessageThread({
     ];
     const stops = [
       current,
-      ...current.querySelectorAll<HTMLElement>('[data-message-toolbar] button'),
+      ...current.querySelectorAll<HTMLElement>(
+        '[data-message-link], [data-message-toolbar] button'
+      ),
     ];
     const row = rows.indexOf(current);
     const stop = stops.indexOf(event.target);

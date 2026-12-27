@@ -537,6 +537,24 @@ describe('with the keyboard (A11Y-014)', () => {
     expect(messages[1]).toHaveFocus();
   });
 
+  it('a la derecha llega primero al enlace y luego a las acciones', async () => {
+    await open([row(1, { content_text: 'ver https://ejemplo.com/a' })]);
+    const [message] =
+      document.querySelectorAll<HTMLElement>('[data-message-id]');
+    const link = within(message).getByRole('link');
+    const react = within(message).getByRole('button', { name: 'Reaccionar' });
+    expect(link).toHaveAttribute('tabindex', '-1');
+    act(() => message.focus());
+    fireEvent.keyDown(message, { key: 'ArrowRight' });
+    expect(link).toHaveFocus();
+    fireEvent.keyDown(link, { key: 'ArrowRight' });
+    expect(react).toHaveFocus();
+    fireEvent.keyDown(react, { key: 'ArrowLeft' });
+    expect(link).toHaveFocus();
+    fireEvent.keyDown(link, { key: 'Escape' });
+    expect(message).toHaveFocus();
+  });
+
   it('«Ir a responder» goes straight to the field', async () => {
     await open([row(1)]);
     fireEvent.click(screen.getByRole('button', { name: 'Ir a responder' }));

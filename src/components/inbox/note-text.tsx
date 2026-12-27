@@ -1,8 +1,8 @@
 'use client';
 
-import { Fragment } from 'react';
 import { parseNote } from '@/lib/notes/mentions';
 import { cn } from '@/lib/utils';
+import { MessageText } from './message-text';
 
 interface NoteTextProps {
   text: string;
@@ -17,19 +17,19 @@ export function NoteText({ text, names, meId }: NoteTextProps) {
     <>
       {parseNote(text).map((part, index) =>
         part.type === 'text' ? (
-          <Fragment key={index}>{part.text}</Fragment>
+          <MessageText key={index} text={part.text} />
         ) : (
           <span
             key={index}
             data-mention={part.userId}
             className={cn(
               'text-primary rounded px-0.5 font-medium',
-              part.userId === meId ? 'bg-primary/25' : 'bg-primary/10',
+              part.userId === meId ? 'bg-primary/25' : 'bg-primary/10'
             )}
           >
             @{names?.get(part.userId)?.trim() || part.label}
           </span>
-        ),
+        )
       )}
     </>
   );
