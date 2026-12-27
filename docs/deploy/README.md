@@ -44,7 +44,7 @@ para construir y probar esta entrega, igual que en CI.
 
 ### `full-install.sql` — instalación nueva
 
-Contiene las migraciones 001 a 115 en orden, en un solo archivo. Es lo
+Contiene las migraciones 001 a 116 en orden, en un solo archivo. Es lo
 que hay que correr cuando se levanta el CRM en una cuenta de Supabase nueva:
 otro cliente, otro entorno, una migración de proveedor.
 
@@ -160,6 +160,65 @@ recibe otro archivo y comprueba que entra y que el chat dice que el anterior se 
 
 **Revertir:** vuelve al código anterior y, para dejar de retirar,
 `UPDATE public.accounts SET media_when_full = 'stop';`. Lo retirado solo está en los ZIP.
+
+## Archivos del chat privados (116): después de desplegar
+
+`private-media-buckets.sql` (116) quita los enlaces públicos de `chat-media` y `flow-media`; `avatars` y
+`brand-assets` siguen públicos. La aplicación sirve esos archivos con sesión y firma los que entrega a
+Meta, así que va **después** del código, y `/api/health` solo la avisa como pendiente.
+
+Antes de aplicarla:
+
+- El código que firma los enlaces y el que sirve los archivos con sesión llevan en producción **al menos
+  7 días**, sin errores `Media file not found` en los envíos. El equipo ha recargado la aplicación: una
+  pestaña anterior dejaría de mostrar los archivos enviados.
+- Si alguna integración externa abre el `media_url` de la API pública, ya usa su clave de API
+  ([`docs/public-api.md`](../public-api.md)).
+
+1. Busca enlaces públicos escritos **dentro de textos** que se envían a clientes. No se traducen y
+   dejarían de abrirse:
+
+   ```sql
+   WITH textos AS (
+     SELECT account_id, 'respuesta rápida' AS origen, id::text AS id,
+       concat(content_text, interactive_payload::text) AS texto FROM public.quick_replies
+     UNION ALL
+     SELECT account_id, 'plantilla', id::text,
+       concat(body_text, buttons::text) FROM public.message_templates
+     UNION ALL
+     SELECT a.account_id, 'automatización', s.id::text, s.step_config::text
+       FROM public.automation_steps s JOIN public.automations a ON a.id = s.automation_id
+     UNION ALL
+     SELECT f.account_id, 'flujo', n.id::text, (n.config - 'media_url')::text
+       FROM public.flow_nodes n JOIN public.flows f ON f.id = n.flow_id
+     UNION ALL
+     SELECT account_id, 'mensaje programado', id::text, content_text
+       FROM public.scheduled_messages WHERE status = 'pending'
+     UNION ALL
+     SELECT account_id, 'aviso fuera de horario', account_id::text, away_message
+       FROM public.business_hours
+   )
+   SELECT account_id, origen, id FROM textos
+   WHERE texto ~ '/object/public/(chat|flow)-media/';
+   ```
+
+   Si hay filas, no sigas: cambia cada enlace por un archivo adjunto o por una dirección propia de la
+   empresa.
+2. Pega `private-media-buckets.sql` en el editor SQL, en una hora tranquila. `check-applied.sql` debe
+   mostrar «116 private media buckets» como `APPLIED` y registrada.
+3. Prueba enseguida: abrir una foto antigua enviada, enviar una imagen, una cotización y una plantilla con
+   cabecera.
+4. Abre sin sesión la URL pública de un archivo de prueba **nuevo**: no debe responder. Uno abierto antes
+   puede seguir en la caché de Storage alrededor de una hora.
+
+**Revertir, en caliente** (hazlo **antes** de volver a un código que no firme los enlaces):
+
+```sql
+UPDATE storage.buckets SET public = true WHERE id IN ('chat-media', 'flow-media');
+DELETE FROM public.schema_release WHERE version = '116';
+```
+
+No vuelvas a ejecutar después las migraciones 016 ni 023 por separado: hacen públicos sus buckets.
 
 ### El registro de aplicación
 

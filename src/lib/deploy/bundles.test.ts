@@ -17,15 +17,15 @@
 // habrían quedado fuera.
 // ============================================================
 
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest';
 
-const DEPLOY_DIR = join(process.cwd(), "docs", "deploy");
+const DEPLOY_DIR = join(process.cwd(), 'docs', 'deploy');
 
 /** `check-applied.sql` consulta el registro, no lo escribe. */
-const NOT_A_BUNDLE = new Set(["check-applied.sql"]);
+const NOT_A_BUNDLE = new Set(['check-applied.sql']);
 
 /**
  * Abren, cierran o revierten la convivencia con la aplicación anterior.
@@ -34,54 +34,67 @@ const NOT_A_BUNDLE = new Set(["check-applied.sql"]);
  * abierto AHORA. Ese estado se lee del catálogo en `check-applied.sql`.
  */
 const COMPAT_SWITCHES = [
-  "wacrm-next-3-compat-open.sql",
-  "wacrm-next-4-compat-close.sql",
-  "wacrm-next-rollback.sql",
+  'wacrm-next-3-compat-open.sql',
+  'wacrm-next-4-compat-close.sql',
+  'wacrm-next-rollback.sql',
 ];
 
 const bundles = readdirSync(DEPLOY_DIR)
-  .filter((f) => f.endsWith(".sql") && !NOT_A_BUNDLE.has(f) && !COMPAT_SWITCHES.includes(f))
-  .map((file) => ({ file, sql: readFileSync(join(DEPLOY_DIR, file), "utf8") }));
+  .filter(
+    (f) =>
+      f.endsWith('.sql') && !NOT_A_BUNDLE.has(f) && !COMPAT_SWITCHES.includes(f)
+  )
+  .map((file) => ({ file, sql: readFileSync(join(DEPLOY_DIR, file), 'utf8') }));
 
-describe("bundles de despliegue · registro de aplicación", () => {
-  it("encuentra bundles que auditar", () => {
+describe('bundles de despliegue · registro de aplicación', () => {
+  it('encuentra bundles que auditar', () => {
     // Guarda del guard: si el glob se rompe, todo lo de abajo pasaría
     // sin comprobar nada.
     expect(bundles.length).toBeGreaterThanOrEqual(10);
   });
 
-  it("el puente de compatibilidad no se registra, pero check-applied lo vigila", () => {
+  it('el puente de compatibilidad no se registra, pero check-applied lo vigila', () => {
     for (const file of COMPAT_SWITCHES) {
-      expect(readFileSync(join(DEPLOY_DIR, file), "utf8"), file).not.toMatch(/schema_release/i);
+      expect(readFileSync(join(DEPLOY_DIR, file), 'utf8'), file).not.toMatch(
+        /schema_release/i
+      );
     }
-    const check = readFileSync(join(DEPLOY_DIR, "check-applied.sql"), "utf8");
-    expect(check).toContain("whatsapp_config_select_compat");
-    expect(check).toContain("docs/deploy/wacrm-next-4-compat-close.sql");
+    const check = readFileSync(join(DEPLOY_DIR, 'check-applied.sql'), 'utf8');
+    expect(check).toContain('whatsapp_config_select_compat');
+    expect(check).toContain('docs/deploy/wacrm-next-4-compat-close.sql');
   });
 
-  it("el cierre del puente conserva la lectura del filtro de campañas (110)", () => {
+  it('el cierre del puente conserva la lectura del filtro de campañas (110)', () => {
     // El cierre revoca la lectura de la tabla, y con ella las de columna.
-    const close = readFileSync(join(DEPLOY_DIR, "wacrm-next-4-compat-close.sql"), "utf8");
-    expect(close.lastIndexOf("GRANT SELECT (campaign_name_prefix) ON public.ad_accounts TO authenticated"))
-      .toBeGreaterThan(close.indexOf("REVOKE SELECT ON public.ad_accounts"));
+    const close = readFileSync(
+      join(DEPLOY_DIR, 'wacrm-next-4-compat-close.sql'),
+      'utf8'
+    );
+    expect(
+      close.lastIndexOf(
+        'GRANT SELECT (campaign_name_prefix) ON public.ad_accounts TO authenticated'
+      )
+    ).toBeGreaterThan(close.indexOf('REVOKE SELECT ON public.ad_accounts'));
   });
 
-  it("todos crean la tabla del registro si falta", () => {
+  it('todos crean la tabla del registro si falta', () => {
     // Sin esto, un bundle solo funcionaría en un proyecto donde alguien
     // recordó correr la 053 antes — y los bundles se aplican en el
     // orden que le convenga a cada cliente.
     const offenders = bundles
-      .filter((b) => !/CREATE TABLE IF NOT EXISTS public\.schema_release/i.test(b.sql))
+      .filter(
+        (b) => !/CREATE TABLE IF NOT EXISTS public\.schema_release/i.test(b.sql)
+      )
       .map((b) => b.file);
 
     expect(
       offenders,
-      "Estos bundles insertan en el registro sin crearlo:\n" +
-        offenders.map((f) => `  - ${f}`).join("\n"),
+      'Estos bundles insertan en el registro sin crearlo:\n' +
+        offenders.map((f) => `  - ${f}`).join('\n')
     ).toEqual([]);
   });
 
-  it("todos registran al menos una versión", () => {
+  it('todos registran al menos una versión', () => {
     const offenders = bundles
       .filter((b) => !/INSERT INTO public\.schema_release/i.test(b.sql))
       .map((b) => b.file);
@@ -92,11 +105,11 @@ describe("bundles de despliegue · registro de aplicación", () => {
         `Si lo generó scripts/deploy/bundle-migrations.sh, regenéralo — el\n` +
         `bloque lo emite el generador. Si está escrito a mano, copia el\n` +
         `bloque del final de docs/deploy/revoke-public-execute.sql.\n\n` +
-        offenders.map((f) => `  - ${f}`).join("\n"),
+        offenders.map((f) => `  - ${f}`).join('\n')
     ).toEqual([]);
   });
 
-  it("el registro es idempotente en todos", () => {
+  it('el registro es idempotente en todos', () => {
     // Sin ON CONFLICT, reaplicar un bundle —cosa que el README invita a
     // hacer, porque son idempotentes— reventaría con violación de clave
     // primaria a mitad del script.
@@ -107,7 +120,7 @@ describe("bundles de despliegue · registro de aplicación", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("el registro va al final, no al principio", () => {
+  it('el registro va al final, no al principio', () => {
     // Si el editor de Supabase corta el script —pasa, y el README
     // explica cómo correrlo por tramos— un registro al principio daría
     // por aplicado un bundle que quedó a medias.
@@ -117,7 +130,9 @@ describe("bundles de despliegue · registro de aplicación", () => {
         // 053 lleva además el relleno retroactivo, que también inserta
         // en la tabla y aparece antes: buscar la primera lo marcaba
         // como infractor cuando su bloque de registro está donde debe.
-        const matches = [...b.sql.matchAll(/INSERT INTO public\.schema_release/gi)];
+        const matches = [
+          ...b.sql.matchAll(/INSERT INTO public\.schema_release/gi),
+        ];
         if (matches.length === 0) return false; // ya lo cubre otro test
         const last = matches[matches.length - 1].index ?? 0;
         return last < b.sql.length * 0.66;
@@ -126,18 +141,18 @@ describe("bundles de despliegue · registro de aplicación", () => {
 
     expect(
       offenders,
-      "El registro debe ir al final del bundle:\n" +
-        offenders.map((f) => `  - ${f}`).join("\n"),
+      'El registro debe ir al final del bundle:\n' +
+        offenders.map((f) => `  - ${f}`).join('\n')
     ).toEqual([]);
   });
 
-  it("cada versión registrada corresponde a una migración real", () => {
+  it('cada versión registrada corresponde a una migración real', () => {
     // Un typo en el número ('05' por '050') registra algo que no
     // existe, y check-applied nunca lo cruzaría con su fila.
     const known = new Set(
-      readdirSync(join(process.cwd(), "supabase", "migrations"))
-        .filter((f) => f.endsWith(".sql"))
-        .map((f) => f.slice(0, 3)),
+      readdirSync(join(process.cwd(), 'supabase', 'migrations'))
+        .filter((f) => f.endsWith('.sql'))
+        .map((f) => f.slice(0, 3))
     );
 
     const bogus: string[] = [];
@@ -151,42 +166,53 @@ describe("bundles de despliegue · registro de aplicación", () => {
 
     expect(
       bogus,
-      "Versiones registradas que no existen en supabase/migrations:\n" +
-        bogus.map((x) => `  - ${x}`).join("\n"),
+      'Versiones registradas que no existen en supabase/migrations:\n' +
+        bogus.map((x) => `  - ${x}`).join('\n')
     ).toEqual([]);
   });
 });
 
-describe("bundles de despliegue · cuándo se aplican", () => {
+describe('bundles de despliegue · cuándo se aplican', () => {
   // Las migraciones de AFTER_DEPLOY se aplican con el código nuevo ya en
   // marcha. Quien pega el bundle lee primero su cabecera: tiene que decir
   // ese orden, no el general de «primero el SQL, después el deploy».
   const afterDeploy = new Set(
     [
-      ...(readFileSync(join(process.cwd(), "src", "lib", "observability", "schema.ts"), "utf8").match(
-        /const AFTER_DEPLOY = new Set\(\[([^\]]*)\]\)/,
-      )?.[1] ?? "").matchAll(/'(\d{3})'/g),
-    ].map((m) => m[1]),
+      ...(
+        readFileSync(
+          join(process.cwd(), 'src', 'lib', 'observability', 'schema.ts'),
+          'utf8'
+        ).match(/const AFTER_DEPLOY = new Set\(\[([^\]]*)\]\)/)?.[1] ?? ''
+      ).matchAll(/'(\d{3})'/g),
+    ].map((m) => m[1])
   );
 
   /** Las migraciones que dice llevar la línea «Regenerate with» del bundle. */
   const versionsOf = (sql: string) =>
-    sql.match(/bundle-migrations\.sh \S+((?: \d{3})+)/)?.[1].trim().split(" ") ?? [];
+    sql
+      .match(/bundle-migrations\.sh \S+((?: \d{3})+)/)?.[1]
+      .trim()
+      .split(' ') ?? [];
 
   const afterDeployBundles = bundles.filter((b) => {
     const versions = versionsOf(b.sql);
     return versions.length > 0 && versions.every((v) => afterDeploy.has(v));
   });
 
-  it("hay al menos un bundle que va después del deploy", () => {
+  it('hay al menos un bundle que va después del deploy', () => {
     expect(afterDeploy.size).toBeGreaterThan(0);
-    expect(afterDeployBundles.map((b) => b.file)).toContain("deal-closing-strict.sql");
+    expect(afterDeployBundles.map((b) => b.file)).toContain(
+      'deal-closing-strict.sql'
+    );
+    expect(afterDeployBundles.map((b) => b.file)).toContain(
+      'private-media-buckets.sql'
+    );
   });
 
-  it("su cabecera dice que se aplica después de desplegar", () => {
+  it('su cabecera dice que se aplica después de desplegar', () => {
     for (const b of afterDeployBundles) {
-      expect(b.sql, b.file).not.toContain("THEN deploy the new app code");
-      expect(b.sql, b.file).toContain("DESPUES de desplegar");
+      expect(b.sql, b.file).not.toContain('THEN deploy the new app code');
+      expect(b.sql, b.file).toContain('DESPUES de desplegar');
     }
   });
 });

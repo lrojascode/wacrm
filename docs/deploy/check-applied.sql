@@ -686,6 +686,13 @@ WITH checks AS (
     'supabase/migrations/115_media_space.sql'
   UNION ALL
   SELECT
+    -- Va DESPUES de desplegar: MISSING es normal hasta entonces.
+    '116 private media buckets',
+    (SELECT count(*) FROM storage.buckets
+      WHERE id IN ('chat-media', 'flow-media') AND NOT public) = 2,
+    'docs/deploy/private-media-buckets.sql'
+  UNION ALL
+  SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la
     -- aplicacion anterior siga usando esta base. MISSING aqui es normal
     -- durante la transicion y no debe serlo despues. Comprueba ausencias:
