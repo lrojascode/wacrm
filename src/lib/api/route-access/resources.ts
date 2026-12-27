@@ -294,15 +294,8 @@ export function resourcesOf(company: Company) {
         ...fields,
       });
     },
-    /** Un archivo del chat en Storage: `<bucket>/<ruta>`. */
-    async file() {
-      const path = `account-${accountId}/${randomUUID()}.png`;
-      const { error } = await admin.storage
-        .from('chat-media')
-        .upload(path, Buffer.from('x'), { contentType: 'image/png' });
-      if (error) throw error;
-      return `chat-media/${path}`;
-    },
+    /** Un archivo del chat: `<bucket>/<ruta>`. */
+    file: async () => `chat-media/account-${accountId}/${randomUUID()}.png`,
     async media() {
       const mediaId = `media-${randomUUID()}`;
       await r.message({
