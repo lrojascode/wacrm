@@ -32,6 +32,10 @@ El archivo no caduca al borrar la ficha o la llamada. Se elimina con la empresa 
 
 Solo el propietario de la empresa descarga desde Configuración → Exportar. El JSONL completo enlaza cada llamada con su conversación y conserva aparte los documentos sin sesión. La descarga exclusiva permite filtrar por fecha UTC e identificador de conversación. No publicar ni incluir estos archivos en registros.
 
+## Archivos descargados
+
+Borrar un contacto o un chat borra sus archivos de la aplicación, no de los ZIP ni de las copias a disco ya hechas. Quien los guarda debe borrarlos también ahí.
+
 **Cambiar un plazo:** en una migración nueva, redefinir `purge_technical_records`. Lo borrado solo se recupera de un respaldo.
 
 **Tras restaurar un respaldo**, repetir las supresiones que hayan pedido los clientes desde la fecha de la copia: vuelven con ella.

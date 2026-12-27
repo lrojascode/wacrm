@@ -67,6 +67,7 @@
     "@xyflow/react": "^12.11.0",
     "aws4fetch": "1.0.20",
     "class-variance-authority": "^0.7.1",
+    "client-zip": "2.6.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "emojibase-data": "18.0.0",

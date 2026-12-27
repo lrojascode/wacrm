@@ -676,6 +676,11 @@ WITH checks AS (
     'docs/deploy/whatsapp-config-secrets.sql'
   UNION ALL
   SELECT
+    '114 media exports',
+    to_regclass('public.media_exports') IS NOT NULL,
+    'supabase/migrations/114_media_exports.sql'
+  UNION ALL
+  SELECT
     -- No es una migracion: es el cierre que queda pendiente mientras la
     -- aplicacion anterior siga usando esta base. MISSING aqui es normal
     -- durante la transicion y no debe serlo despues. Comprueba ausencias:
