@@ -52,6 +52,29 @@ export function securityCommits(commits) {
   );
 }
 
+/** PR fusionados desde `since` (YYYY-MM-DD), sea cual sea la fecha de sus commits. */
+export function mergedSince(pulls, since) {
+  return pulls.filter(
+    (p) => p.merged_at !== null && p.merged_at.slice(0, 10) >= since
+  );
+}
+
+const MAX_PULL_PAGES = 10;
+
+/** PR cerrados contra main con cambios desde `since`, del más reciente al más antiguo. */
+async function closedPulls(since) {
+  const pulls = [];
+  for (let page = 1; page <= MAX_PULL_PAGES; page++) {
+    const batch = await github(
+      `/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100&page=${page}`
+    );
+    pulls.push(...batch);
+    if (batch.length < 100 || batch.at(-1).updated_at.slice(0, 10) < since)
+      return { pulls, complete: true };
+  }
+  return { pulls, complete: false };
+}
+
 async function github(path) {
   const headers = {
     Accept: 'application/vnd.github+json',
@@ -86,11 +109,27 @@ async function main() {
   }
 
   if (since) {
+    const { pulls, complete } = await closedPulls(since);
+    const fixes = mergedSince(pulls, since).filter((p) =>
+      SECURITY_COMMIT.test(p.title)
+    );
+    console.log(
+      `\nPR de seguridad fusionados en el original desde ${since}: ${fixes.length}.`
+    );
+    for (const p of fixes) {
+      console.log(`  #${p.number}  ${p.merged_at.slice(0, 10)}  ${p.title}`);
+    }
+    if (!complete) {
+      console.log(
+        `  Aviso: se alcanzó el tope de ${MAX_PULL_PAGES} páginas; la lista puede estar incompleta.`
+      );
+    }
+
     const commits = securityCommits(
       await github(`/commits?since=${since}T00:00:00Z&per_page=100`)
     );
     console.log(
-      `\nArreglos de seguridad en el original desde ${since}: ${commits.length}.`
+      `\nCommits directos o recientes desde ${since}: ${commits.length}.`
     );
     for (const c of commits) {
       console.log(`  ${c.sha.slice(0, 7)}  ${c.commit.message.split('\n')[0]}`);

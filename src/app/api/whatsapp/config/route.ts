@@ -27,14 +27,19 @@ export async function GET() {
   try {
     const { supabase, accountId, role } = await requireRole('viewer');
     if (role !== 'owner') {
-      const { data, error } = await supabase.rpc('get_whatsapp_connection_status', {
-        target_account_id: accountId,
-      });
+      const { data, error } = await supabase.rpc(
+        'get_whatsapp_connection_status',
+        {
+          target_account_id: accountId,
+        }
+      );
       if (error) throw error;
       return NextResponse.json({ configured: data !== null, status: data });
     }
 
-    const { data: config, error: configError } = await supabase
+    // The browser role cannot read credentials (migration 113): owner
+    // checked above, scoped by account.
+    const { data: config, error: configError } = await supabaseAdmin()
       .from('whatsapp_config')
       .select('phone_number_id, access_token, status')
       .eq('account_id', accountId)
@@ -128,269 +133,298 @@ export async function GET() {
 // `reauth`: aquí se guarda el token de WhatsApp del inquilino. Rotarlo
 // desde una sesión robada desviaría toda su mensajería, así que se
 // vuelve a pedir el segundo factor (P0-SEC-09).
-export const POST = withRoute({ minRole: 'owner', reauth: true }, async (ctx, request) => {
-  const { supabase, userId, accountId } = ctx;
-  try {
-    const body = await request.json().catch(() => null);
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return NextResponse.json({ error: 'Request body must be a JSON object' }, { status: 400 });
-    }
-    const { phone_number_id, waba_id, access_token, verify_token, pin } = body;
-
-    if (!access_token || !phone_number_id) {
-      return NextResponse.json(
-        { error: 'access_token and phone_number_id are required', code: 'missing_fields' },
-        { status: 400 }
-      );
-    }
-
-    if (pin !== undefined && pin !== null && pin !== '') {
-      if (typeof pin !== 'string' || !/^\d{6}$/.test(pin)) {
+export const POST = withRoute(
+  { minRole: 'owner', reauth: true },
+  async (ctx, request) => {
+    const { userId, accountId } = ctx;
+    try {
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
         return NextResponse.json(
-          { error: 'PIN must be exactly 6 digits.', code: 'invalid_pin' },
+          { error: 'Request body must be a JSON object' },
           { status: 400 }
         );
       }
-    }
+      const { phone_number_id, waba_id, access_token, verify_token, pin } =
+        body;
 
-    // Reject if another account has already claimed this phone_number_id.
-    // wacrm is single-tenant-per-WhatsApp-number — letting two accounts
-    // bind the same number causes the webhook's `.single()` lookup to
-    // throw PGRST116 ("multiple rows"), silently dropping every
-    // inbound message. See issue #136. Post-multi-user we key on
-    // account_id (not user_id) since teammates inside the same account
-    // all share one config; the conflict is between accounts. RLS hides
-    // other accounts' rows, hence the service role.
-    const { data: claimed, error: claimedError } = await supabaseAdmin()
-      .from('whatsapp_config')
-      .select('account_id')
-      .eq('phone_number_id', phone_number_id)
-      .neq('account_id', accountId)
-      .maybeSingle();
+      if (!access_token || !phone_number_id) {
+        return NextResponse.json(
+          {
+            error: 'access_token and phone_number_id are required',
+            code: 'missing_fields',
+          },
+          { status: 400 }
+        );
+      }
 
-    if (claimedError) {
-      console.error('Error checking phone_number_id ownership:', claimedError);
-      return NextResponse.json(
-        { error: 'Failed to validate configuration', code: 'server', detail: claimedError.code },
-        { status: 500 }
-      );
-    }
-
-    if (claimed) {
-      return NextResponse.json(
-        {
-          error:
-            'This WhatsApp phone number is already linked to another account on this instance. Each phone number can only be connected to one CRM user.',
-          code: 'number_taken',
-        },
-        { status: 409 }
-      );
-    }
-
-    // Verify credentials with Meta BEFORE saving
-    let phoneInfo;
-    try {
-      phoneInfo = await verifyPhoneNumber({
-        phoneNumberId: phone_number_id,
-        accessToken: access_token,
-      });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Unknown Meta API error';
-      console.error('Meta API verification failed during save:', message);
-      return NextResponse.json(
-        { error: `Meta API error: ${message}`, code: metaConnectionError(err), detail: message },
-        { status: 400 }
-      );
-    }
-
-    // Encrypt sensitive tokens before storing
-    let encryptedAccessToken: string;
-    let encryptedVerifyToken: string | null;
-    try {
-      encryptedAccessToken = encrypt(access_token);
-      encryptedVerifyToken = verify_token ? encrypt(verify_token) : null;
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Unknown encryption error';
-      console.error('Encryption failed:', message);
-      return NextResponse.json(
-        {
-          error:
-            'Failed to encrypt token. Check that ENCRYPTION_KEY is a valid 64-character hex string in your environment variables.',
-          code: 'encryption',
-        },
-        { status: 500 }
-      );
-    }
-
-    // Look up any pre-existing row for this account so we know whether
-    // this number is already registered with Meta — if so we can skip
-    // /register when the user didn't provide a PIN this time around.
-    const { data: existing } = await supabase
-      .from('whatsapp_config')
-      .select('id, registered_at, phone_number_id')
-      .eq('account_id', accountId)
-      .maybeSingle();
-
-    const sameNumber =
-      existing?.phone_number_id === phone_number_id &&
-      existing?.registered_at != null;
-
-    // Step 1: register the phone number for inbound webhooks.
-    //
-    // Attempted on first save AND whenever the user supplies a fresh
-    // PIN (e.g. they rotated the 2FA PIN in Meta Manager). Skipped
-    // when the same number is already registered and no PIN was
-    // supplied — re-registering an already-active number with a
-    // stale PIN would actually fail and undo the active subscription.
-    let registeredAt: string | null = existing?.registered_at ?? null;
-    let registrationError: string | null = null;
-    // True when registration was deliberately skipped because no PIN
-    // was supplied (see below). Distinct from registrationError — this
-    // is not a failure, just an incomplete-but-valid save.
-    let registrationSkipped = false;
-
-    const needsRegistration =
-      !sameNumber || (typeof pin === 'string' && pin.length > 0);
-    if (needsRegistration) {
-      if (!pin) {
-        // No PIN provided. Meta TEST numbers (Developer Console) are
-        // pre-registered by Meta and expose no two-step verification
-        // PIN to set, so requiring one made them impossible to connect
-        // (issue #242). The /register + PIN step only matters for
-        // production numbers under a shared WABA (issue #136), so treat
-        // it as best-effort: skip it, save the (already Meta-verified)
-        // credentials as connected, and leave registered_at null. The
-        // UI surfaces a separate "Not registered" banner with a path to
-        // add a PIN later for users who do need inbound webhook routing.
-        registrationSkipped = true;
-      } else {
-        try {
-          await registerPhoneNumber({
-            phoneNumberId: phone_number_id,
-            accessToken: access_token,
-            pin,
-          });
-          registeredAt = new Date().toISOString();
-        } catch (err) {
-          registrationError =
-            err instanceof Error ? err.message : 'Unknown Meta API error';
-          console.error('Phone number /register failed:', registrationError);
-          // We deliberately fall through and still save the row so the
-          // user can retry without re-entering everything. The UI
-          // surfaces `last_registration_error` so they see WHY it's
-          // not actually live yet.
+      if (pin !== undefined && pin !== null && pin !== '') {
+        if (typeof pin !== 'string' || !/^\d{6}$/.test(pin)) {
+          return NextResponse.json(
+            { error: 'PIN must be exactly 6 digits.', code: 'invalid_pin' },
+            { status: 400 }
+          );
         }
       }
-    }
 
-    // Step 2: subscribe the WABA to this app. Idempotent on Meta's
-    // side, so we call on every save and persist the timestamp.
-    // Skipped only when there's no waba_id (legacy rows from before
-    // we required it).
-    let subscribedAppsAt: string | null = null;
-    if (waba_id) {
+      // Reject if another account has already claimed this phone_number_id.
+      // wacrm is single-tenant-per-WhatsApp-number — letting two accounts
+      // bind the same number causes the webhook's `.single()` lookup to
+      // throw PGRST116 ("multiple rows"), silently dropping every
+      // inbound message. See issue #136. Post-multi-user we key on
+      // account_id (not user_id) since teammates inside the same account
+      // all share one config; the conflict is between accounts. RLS hides
+      // other accounts' rows, hence the service role.
+      const { data: claimed, error: claimedError } = await supabaseAdmin()
+        .from('whatsapp_config')
+        .select('account_id')
+        .eq('phone_number_id', phone_number_id)
+        .neq('account_id', accountId)
+        .maybeSingle();
+
+      if (claimedError) {
+        console.error(
+          'Error checking phone_number_id ownership:',
+          claimedError
+        );
+        return NextResponse.json(
+          {
+            error: 'Failed to validate configuration',
+            code: 'server',
+            detail: claimedError.code,
+          },
+          { status: 500 }
+        );
+      }
+
+      if (claimed) {
+        return NextResponse.json(
+          {
+            error:
+              'This WhatsApp phone number is already linked to another account on this instance. Each phone number can only be connected to one CRM user.',
+            code: 'number_taken',
+          },
+          { status: 409 }
+        );
+      }
+
+      // Verify credentials with Meta BEFORE saving
+      let phoneInfo;
       try {
-        await subscribeWabaToApp({
-          wabaId: waba_id,
+        phoneInfo = await verifyPhoneNumber({
+          phoneNumberId: phone_number_id,
           accessToken: access_token,
         });
-        subscribedAppsAt = new Date().toISOString();
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        console.warn('WABA subscribed_apps failed (non-fatal):', message);
-        // Subscription failures are rare once the App has the right
-        // permissions; we don't block save on them — the diagnostic
-        // endpoint surfaces this state too.
-      }
-    }
-
-    // Persist everything in one shot. If /register failed we still
-    // store the credentials and the error so the UI can guide the
-    // user through a retry.
-    const baseRow = {
-      phone_number_id,
-      waba_id: waba_id || null,
-      access_token: encryptedAccessToken,
-      verify_token: encryptedVerifyToken,
-      status: registrationError ? 'disconnected' : 'connected',
-      connected_at: registrationError ? null : new Date().toISOString(),
-      registered_at: registrationError ? null : registeredAt,
-      subscribed_apps_at: subscribedAppsAt ?? null,
-      last_registration_error: registrationError,
-      updated_at: new Date().toISOString(),
-    };
-
-    // Written by the server: the browser role has no write access to this
-    // table (migration 074), so the checks above cannot be skipped.
-    if (existing) {
-      const { error: updateError } = await supabaseAdmin()
-        .from('whatsapp_config')
-        .update(baseRow)
-        .eq('account_id', accountId);
-
-      if (updateError) {
-        console.error('Error updating whatsapp_config:', updateError);
+        const message =
+          err instanceof Error ? err.message : 'Unknown Meta API error';
+        console.error('Meta API verification failed during save:', message);
         return NextResponse.json(
-          { error: 'Failed to update configuration', code: 'server', detail: updateError.code },
+          {
+            error: `Meta API error: ${message}`,
+            code: metaConnectionError(err),
+            detail: message,
+          },
+          { status: 400 }
+        );
+      }
+
+      // Encrypt sensitive tokens before storing
+      let encryptedAccessToken: string;
+      let encryptedVerifyToken: string | null;
+      try {
+        encryptedAccessToken = encrypt(access_token);
+        encryptedVerifyToken = verify_token ? encrypt(verify_token) : null;
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Unknown encryption error';
+        console.error('Encryption failed:', message);
+        return NextResponse.json(
+          {
+            error:
+              'Failed to encrypt token. Check that ENCRYPTION_KEY is a valid 64-character hex string in your environment variables.',
+            code: 'encryption',
+          },
           { status: 500 }
         );
       }
-    } else {
-      // Insert with both columns: `account_id` is the tenancy key
-      // (NOT NULL post-017, UNIQUE so duplicates trip the constraint
-      // up-front), `user_id` is the audit column identifying which
-      // member of the account saved the config.
-      const { error: insertError } = await supabaseAdmin()
+
+      // Look up any pre-existing row for this account so we know whether
+      // this number is already registered with Meta — if so we can skip
+      // /register when the user didn't provide a PIN this time around.
+      const { data: existing } = await supabaseAdmin()
         .from('whatsapp_config')
-        .insert({
-          account_id: accountId,
-          user_id: userId,
-          ...baseRow,
+        .select('id, registered_at, phone_number_id')
+        .eq('account_id', accountId)
+        .maybeSingle();
+
+      const sameNumber =
+        existing?.phone_number_id === phone_number_id &&
+        existing?.registered_at != null;
+
+      // Step 1: register the phone number for inbound webhooks.
+      //
+      // Attempted on first save AND whenever the user supplies a fresh
+      // PIN (e.g. they rotated the 2FA PIN in Meta Manager). Skipped
+      // when the same number is already registered and no PIN was
+      // supplied — re-registering an already-active number with a
+      // stale PIN would actually fail and undo the active subscription.
+      let registeredAt: string | null = existing?.registered_at ?? null;
+      let registrationError: string | null = null;
+      // True when registration was deliberately skipped because no PIN
+      // was supplied (see below). Distinct from registrationError — this
+      // is not a failure, just an incomplete-but-valid save.
+      let registrationSkipped = false;
+
+      const needsRegistration =
+        !sameNumber || (typeof pin === 'string' && pin.length > 0);
+      if (needsRegistration) {
+        if (!pin) {
+          // No PIN provided. Meta TEST numbers (Developer Console) are
+          // pre-registered by Meta and expose no two-step verification
+          // PIN to set, so requiring one made them impossible to connect
+          // (issue #242). The /register + PIN step only matters for
+          // production numbers under a shared WABA (issue #136), so treat
+          // it as best-effort: skip it, save the (already Meta-verified)
+          // credentials as connected, and leave registered_at null. The
+          // UI surfaces a separate "Not registered" banner with a path to
+          // add a PIN later for users who do need inbound webhook routing.
+          registrationSkipped = true;
+        } else {
+          try {
+            await registerPhoneNumber({
+              phoneNumberId: phone_number_id,
+              accessToken: access_token,
+              pin,
+            });
+            registeredAt = new Date().toISOString();
+          } catch (err) {
+            registrationError =
+              err instanceof Error ? err.message : 'Unknown Meta API error';
+            console.error('Phone number /register failed:', registrationError);
+            // We deliberately fall through and still save the row so the
+            // user can retry without re-entering everything. The UI
+            // surfaces `last_registration_error` so they see WHY it's
+            // not actually live yet.
+          }
+        }
+      }
+
+      // Step 2: subscribe the WABA to this app. Idempotent on Meta's
+      // side, so we call on every save and persist the timestamp.
+      // Skipped only when there's no waba_id (legacy rows from before
+      // we required it).
+      let subscribedAppsAt: string | null = null;
+      if (waba_id) {
+        try {
+          await subscribeWabaToApp({
+            wabaId: waba_id,
+            accessToken: access_token,
+          });
+          subscribedAppsAt = new Date().toISOString();
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          console.warn('WABA subscribed_apps failed (non-fatal):', message);
+          // Subscription failures are rare once the App has the right
+          // permissions; we don't block save on them — the diagnostic
+          // endpoint surfaces this state too.
+        }
+      }
+
+      // Persist everything in one shot. If /register failed we still
+      // store the credentials and the error so the UI can guide the
+      // user through a retry.
+      const baseRow = {
+        phone_number_id,
+        waba_id: waba_id || null,
+        access_token: encryptedAccessToken,
+        verify_token: encryptedVerifyToken,
+        status: registrationError ? 'disconnected' : 'connected',
+        connected_at: registrationError ? null : new Date().toISOString(),
+        registered_at: registrationError ? null : registeredAt,
+        subscribed_apps_at: subscribedAppsAt ?? null,
+        last_registration_error: registrationError,
+        updated_at: new Date().toISOString(),
+      };
+
+      // Written by the server: the browser role has no write access to this
+      // table (migration 074), so the checks above cannot be skipped.
+      if (existing) {
+        const { error: updateError } = await supabaseAdmin()
+          .from('whatsapp_config')
+          .update(baseRow)
+          .eq('account_id', accountId);
+
+        if (updateError) {
+          console.error('Error updating whatsapp_config:', updateError);
+          return NextResponse.json(
+            {
+              error: 'Failed to update configuration',
+              code: 'server',
+              detail: updateError.code,
+            },
+            { status: 500 }
+          );
+        }
+      } else {
+        // Insert with both columns: `account_id` is the tenancy key
+        // (NOT NULL post-017, UNIQUE so duplicates trip the constraint
+        // up-front), `user_id` is the audit column identifying which
+        // member of the account saved the config.
+        const { error: insertError } = await supabaseAdmin()
+          .from('whatsapp_config')
+          .insert({
+            account_id: accountId,
+            user_id: userId,
+            ...baseRow,
+          });
+
+        if (insertError) {
+          console.error('Error inserting whatsapp_config:', insertError);
+          return NextResponse.json(
+            {
+              error: 'Failed to save configuration',
+              code: 'server',
+              detail: insertError.code,
+            },
+            { status: 500 }
+          );
+        }
+      }
+
+      if (registrationError) {
+        // Save succeeded but the number isn't actually live. Return
+        // 200 with a structured error so the UI can show the specific
+        // remediation step instead of a generic toast.
+        return NextResponse.json({
+          success: false,
+          saved: true,
+          registered: false,
+          registration_error: registrationError,
+          phone_info: phoneInfo,
         });
-
-      if (insertError) {
-        console.error('Error inserting whatsapp_config:', insertError);
-        return NextResponse.json(
-          { error: 'Failed to save configuration', code: 'server', detail: insertError.code },
-          { status: 500 }
-        );
       }
-    }
 
-    if (registrationError) {
-      // Save succeeded but the number isn't actually live. Return
-      // 200 with a structured error so the UI can show the specific
-      // remediation step instead of a generic toast.
       return NextResponse.json({
-        success: false,
+        success: true,
         saved: true,
-        registered: false,
-        registration_error: registrationError,
+        registered: registeredAt != null,
+        // Credentials are valid and saved, but inbound webhook
+        // registration was skipped because no PIN was supplied (e.g. a
+        // Meta test number). The UI shows the "Not registered" banner
+        // rather than claiming the number is fully live.
+        registration_skipped: registrationSkipped,
         phone_info: phoneInfo,
       });
+    } catch (error) {
+      console.error('Error in WhatsApp config POST:', error);
+      return NextResponse.json(
+        { error: 'Internal server error', code: 'server', detail: '500' },
+        { status: 500 }
+      );
     }
-
-    return NextResponse.json({
-      success: true,
-      saved: true,
-      registered: registeredAt != null,
-      // Credentials are valid and saved, but inbound webhook
-      // registration was skipped because no PIN was supplied (e.g. a
-      // Meta test number). The UI shows the "Not registered" banner
-      // rather than claiming the number is fully live.
-      registration_skipped: registrationSkipped,
-      phone_info: phoneInfo,
-    });
-  } catch (error) {
-    console.error('Error in WhatsApp config POST:', error);
-    return NextResponse.json(
-      { error: 'Internal server error', code: 'server', detail: '500' },
-      { status: 500 }
-    );
   }
-});
+);
 
 /**
  * DELETE /api/whatsapp/config
@@ -403,28 +437,31 @@ export const POST = withRoute({ minRole: 'owner', reauth: true }, async (ctx, re
 // credentials.
 // `reauth`: desconectar deja al inquilino sin WhatsApp. Irreversible
 // en la práctica — hay que reconectar con Meta desde cero.
-export const DELETE = withRoute({ minRole: 'owner', reauth: true }, async (ctx) => {
-  const { accountId } = ctx;
-  try {
-    const { error: deleteError } = await supabaseAdmin()
-      .from('whatsapp_config')
-      .delete()
-      .eq('account_id', accountId);
+export const DELETE = withRoute(
+  { minRole: 'owner', reauth: true },
+  async (ctx) => {
+    const { accountId } = ctx;
+    try {
+      const { error: deleteError } = await supabaseAdmin()
+        .from('whatsapp_config')
+        .delete()
+        .eq('account_id', accountId);
 
-    if (deleteError) {
-      console.error('Error deleting whatsapp_config:', deleteError);
+      if (deleteError) {
+        console.error('Error deleting whatsapp_config:', deleteError);
+        return NextResponse.json(
+          { error: 'Failed to delete configuration' },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({ success: true });
+    } catch (error) {
+      console.error('Error in WhatsApp config DELETE:', error);
       return NextResponse.json(
-        { error: 'Failed to delete configuration' },
+        { error: 'Internal server error' },
         { status: 500 }
       );
     }
-
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error('Error in WhatsApp config DELETE:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
   }
-});
+);

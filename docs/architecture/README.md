@@ -1,6 +1,6 @@
 # Arquitectura de WACRM
 
-Cómo funciona la aplicación: piezas, recorridos de datos y dónde está cada cosa. Describe `main`, con las migraciones 001 a 101.
+Cómo funciona la aplicación: piezas, recorridos de datos y dónde está cada cosa. Describe `main`, con las migraciones 001 a 113.
 
 ## Qué es
 
@@ -39,7 +39,7 @@ flowchart LR
   RT --> DB
 ```
 
-Hay dos caminos a los datos. El navegador lee y escribe buena parte del CRM directamente en PostgREST, con la sesión de la persona y políticas RLS. Las rutas API atienden lo que necesita secretos, proveedores externos o varios pasos; lo que el navegador no debe escribir (identidad de la línea de WhatsApp, autoría de mensajes, automatizaciones) solo lo escribe el servidor.
+Hay dos caminos a los datos. El navegador lee y escribe buena parte del CRM directamente en PostgREST, con la sesión de la persona y políticas RLS. Las rutas API atienden lo que necesita secretos, proveedores externos o varios pasos; lo que el navegador no debe escribir (identidad de la línea de WhatsApp, autoría de mensajes, automatizaciones) solo lo escribe el servidor. Las credenciales guardadas (token de WhatsApp, secreto de la Meta App, secreto de los webhooks) solo las lee el servidor: ni siquiera cifradas llegan al navegador.
 
 ## Empresas, roles y permisos
 
@@ -132,7 +132,7 @@ Borrar el acceso de una persona no borra datos de la empresa: su autoría pasa a
 | Auditoría | `src/lib/audit/`, tabla `audit_log` |
 | Exportación | `src/lib/export/`, `/api/export/full` |
 | Licencias | `scripts/licenses/`, `THIRD_PARTY_NOTICES.md`, `/more/licenses` |
-| Base de datos | `supabase/migrations/` (001 a 101); tipos en `src/types/database.ts` |
+| Base de datos | `supabase/migrations/` (001 a 113); tipos en `src/types/database.ts` |
 
 ## Tareas programadas
 
