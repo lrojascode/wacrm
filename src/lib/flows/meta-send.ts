@@ -6,14 +6,14 @@ import {
   type InteractiveButton,
   type InteractiveListSection,
   type MediaKind,
-} from '@/lib/whatsapp/meta-api'
-import type { InteractiveMessagePayload } from '@/lib/whatsapp/interactive'
+} from '@/lib/whatsapp/meta-api';
+import type { InteractiveMessagePayload } from '@/lib/whatsapp/interactive';
 import {
   persistBotMessage,
   resolveEngineRecipient,
   sendWithPhoneVariants,
-} from '@/lib/whatsapp/send-message-common'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+} from '@/lib/whatsapp/send-message-common';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 // ------------------------------------------------------------
 // Flows-side Meta sender: text, media and interactive messages.
@@ -23,18 +23,18 @@ interface SendTextEngineArgs {
   /** Account-level tenancy key. Drives contact + whatsapp_config
    *  lookups so a flow authored by user A still sends through the
    *  WhatsApp number user B saved on the same account. */
-  accountId: string
+  accountId: string;
   /** Original author of the flow — used for INSERT audit columns
    *  and for resolving the agent's identity in logs. Not consulted
    *  for tenancy. */
-  userId: string | null
-  conversationId: string
-  contactId: string
-  text: string
+  userId: string | null;
+  conversationId: string;
+  contactId: string;
+  text: string;
   /** Marks the persisted message row `ai_generated = true` so the inbox
    *  badges it as an AI reply. Only the auto-reply bot sets this;
    *  deterministic Flow/automation sends leave it false. */
-  aiGenerated?: boolean
+  aiGenerated?: boolean;
 }
 
 /**
@@ -45,36 +45,40 @@ interface SendTextEngineArgs {
  * send_message case) or suspend awaiting a text reply (collect_input).
  */
 export async function engineSendText(
-  args: SendTextEngineArgs,
+  args: SendTextEngineArgs
 ): Promise<{ whatsapp_message_id: string }> {
-  const db = supabaseAdmin()
-  const { phone, line } = await resolveEngineRecipient(db, args)
+  const db = supabaseAdmin();
+  const { phone, line } = await resolveEngineRecipient(db, args);
   const whatsapp_message_id = await sendWithPhoneVariants(
     phone,
     (to) => sendTextMessage({ ...line, to, text: args.text }),
-    { db, id: args.contactId, accountId: args.accountId },
-  )
+    { db, id: args.contactId, accountId: args.accountId }
+  );
   await persistBotMessage(
     db,
     args,
     whatsapp_message_id,
-    { content_type: 'text', content_text: args.text, ai_generated: args.aiGenerated ?? false },
-    args.text,
-  )
-  return { whatsapp_message_id }
+    {
+      content_type: 'text',
+      content_text: args.text,
+      ai_generated: args.aiGenerated ?? false,
+    },
+    args.text
+  );
+  return { whatsapp_message_id };
 }
 
 interface SendMediaEngineArgs {
-  accountId: string
-  userId: string | null
-  conversationId: string
-  contactId: string
-  kind: MediaKind
+  accountId: string;
+  userId: string | null;
+  conversationId: string;
+  contactId: string;
+  kind: MediaKind;
   /** Public URL Meta fetches at send time. */
-  link: string
-  caption?: string
+  link: string;
+  caption?: string;
   /** Document-only; ignored by Meta for image/video. */
-  filename?: string
+  filename?: string;
 }
 
 /**
@@ -85,48 +89,57 @@ interface SendMediaEngineArgs {
  * the media kind so the inbox renders the right preview.
  */
 export async function engineSendMedia(
-  args: SendMediaEngineArgs,
+  args: SendMediaEngineArgs
 ): Promise<{ whatsapp_message_id: string }> {
-  const db = supabaseAdmin()
-  const { phone, line } = await resolveEngineRecipient(db, args)
-  const { kind, link, caption, filename } = args
+  const db = supabaseAdmin();
+  const { phone, line } = await resolveEngineRecipient(db, args);
+  const { kind, link, caption, filename } = args;
   const whatsapp_message_id = await sendWithPhoneVariants(
     phone,
-    (to) => sendMediaMessage({ ...line, to, kind, link, caption, filename }),
-    { db, id: args.contactId, accountId: args.accountId },
-  )
+    (to) =>
+      sendMediaMessage({
+        ...line,
+        to,
+        accountId: args.accountId,
+        kind,
+        link,
+        caption,
+        filename,
+      }),
+    { db, id: args.contactId, accountId: args.accountId }
+  );
   // The caption goes in content_text so the chat list shows something useful.
   await persistBotMessage(
     db,
     args,
     whatsapp_message_id,
     { content_type: kind, content_text: caption ?? null },
-    caption?.trim() || `[${kind}]`,
-  )
-  return { whatsapp_message_id }
+    caption?.trim() || `[${kind}]`
+  );
+  return { whatsapp_message_id };
 }
 
 interface SendInteractiveButtonsEngineArgs {
-  accountId: string
-  userId: string | null
-  conversationId: string
-  contactId: string
-  bodyText: string
-  buttons: InteractiveButton[]
-  headerText?: string
-  footerText?: string
+  accountId: string;
+  userId: string | null;
+  conversationId: string;
+  contactId: string;
+  bodyText: string;
+  buttons: InteractiveButton[];
+  headerText?: string;
+  footerText?: string;
 }
 
 interface SendInteractiveListEngineArgs {
-  accountId: string
-  userId: string | null
-  conversationId: string
-  contactId: string
-  bodyText: string
-  buttonLabel: string
-  sections: InteractiveListSection[]
-  headerText?: string
-  footerText?: string
+  accountId: string;
+  userId: string | null;
+  conversationId: string;
+  contactId: string;
+  bodyText: string;
+  buttonLabel: string;
+  sections: InteractiveListSection[];
+  headerText?: string;
+  footerText?: string;
 }
 
 /**
@@ -141,9 +154,9 @@ interface SendInteractiveListEngineArgs {
  * the `flow_runs.last_prompt_message_id` field for later reference.
  */
 export async function engineSendInteractiveButtons(
-  args: SendInteractiveButtonsEngineArgs,
+  args: SendInteractiveButtonsEngineArgs
 ): Promise<{ whatsapp_message_id: string }> {
-  return sendInteractiveViaMeta({ ...args, kind: 'buttons' })
+  return sendInteractiveViaMeta({ ...args, kind: 'buttons' });
 }
 
 /**
@@ -151,20 +164,20 @@ export async function engineSendInteractiveButtons(
  * Used when the flow needs more than 3 options (Meta's button cap).
  */
 export async function engineSendInteractiveList(
-  args: SendInteractiveListEngineArgs,
+  args: SendInteractiveListEngineArgs
 ): Promise<{ whatsapp_message_id: string }> {
-  return sendInteractiveViaMeta({ ...args, kind: 'list' })
+  return sendInteractiveViaMeta({ ...args, kind: 'list' });
 }
 
 type SendInput =
   | (SendInteractiveButtonsEngineArgs & { kind: 'buttons' })
-  | (SendInteractiveListEngineArgs & { kind: 'list' })
+  | (SendInteractiveListEngineArgs & { kind: 'list' });
 
 async function sendInteractiveViaMeta(
-  input: SendInput,
+  input: SendInput
 ): Promise<{ whatsapp_message_id: string }> {
-  const db = supabaseAdmin()
-  const { phone, line } = await resolveEngineRecipient(db, input)
+  const db = supabaseAdmin();
+  const { phone, line } = await resolveEngineRecipient(db, input);
   const whatsapp_message_id = await sendWithPhoneVariants(
     phone,
     (to) =>
@@ -186,8 +199,8 @@ async function sendInteractiveViaMeta(
             headerText: input.headerText,
             footerText: input.footerText,
           }),
-    { db, id: input.contactId, accountId: input.accountId },
-  )
+    { db, id: input.contactId, accountId: input.accountId }
+  );
 
   // `interactive_reply_id` stays empty: it is for the customer's tap. The
   // payload is stored so the inbox can draw the buttons or rows again.
@@ -207,7 +220,7 @@ async function sendInteractiveViaMeta(
           footer: input.footerText,
           button_label: input.buttonLabel,
           sections: input.sections,
-        }
+        };
 
   await persistBotMessage(
     db,
@@ -218,7 +231,7 @@ async function sendInteractiveViaMeta(
       content_text: input.bodyText,
       interactive_payload: interactivePayload,
     },
-    input.bodyText,
-  )
-  return { whatsapp_message_id }
+    input.bodyText
+  );
+  return { whatsapp_message_id };
 }

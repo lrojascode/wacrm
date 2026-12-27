@@ -20,7 +20,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => session.client,
 }));
 
-const PUBLIC = 'http://127.0.0.1:54321/storage/v1/object/public/chat-media/';
+const PUBLIC = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/chat-media/`;
 vi.mock('@/lib/quotes/storage', async (original) => ({
   ...(await original<typeof import('@/lib/quotes/storage')>()),
   publicQuoteUrl: (path: string) => `${PUBLIC}${path}`,
@@ -78,6 +78,16 @@ async function issuedQuote(
     opts.filePath === undefined
       ? `account-${company.accountId}/1-quote-1-0000000000000000.${format === 'pdf' ? 'pdf' : 'png'}`
       : opts.filePath;
+  // Solo se envía un archivo que existe en Storage.
+  if (path) {
+    const { error } = await admin.storage
+      .from('chat-media')
+      .upload(path, Buffer.from('x'), {
+        contentType: format === 'pdf' ? 'application/pdf' : 'image/png',
+        upsert: true,
+      });
+    if (error) throw error;
+  }
   const [quote] = await must(
     admin
       .from('quotes')
@@ -125,7 +135,9 @@ test('una imagen sale como mensaje de imagen con su pie', async () => {
   expect(res.status).toBe(200);
   const [sent] = provider.sentTo(q.phone);
   expect(sent.type).toBe('image');
-  expect(sent.image.link).toBe(`${PUBLIC}${(await row(q.id)).file_path}`);
+  expect(sent.image.link).toContain(
+    `/storage/v1/object/sign/chat-media/${(await row(q.id)).file_path}?token=`
+  );
   expect(sent.image.caption).toBe('Hola Ana');
 });
 

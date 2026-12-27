@@ -4,19 +4,22 @@ import { sendTemplateMessage } from '@/lib/whatsapp/meta-api';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import type { SendTimeParams } from '@/lib/whatsapp/template-send-builder';
 import { sendWithPhoneVariants } from '@/lib/whatsapp/send-message-common';
-import { loadTemplateRow, TemplateMalformedError } from '@/lib/whatsapp/template-row';
-import type { MessageTemplate } from '@/types';
 import {
-  sanitizePhoneForMeta,
-  isValidE164,
-} from '@/lib/whatsapp/phone-utils';
+  loadTemplateRow,
+  TemplateMalformedError,
+} from '@/lib/whatsapp/template-row';
+import type { MessageTemplate } from '@/types';
+import { sanitizePhoneForMeta, isValidE164 } from '@/lib/whatsapp/phone-utils';
 import {
   checkRateLimit,
   rateLimitResponse,
   RATE_LIMITS,
 } from '@/lib/rate-limit';
 import { withRoute } from '@/lib/auth/guard';
-import { describeError, maskPhones } from '@/lib/whatsapp/webhook-processing-log';
+import {
+  describeError,
+  maskPhones,
+} from '@/lib/whatsapp/webhook-processing-log';
 
 /**
  * A read failed before anything was sent. `retryable` tells the wizard
@@ -86,7 +89,10 @@ export const POST = withRoute({ minRole: 'admin' }, async (ctx, request) => {
 
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return NextResponse.json({ error: 'Request body must be a JSON object' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Request body must be a JSON object' },
+        { status: 400 }
+      );
     }
     const {
       recipients: newRecipients,
@@ -132,7 +138,10 @@ export const POST = withRoute({ minRole: 'admin' }, async (ctx, request) => {
       .maybeSingle();
 
     if (configError) {
-      return notSentYet('Could not read the WhatsApp configuration', configError);
+      return notSentYet(
+        'Could not read the WhatsApp configuration',
+        configError
+      );
     }
     if (!config) {
       return NextResponse.json(
@@ -153,7 +162,12 @@ export const POST = withRoute({ minRole: 'admin' }, async (ctx, request) => {
     // the loop with the same opaque TypeError — fail loudly once.
     let templateRow: MessageTemplate | null;
     try {
-      templateRow = await loadTemplateRow(supabase, accountId, template_name, template_language);
+      templateRow = await loadTemplateRow(
+        supabase,
+        accountId,
+        template_name,
+        template_language
+      );
     } catch (error) {
       if (!(error instanceof TemplateMalformedError)) {
         return notSentYet('Could not read the message template', error);
@@ -166,11 +180,16 @@ export const POST = withRoute({ minRole: 'admin' }, async (ctx, request) => {
       .select('phone_normalized')
       .eq('account_id', accountId)
       .is('revoked_at', null)
-      .in('phone_normalized', recipients.map((r) => sanitizePhoneForMeta(r.phone)));
+      .in(
+        'phone_normalized',
+        recipients.map((r) => sanitizePhoneForMeta(r.phone))
+      );
     if (optOutError) {
       return notSentYet('Could not read who opted out', optOutError);
     }
-    const optedOut = new Set(optOuts.map((row) => row.phone_normalized as string));
+    const optedOut = new Set(
+      optOuts.map((row) => row.phone_normalized as string)
+    );
 
     const results: BroadcastResult[] = [];
     let sentCount = 0;
@@ -190,7 +209,11 @@ export const POST = withRoute({ minRole: 'admin' }, async (ctx, request) => {
       }
 
       if (optedOut.has(sanitized)) {
-        results.push({ phone: recipient.phone, status: 'failed', error: 'Opted out of campaigns' });
+        results.push({
+          phone: recipient.phone,
+          status: 'failed',
+          error: 'Opted out of campaigns',
+        });
         failedCount++;
         continue;
       }
@@ -203,6 +226,7 @@ export const POST = withRoute({ minRole: 'admin' }, async (ctx, request) => {
             phoneNumberId: config.phone_number_id,
             accessToken,
             to,
+            accountId,
             templateName: template_name,
             language: template_language || 'en_US',
             template: templateRow ?? undefined,

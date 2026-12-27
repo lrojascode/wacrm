@@ -15,7 +15,10 @@ import { log } from '@/lib/observability/log';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { MetaApiError } from '@/lib/whatsapp/meta-api-request';
-import { isRecipientNotAllowedError, phoneVariants } from '@/lib/whatsapp/phone-utils';
+import {
+  isRecipientNotAllowedError,
+  phoneVariants,
+} from '@/lib/whatsapp/phone-utils';
 import { isWhatsAppUserId, sendTarget } from '@/lib/whatsapp/recipient';
 
 export interface SendLine {
@@ -88,7 +91,9 @@ export async function sendWithPhoneVariants(
   contact?: { db: SupabaseClient; id: string; accountId: string }
 ): Promise<string> {
   let lastError: unknown = new Error('No phone number to send to');
-  for (const variant of isWhatsAppUserId(phone) ? [phone] : phoneVariants(phone)) {
+  for (const variant of isWhatsAppUserId(phone)
+    ? [phone]
+    : phoneVariants(phone)) {
     try {
       const { messageId } = await attempt(variant);
       if (contact && variant !== phone) {
@@ -97,7 +102,11 @@ export async function sendWithPhoneVariants(
           .update({ phone: variant })
           .eq('id', contact.id)
           .eq('account_id', contact.accountId);
-        if (error) log.warn('contact.phone_not_corrected', { contactId: contact.id, error });
+        if (error)
+          log.warn('contact.phone_not_corrected', {
+            contactId: contact.id,
+            error,
+          });
       }
       return messageId;
     } catch (error) {
@@ -116,21 +125,36 @@ export async function sendWithPhoneVariants(
  */
 export type SendFailureKind = 'rejected' | 'not_sent' | 'unknown';
 
-const NEVER_LEFT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']);
+const NEVER_LEFT = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
 
 export function sendFailureKind(error: unknown): SendFailureKind {
-  if ((error as { outcomeUnknown?: boolean } | null)?.outcomeUnknown === true) return 'unknown';
+  if ((error as { outcomeUnknown?: boolean } | null)?.outcomeUnknown === true)
+    return 'unknown';
+  if ((error as { notSent?: boolean } | null)?.notSent === true)
+    return 'not_sent';
   if (error instanceof MetaApiError) return 'rejected';
   const cause = (error as { cause?: { code?: string } } | null)?.cause;
   if (cause?.code && NEVER_LEFT.has(cause.code)) return 'not_sent';
   // `fetch` reports a connection that broke halfway as a TypeError with a cause.
-  if (error instanceof TypeError && (cause || error.message === 'Failed to fetch')) return 'unknown';
+  if (
+    error instanceof TypeError &&
+    (cause || error.message === 'Failed to fetch')
+  )
+    return 'unknown';
   // Anything else was thrown while preparing the request.
   return 'rejected';
 }
 
 /** A row of `messages` about to be stored. `id` is chosen by the caller. */
-export type StoredMessage = { id: string; conversation_id: string } & Record<string, unknown>;
+export type StoredMessage = { id: string; conversation_id: string } & Record<
+  string,
+  unknown
+>;
 
 const SAVE_JOB = 'message.save';
 
@@ -149,7 +173,10 @@ registerHandler<StoredMessage>(SAVE_JOB, (row) => insertMessage(row), {
  * row waits in the queue: the customer has the message, so the send did not
  * fail. Throws only when neither could be written.
  */
-export async function storeSentMessage(accountId: string, row: StoredMessage): Promise<void> {
+export async function storeSentMessage(
+  accountId: string,
+  row: StoredMessage
+): Promise<void> {
   const stored = { created_at: new Date().toISOString(), ...row };
   try {
     await insertMessage(stored);
@@ -171,7 +198,10 @@ export async function persistBotMessage(
   db: SupabaseClient,
   target: EngineTarget,
   whatsappMessageId: string,
-  message: { content_type: string; content_text: string | null } & Record<string, unknown>,
+  message: { content_type: string; content_text: string | null } & Record<
+    string,
+    unknown
+  >,
   preview: string
 ): Promise<void> {
   await storeSentMessage(target.accountId, {
@@ -185,7 +215,11 @@ export async function persistBotMessage(
   const now = new Date().toISOString();
   const { error } = await db
     .from('conversations')
-    .update({ last_message_text: preview, last_message_at: now, updated_at: now })
+    .update({
+      last_message_text: preview,
+      last_message_at: now,
+      updated_at: now,
+    })
     .eq('id', target.conversationId)
     .eq('account_id', target.accountId);
   if (error) {

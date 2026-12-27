@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchPhoneHealth,
-  INTERACTIVE_LIMITS,
   sendInteractiveButtons,
   sendInteractiveList,
 } from './meta-api';
+import { INTERACTIVE_LIMITS } from './interactive-limits';
 import { META_API_BASE } from './meta-version';
 
 // All assertions in this file run BEFORE the network call. We stub fetch

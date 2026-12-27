@@ -19,6 +19,8 @@ import {
   type MetaDownload,
   type MetaDownloadOptions,
 } from './meta-api-request';
+import { metaLink } from '@/lib/storage/media-access';
+import { INTERACTIVE_LIMITS } from './interactive-limits';
 import { META_API_BASE } from './meta-version';
 import { recipientFields } from './recipient';
 
@@ -316,6 +318,8 @@ export interface SendMediaMessageArgs {
   phoneNumberId: string;
   accessToken: string;
   to: string;
+  /** Whose file `link` may name. */
+  accountId: string;
   kind: MediaKind;
   /** Public URL Meta fetches at send time. */
   link: string;
@@ -350,6 +354,7 @@ export async function sendMediaMessage(
     caption,
     filename,
     contextMessageId,
+    accountId,
   } = args;
   if (!link) throw new Error('sendMediaMessage requires a link.');
   const url = `${META_API_BASE}/${phoneNumberId}/messages`;
@@ -357,7 +362,9 @@ export async function sendMediaMessage(
   // Audio accepts neither caption nor filename per Meta's spec — adding
   // either yields a 400. image/video/document accept a caption; only
   // document accepts a filename.
-  const media: Record<string, unknown> = { link };
+  const media: Record<string, unknown> = {
+    link: await metaLink(link, accountId),
+  };
   if (caption && kind !== 'audio') media.caption = caption;
   if (kind === 'document' && filename) media.filename = filename;
 
@@ -394,6 +401,8 @@ export interface SendTemplateMessageArgs {
   phoneNumberId: string;
   accessToken: string;
   to: string;
+  /** Whose file the header may name. */
+  accountId: string;
   templateName: string;
   language?: string;
   /**
@@ -445,6 +454,7 @@ export async function sendTemplateMessage(
     template,
     messageParams,
     contextMessageId,
+    accountId,
   } = args;
   const url = `${META_API_BASE}/${phoneNumberId}/messages`;
 
@@ -454,12 +464,20 @@ export async function sendTemplateMessage(
   };
 
   if (template) {
+    let headerMediaUrl = messageParams?.headerMediaUrl;
+    const mediaHeader = ['image', 'video', 'document'].includes(
+      template.header_type ?? ''
+    );
+    if (mediaHeader && !messageParams?.headerMediaId) {
+      const link = headerMediaUrl ?? template.header_media_url;
+      if (link) headerMediaUrl = await metaLink(link, accountId);
+    }
     const components = buildSendComponents(template, {
       // Legacy callers pass body values in `params`; fold them into
       // `messageParams.body` so the new path covers them too.
       body: messageParams?.body ?? params,
       headerText: messageParams?.headerText,
-      headerMediaUrl: messageParams?.headerMediaUrl,
+      headerMediaUrl,
       headerMediaId: messageParams?.headerMediaId,
       buttonParams: messageParams?.buttonParams,
     });
@@ -784,25 +802,6 @@ export async function sendReactionMessage(
 // JS values; helpers shape the Meta payload and enforce Meta's
 // limits BEFORE the network call so the failure mode is a
 // developer-facing error rather than a customer-facing one.
-
-/**
- * Meta limits for interactive messages, hard-coded so violations
- * fail at build/save time rather than as a 400 from the Meta API
- * mid-conversation. See:
- *   https://developers.facebook.com/docs/whatsapp/cloud-api/messages/interactive-reply-buttons-messages
- *   https://developers.facebook.com/docs/whatsapp/cloud-api/messages/interactive-list-messages
- */
-export const INTERACTIVE_LIMITS = {
-  maxButtons: 3,
-  buttonTitleMaxLength: 20,
-  maxListSections: 10,
-  maxListRowsTotal: 10,
-  listRowTitleMaxLength: 24,
-  listRowDescriptionMaxLength: 72,
-  bodyMaxLength: 1024,
-  footerMaxLength: 60,
-  headerTextMaxLength: 60,
-} as const;
 
 export interface InteractiveButton {
   /** Stable id sent back in the webhook when tapped (≤ 256 chars). */
