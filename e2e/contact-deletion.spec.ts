@@ -5,18 +5,32 @@ import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { loginAs } from './support/auth';
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
+const SUPABASE_URL =
+  process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 
 test('los adjuntos de un contacto borrado dejan de existir; los compartidos siguen', async ({
   page,
   request,
 }) => {
-  test.skip(page.viewportSize()!.width < 1024, 'El borrado es el mismo: basta una vez');
+  test.skip(
+    page.viewportSize()!.width < 1024,
+    'El borrado es el mismo: basta una vez'
+  );
   test.setTimeout(120_000);
-  const db = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
-    auth: { persistSession: false },
-  });
-  const must = <T>({ data, error }: { data: T; error: { message: string } | null }) => {
+  const db = createClient(
+    SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
+      auth: { persistSession: false },
+    }
+  );
+  const must = <T>({
+    data,
+    error,
+  }: {
+    data: T;
+    error: { message: string } | null;
+  }) => {
     if (error || data === null) throw new Error(error?.message ?? 'sin datos');
     return data as NonNullable<T>;
   };
@@ -27,24 +41,36 @@ test('los adjuntos de un contacto borrado dejan de existir; los compartidos sigu
       .from('profiles')
       .select('user_id, account_id')
       .eq('email', 'e2e-acme-owner@local.test')
-      .single(),
+      .single()
   );
   const run = Date.now();
   const bucket = db.storage.from('chat-media');
   const upload = async (name: string) => {
     const path = `account-${owner.account_id}/e2e-${run}-${name}.pdf`;
-    must(await bucket.upload(path, Buffer.from('%PDF-1.4 e2e'), { contentType: 'application/pdf' }));
-    return bucket.getPublicUrl(path).data.publicUrl;
+    must(
+      await bucket.upload(path, Buffer.from('%PDF-1.4 e2e'), {
+        contentType: 'application/pdf',
+      })
+    );
+    return path;
   };
   const person = async (name: string, phone: string, files: string[]) => {
     const row = { account_id: owner.account_id, user_id: owner.user_id };
     const contact = must(
-      await db.from('contacts').insert({ ...row, name, phone }).select('id').single(),
+      await db
+        .from('contacts')
+        .insert({ ...row, name, phone })
+        .select('id')
+        .single()
     );
     const chat = must(
-      await db.from('conversations').insert({ ...row, contact_id: contact.id }).select('id').single(),
+      await db
+        .from('conversations')
+        .insert({ ...row, contact_id: contact.id })
+        .select('id')
+        .single()
     );
-    for (const media_url of files) {
+    for (const path of files) {
       must(
         await db
           .from('messages')
@@ -53,9 +79,9 @@ test('los adjuntos de un contacto borrado dejan de existir; los compartidos sigu
             sender_type: 'agent',
             content_type: 'document',
             content_text: 'adjunto',
-            media_url,
+            media_url: bucket.getPublicUrl(path).data.publicUrl,
           })
-          .select('id'),
+          .select('id')
       );
     }
     return contact.id as string;
@@ -64,18 +90,29 @@ test('los adjuntos de un contacto borrado dejan de existir; los compartidos sigu
   const [own, shared] = [await upload('propio'), await upload('compartido')];
   const leaving = `Borrar ${run}`;
   await person(leaving, `519${String(run).slice(-8)}`, [own, shared]);
-  const staying = await person(`Seguir ${run}`, `518${String(run).slice(-8)}`, [shared]);
-  // Sin caché: lo que importa es si el archivo existe.
-  const status = async (url: string) => (await request.get(`${url}?t=${Math.random()}`)).status();
+  const staying = await person(`Seguir ${run}`, `518${String(run).slice(-8)}`, [
+    shared,
+  ]);
+  // Como la pantalla: con la sesión de la persona. Responde 404 si ya no existe.
+  const status = async (path: string) =>
+    (await page.request.get(`/api/media/chat-media/${path}`)).status();
   expect([await status(own), await status(shared)]).toEqual([200, 200]);
 
   try {
     await page.goto('/contacts');
-    await page.getByPlaceholder(/search|buscar/i).first().fill(leaving);
+    await page
+      .getByPlaceholder(/search|buscar/i)
+      .first()
+      .fill(leaving);
     const line = page.getByRole('row').filter({ hasText: leaving });
     await line.getByRole('button').last().click();
-    await page.getByRole('menuitem', { name: /delete|eliminar|borrar/i }).click();
-    await page.getByRole('dialog').getByRole('button', { name: /delete|eliminar|borrar/i }).click();
+    await page
+      .getByRole('menuitem', { name: /delete|eliminar|borrar/i })
+      .click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /delete|eliminar|borrar/i })
+      .click();
     await expect(line).toHaveCount(0);
 
     await expect
@@ -87,9 +124,9 @@ test('los adjuntos de un contacto borrado dejan de existir; los compartidos sigu
           expect(cron.status()).toBe(200);
           return status(own);
         },
-        { timeout: 60_000, intervals: [2_000] },
+        { timeout: 60_000, intervals: [2_000] }
       )
-      .not.toBe(200);
+      .toBe(404);
     expect(await status(shared)).toBe(200);
   } finally {
     await db.from('contacts').delete().eq('id', staying);
