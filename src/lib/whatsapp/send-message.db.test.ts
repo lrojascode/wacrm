@@ -105,13 +105,8 @@ describe('autoría de lo que envía el equipo (AUTHZ-005)', () => {
 
   test('un adjunto propio sale firmado y se guarda con su dirección original', async () => {
     const path = `account-${a.accountId}/adjunto.png`;
-    const bucket = admin.storage.from('chat-media');
-    const { error } = await bucket.upload(path, Buffer.from('x'), {
-      contentType: 'image/png',
-      upsert: true,
-    });
-    expect(error).toBeNull();
-    const mediaUrl = bucket.getPublicUrl(path).data.publicUrl;
+    const mediaUrl = admin.storage.from('chat-media').getPublicUrl(path)
+      .data.publicUrl;
     await sendAs('agent', {
       messageType: 'image',
       mediaUrl,

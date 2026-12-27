@@ -166,17 +166,6 @@ export function resourcesOf(company: Company) {
     async quote(status: 'draft' | 'issued' | 'sent' | 'accepted' = 'draft') {
       const chat = await r.chat();
       const numbered = status !== 'draft';
-      const file = `account-${accountId}/1-quote-1-0000000000000000.png`;
-      // Solo se envía un archivo que existe en Storage.
-      if (numbered) {
-        const { error } = await admin.storage
-          .from('chat-media')
-          .upload(file, Buffer.from('x'), {
-            contentType: 'image/png',
-            upsert: true,
-          });
-        if (error) throw error;
-      }
       const id = await add('quotes', {
         ...own,
         contact_id: chat.contactId,
@@ -188,7 +177,9 @@ export function resourcesOf(company: Company) {
         number: numbered ? Math.floor(Math.random() * 2_000_000_000) + 1 : null,
         subtotal: 10,
         total: 10,
-        file_path: numbered ? file : null,
+        file_path: numbered
+          ? `account-${accountId}/1-quote-1-0000000000000000.png`
+          : null,
         file_format: numbered ? 'image' : null,
         sent_at:
           status === 'sent' || status === 'accepted'
