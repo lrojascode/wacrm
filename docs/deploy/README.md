@@ -44,7 +44,7 @@ para construir y probar esta entrega, igual que en CI.
 
 ### `full-install.sql` — instalación nueva
 
-Contiene las migraciones 001 a 111 en orden, en un solo archivo. Es lo
+Contiene las migraciones 001 a 115 en orden, en un solo archivo. Es lo
 que hay que correr cuando se levanta el CRM en una cuenta de Supabase nueva:
 otro cliente, otro entorno, una migración de proveedor.
 
@@ -133,6 +133,33 @@ trabajos esperan al código nuevo; mientras tanto puede salir la alerta `queue_s
 **Revertir:** vuelve al código anterior; los archivos se piden otra vez a Meta. Para dejar de apuntar:
 `DROP TRIGGER message_inbound_media ON public.messages;`. No borres la tabla ni el bucket: contienen
 archivos que Meta ya no tiene.
+
+## Descarga de los archivos recibidos (114)
+
+El propietario descarga esos archivos por partes desde Ajustes → Exportar datos. Aplica
+`media-exports.sql` (114) antes de desplegar el código; necesita la 111. La aplicación anterior sigue
+igual. No hay variables nuevas: sin las `MEDIA_S3_*` no se ofrece la descarga.
+
+Tras desplegar, en la web de pruebas, descarga una parte de 500 MB a través del proxy y ábrela en
+Windows y en macOS. Si el proxy la corta por tiempo, baja `PART_BYTES` en
+`src/app/api/export/media/route.ts`. La copia automática a un disco o NAS está en
+[`docs/operations/archivos-recibidos.md`](../operations/archivos-recibidos.md).
+
+**Revertir:** vuelve al código anterior; la tabla no estorba.
+
+## Qué pasa al llenarse el espacio (115)
+
+Cada propietario elige en Ajustes → Exportar datos: dejar de guardar, borrar lo ya descargado (por
+defecto) o borrar siempre lo más antiguo. Aplica `media-space.sql` (115) antes de desplegar el código;
+necesita la 114. La aplicación anterior sigue funcionando: ante la respuesta nueva al reservar espacio,
+reintenta. Desde que se aplica, lo ya confirmado como descargado puede retirarse al llenarse; los borrados
+esperan al código nuevo. No hay variables nuevas.
+
+Tras desplegar, en la web de pruebas, con `MEDIA_LIMIT_GB=0.05`: llena el espacio, descarga, confirma,
+recibe otro archivo y comprueba que entra y que el chat dice que el anterior se retiró.
+
+**Revertir:** vuelve al código anterior y, para dejar de retirar,
+`UPDATE public.accounts SET media_when_full = 'stop';`. Lo retirado solo está en los ZIP.
 
 ### El registro de aplicación
 

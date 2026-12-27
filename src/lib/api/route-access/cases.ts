@@ -159,6 +159,12 @@ export const ROUTES: Record<string, RouteCase> = {
     access: owner,
     call: () => ({ body: { name: 'Marca' } }),
   },
+  'account/inbound-media#GET': { access: owner },
+  'account/inbound-media#PUT': {
+    access: owner,
+    call: () => ({ body: { enabled: true } }),
+  },
+  'account/inbound-media/release#POST': { access: owner },
   'account/invitations#GET': { access: owner },
   'account/invitations#POST': {
     access: owner,
@@ -645,6 +651,19 @@ export const ROUTES: Record<string, RouteCase> = {
     }),
   },
   'export/full#GET': { access: owner },
+  'export/media#POST': { access: owner },
+  'export/media/[id]#HEAD': {
+    access: owner,
+    call: byId((r) => r.mediaExport()),
+  },
+  'export/media/[id]#GET': {
+    access: owner,
+    call: byId((r) => r.mediaExport()),
+  },
+  'export/media/[id]/confirm#POST': {
+    access: owner,
+    call: byId((r) => r.mediaExport()),
+  },
   'business-hours#GET': { access: { role: 'viewer' } },
   'business-hours#PUT': {
     access: { role: 'admin' },

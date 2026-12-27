@@ -311,6 +311,36 @@ export function resourcesOf(company: Company) {
       });
       return mediaId;
     },
+    /** La parte abierta de la empresa, ya entregada, con un archivo. */
+    async mediaExport() {
+      await must(
+        admin
+          .from('media_exports')
+          .delete()
+          .eq('account_id', accountId)
+          .select('id')
+      );
+      const id = await add('media_exports', {
+        ...own,
+        delivered_at: new Date().toISOString(),
+      });
+      await must(
+        admin
+          .from('inbound_media')
+          .insert({
+            ...own,
+            message_id: await r.message({ content_type: 'image' }),
+            media_id: `media-${randomUUID()}`,
+            status: 'stored',
+            content_type: 'image/jpeg',
+            bytes: 1,
+            stored_at: new Date().toISOString(),
+            export_id: id,
+          })
+          .select('message_id')
+      );
+      return id;
+    },
     tag: () => add('tags', { ...authored, name: `${mark}-${randomUUID()}` }),
 
     apiKey: async () => {

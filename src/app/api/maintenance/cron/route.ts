@@ -1,6 +1,7 @@
 import { withCron } from '@/lib/observability/cron';
 import { log } from '@/lib/observability/log';
 import { purgeTechnicalRecords } from '@/lib/observability/retention';
+import { mediaLimitBytes } from '@/lib/storage/media-store';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const maxDuration = 60;
@@ -12,10 +13,16 @@ export const GET = withCron('maintenance', async () => {
     'queue_recent_inbound_media'
   );
   if (error) log.error('media.sweep_failed', { error });
+  // Deletions left halfway, and files that did not fit and now do.
+  const retry = await supabaseAdmin().rpc('retry_inbound_media', {
+    p_total: mediaLimitBytes(),
+  });
+  if (retry.error) log.error('media.retry_failed', { error: retry.error });
   const purged = await purgeTechnicalRecords();
   return {
     ...purged,
     media_queued: data ?? 0,
-    failed: (purged.failed ?? 0) + (error ? 1 : 0),
+    media_retried: retry.data ?? 0,
+    failed: (purged.failed ?? 0) + (error ? 1 : 0) + (retry.error ? 1 : 0),
   };
 });

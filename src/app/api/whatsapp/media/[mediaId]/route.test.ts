@@ -28,6 +28,7 @@ vi.mock('@/lib/whatsapp/encryption', () => ({ decrypt: () => 'meta-token' }));
 const copy = vi.hoisted(() => ({
   findStoredMedia: vi.fn(),
   openStoredMedia: vi.fn(),
+  findDroppedMedia: vi.fn(),
 }));
 vi.mock('@/lib/storage/inbound-media', () => copy);
 
@@ -35,6 +36,7 @@ const messageLookup = {
   select: vi.fn().mockReturnThis(),
   eq: vi.fn().mockReturnThis(),
   like: vi.fn().mockReturnThis(),
+  order: vi.fn().mockReturnThis(),
   limit: vi.fn().mockReturnThis(),
   maybeSingle: vi.fn(),
 };
@@ -115,6 +117,7 @@ beforeEach(() => {
     error: null,
   });
   copy.findStoredMedia.mockResolvedValue(null);
+  copy.findDroppedMedia.mockResolvedValue(null);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -592,5 +595,70 @@ describe('our own copy of a received file', () => {
 
     expect((await get()).status).toBe(404);
     expect(copy.findStoredMedia).not.toHaveBeenCalled();
+  });
+});
+
+describe('a file that is no longer kept', () => {
+  const DAY = 24 * 60 * 60_000;
+  const arrived = (days: number) =>
+    messageLookup.maybeSingle.mockResolvedValue({
+      data: {
+        id: 'inbox-message',
+        created_at: new Date(Date.now() - days * DAY).toISOString(),
+      },
+      error: null,
+    });
+
+  it.each(['released', 'not_saved'])(
+    'after 7 days says %s, without asking Meta',
+    async (state) => {
+      arrived(8);
+      copy.findDroppedMedia.mockResolvedValue(state);
+
+      for (const response of [
+        await get(),
+        await get({ range: 'bytes=0-1' }),
+        await head(),
+      ]) {
+        expect(response.status).toBe(410);
+        expect(response.headers.get('X-Media-State')).toBe(state);
+        expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+      }
+      expect(copy.findDroppedMedia).toHaveBeenCalledWith(
+        'allowed-account',
+        mediaId
+      );
+      expect(lookup).not.toHaveBeenCalled();
+    }
+  );
+
+  it('asks for the newest of the messages that carry the file', async () => {
+    arrived(8);
+    await get();
+    expect(messageLookup.order).toHaveBeenCalledWith('created_at', {
+      ascending: false,
+    });
+  });
+
+  it('comes from Meta within 7 days, which may still have it', async () => {
+    arrived(6);
+    copy.findDroppedMedia.mockResolvedValue('released');
+
+    expect((await get()).status).toBe(200);
+    expect(lookup).toHaveBeenCalled();
+  });
+
+  it('comes from Meta when nothing says it was dropped', async () => {
+    arrived(30);
+    expect((await get()).status).toBe(200);
+    expect(lookup).toHaveBeenCalled();
+  });
+
+  it('comes from Meta when that cannot be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    arrived(30);
+    copy.findDroppedMedia.mockRejectedValue(new Error('db down'));
+
+    expect((await get()).status).toBe(200);
   });
 });

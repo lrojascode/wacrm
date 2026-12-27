@@ -98,6 +98,9 @@ TO authenticated;
 -- 111: la tabla de archivos recibidos es solo del servidor.
 REVOKE ALL ON public.inbound_media FROM anon, authenticated;
 
+-- 114: las partes descargables, también.
+REVOKE ALL ON public.media_exports FROM anon, authenticated;
+
 -- 112 y 113: los secretos guardados solo los lee el servidor.
 REVOKE ALL ON public.webhook_endpoints FROM anon, authenticated;
 GRANT SELECT (

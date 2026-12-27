@@ -73,6 +73,14 @@ vi.mock('@/lib/quotes/storage', async (original) => ({
   publicQuoteUrl: (path: string) =>
     `http://127.0.0.1:54321/storage/v1/object/public/chat-media/${path}`,
 }));
+// La base de pruebas tampoco tiene almacén de archivos recibidos.
+vi.mock('@/lib/storage/media-store', async (original) => ({
+  ...(await original<typeof import('@/lib/storage/media-store')>()),
+  mediaStore: () => ({
+    get: async () => new Response('x'),
+    delete: async () => undefined,
+  }),
+}));
 vi.stubEnv('VAPID_PUBLIC_KEY', 'x');
 vi.stubEnv('VAPID_PRIVATE_KEY', 'x');
 vi.stubEnv('VAPID_SUBJECT', 'mailto:x@local.test');

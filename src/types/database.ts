@@ -111,6 +111,7 @@ export type Database = {
           timezone: string
           save_inbound_media: boolean
           media_limit_bytes: number | null
+          media_when_full: string
         }
         Insert: {
           id?: string
@@ -128,6 +129,7 @@ export type Database = {
           timezone?: string
           save_inbound_media?: boolean
           media_limit_bytes?: number | null
+          media_when_full?: string
         }
         Update: {
           id?: string
@@ -145,6 +147,7 @@ export type Database = {
           timezone?: string
           save_inbound_media?: boolean
           media_limit_bytes?: number | null
+          media_when_full?: string
         }
         Relationships: [
           {
@@ -3761,6 +3764,9 @@ export type Database = {
           bytes: number | null
           created_at: string
           stored_at: string | null
+          export_id: string | null
+          exported_at: string | null
+          released_at: string | null
         }
         Insert: {
           message_id: string
@@ -3771,6 +3777,9 @@ export type Database = {
           bytes?: number | null
           created_at?: string
           stored_at?: string | null
+          export_id?: string | null
+          exported_at?: string | null
+          released_at?: string | null
         }
         Update: {
           message_id?: string
@@ -3781,6 +3790,9 @@ export type Database = {
           bytes?: number | null
           created_at?: string
           stored_at?: string | null
+          export_id?: string | null
+          exported_at?: string | null
+          released_at?: string | null
         }
         Relationships: [
           {
@@ -3788,6 +3800,13 @@ export type Database = {
             columns: ["account_id"]
             isOneToOne: false
             referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inbound_media_export_id_fkey"
+            columns: ["export_id"]
+            isOneToOne: false
+            referencedRelation: "media_exports"
             referencedColumns: ["id"]
           },
           {
@@ -4014,6 +4033,48 @@ export type Database = {
             columns: ["account_id"]
             isOneToOne: true
             referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      media_exports: {
+        Row: {
+          id: string
+          account_id: string
+          created_by: string | null
+          created_at: string
+          delivered_at: string | null
+          confirmed_at: string | null
+        }
+        Insert: {
+          id?: string
+          account_id: string
+          created_by?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          confirmed_at?: string | null
+        }
+        Update: {
+          id?: string
+          account_id?: string
+          created_by?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          confirmed_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_exports_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_exports_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           }
         ]
@@ -5850,6 +5911,10 @@ export type Database = {
         Args: { p_account: string; p_id: string; p_lease_seconds?: number }
         Returns: Database["public"]["Tables"]["scheduled_messages"]["Row"][]
       }
+      confirm_media_export: {
+        Args: { p_account: string; p_export: string }
+        Returns: number
+      }
       contact_deal_states: {
         Args: { p_contact_ids: string[] }
         Returns: Json
@@ -6006,6 +6071,10 @@ export type Database = {
         Args: { p_account: string; p_line: string; p_call: string; p_conversation: string; p_contact: string; p_duration: number; p_at: string; p_signal: string; p_direction?: string }
         Returns: string
       }
+      free_inbound_media: {
+        Args: { p_account: string; p_bytes: number; p_only_exported: boolean }
+        Returns: { files: number; bytes: number }[]
+      }
       get_whatsapp_connection_status: {
         Args: { target_account_id: string }
         Returns: string
@@ -6118,6 +6187,10 @@ export type Database = {
         Args: { p_account_id: string; p_query_embedding: string; p_match_count: number }
         Returns: { id: string; content: string; distance: number }[]
       }
+      media_export_summary: {
+        Args: { p_account: string }
+        Returns: { exportable_files: number; exportable_bytes: number; exported_files: number; exported_bytes: number }[]
+      }
       member_account: {
         Args: { min_role?: Database["public"]["Enums"]["account_role_enum"] }
         Returns: string
@@ -6156,6 +6229,10 @@ export type Database = {
       }
       next_ai_summary_deadline: {
         Args: { after_time: string; daily_time: string; time_zone: string }
+        Returns: string
+      }
+      open_media_export: {
+        Args: { p_account: string; p_actor: string; p_max_bytes: number }
         Returns: string
       }
       operations_snapshot: {
@@ -6349,6 +6426,10 @@ export type Database = {
       retry_ai_summary_job: {
         Args: { target_conversation_id: string; token: string; retry_after_seconds: number }
         Returns: undefined
+      }
+      retry_inbound_media: {
+        Args: { p_total: number }
+        Returns: number
       }
       review_ai_learning: {
         Args: { p_account: string; p_proposal: string; p_user: string; p_approve: boolean; p_title: string; p_content: string }
