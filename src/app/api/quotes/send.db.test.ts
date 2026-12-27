@@ -78,16 +78,6 @@ async function issuedQuote(
     opts.filePath === undefined
       ? `account-${company.accountId}/1-quote-1-0000000000000000.${format === 'pdf' ? 'pdf' : 'png'}`
       : opts.filePath;
-  // Solo se envía un archivo que existe en Storage.
-  if (path) {
-    const { error } = await admin.storage
-      .from('chat-media')
-      .upload(path, Buffer.from('x'), {
-        contentType: format === 'pdf' ? 'application/pdf' : 'image/png',
-        upsert: true,
-      });
-    if (error) throw error;
-  }
   const [quote] = await must(
     admin
       .from('quotes')
