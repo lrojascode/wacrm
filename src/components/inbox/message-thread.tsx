@@ -126,6 +126,8 @@ import { TemplatePicker } from './template-picker';
 import dynamic from 'next/dynamic';
 import { AiThreadBanner } from './ai-thread-banner';
 import { useInboxReadQueue } from './inbox-read-provider';
+import { useInboxStore } from './inbox-data-provider';
+import { ChatTagPicker } from './chat-tag-picker';
 import { useConversationAds } from './use-conversation-ads';
 import { useContactNotes } from './use-contact-notes';
 import { MAX_MENTIONS_PER_NOTE } from '@/lib/notes/mentions';
@@ -420,6 +422,7 @@ export function MessageThread({
   // The screen shows the newest messages. Once those are read, so are the
   // unread ones before them, as when the whole thread was on screen.
   const readQueue = useInboxReadQueue();
+  const inbox = useInboxStore();
   useEffect(() => {
     if (!readQueue || !conversationId || !olderUnread?.length) return;
     // Those before may be on screen already, if someone went straight up.
@@ -1433,7 +1436,7 @@ export function MessageThread({
       {/* Header — solid card surface sits on top of the doodle so the
           name/avatar/dropdowns stay legible. */}
       {hasSelection && (
-        <div className="border-border bg-background lg:bg-card short:landscape:max-lg:flex-nowrap short:landscape:max-lg:py-0 flex min-h-12 shrink-0 flex-wrap items-center justify-between border-b px-1 py-1 sm:px-2 lg:h-16 lg:flex-nowrap lg:gap-2 lg:px-4 lg:py-3">
+        <div className="border-border bg-background lg:bg-card short:landscape:max-lg:flex-nowrap short:landscape:max-lg:py-0 @container flex min-h-12 shrink-0 flex-wrap items-center justify-between border-b px-1 py-1 sm:px-2 lg:h-16 lg:flex-nowrap lg:gap-2 lg:px-4 lg:py-3">
           <div className="flex min-w-0 items-center max-lg:flex-1 sm:gap-1 lg:gap-3">
             {/* Back-to-list button — mobile only. Hidden on lg+ where the
               conversation list is always visible next to the thread. */}
@@ -1602,6 +1605,10 @@ export function MessageThread({
                   className={cn('h-3.5 w-3.5', syncing && 'animate-spin')}
                 />
               </button>
+            )}
+
+            {inbox && contact?.tags && can('contacts.write') && (
+              <ChatTagPicker key={contact.id} contact={contact} store={inbox} />
             )}
 
             {/* Status dropdown */}

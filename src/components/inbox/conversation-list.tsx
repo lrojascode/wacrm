@@ -68,7 +68,7 @@ import { useBackToClose } from '@/lib/inbox/back-layers';
 import { shortTimeAgo } from '@/lib/inbox/short-time';
 import { ContactAvatar } from './contact-avatar';
 import { ConversationTags } from './conversation-tags';
-import { TAG_BUTTONS, TagFilterButtons } from './tag-filter-buttons';
+import { TagFilterButtons } from './tag-filter-buttons';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { dateFnsLocale } from '@/lib/i18n/date-locale';
 import { initials } from '@/lib/initials';
@@ -350,9 +350,10 @@ export const ConversationList = memo(function ConversationList({
   const clearContactFilters = () =>
     setView({ selectedTagIds: [], selectedCompany: null });
 
-  // What no button above shows as chosen.
-  const buttonIds = tagButtons.slice(0, TAG_BUTTONS).map(({ id }) => id);
-  const otherTagIds = selectedTagIds.filter((id) => !buttonIds.includes(id));
+  // Chosen, but with no button that says so: deleted since, for one.
+  const otherTagIds = selectedTagIds.filter(
+    (id) => !tagButtons.some((tag) => tag.id === id)
+  );
   const hasContactFilters = otherTagIds.length > 0 || selectedCompany !== null;
 
   const activeFilter = FILTER_OPTIONS.find((o) => o.value === filter);
@@ -513,48 +514,6 @@ export const ConversationList = memo(function ConversationList({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {tags.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                className={cn(
-                  'hover:bg-muted inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs',
-                  selectedTagIds.length > 0
-                    ? 'text-primary'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {t('tags')}
-                {selectedTagIds.length > 0 && (
-                  <span className="bg-primary text-primary-foreground flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold">
-                    {selectedTagIds.length}
-                  </span>
-                )}
-                <ChevronDown className="h-3 w-3" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                className="border-border bg-popover max-h-64 w-56"
-              >
-                {tags.map((t) => (
-                  <DropdownMenuCheckboxItem
-                    key={t.id}
-                    checked={selectedTagIds.includes(t.id)}
-                    onCheckedChange={() => toggleTag(t.id)}
-                    className="text-popover-foreground text-sm"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: t.color }}
-                      />
-                      <span className="truncate">{t.name}</span>
-                    </span>
-                  </DropdownMenuCheckboxItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-
           {companies.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -608,6 +567,7 @@ export const ConversationList = memo(function ConversationList({
           tags={tagButtons}
           selected={selectedTagIds}
           onToggle={toggleTag}
+          onClear={() => setView({ selectedTagIds: [] })}
         />
 
         {hasContactFilters && (
