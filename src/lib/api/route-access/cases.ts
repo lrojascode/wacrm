@@ -1067,6 +1067,16 @@ export const ROUTES: Record<string, RouteCase> = {
   },
   'whatsapp/config#DELETE': { access: owner, disposable: true },
   'whatsapp/config/verify-registration#GET': { access: owner },
+  'whatsapp/health#GET': {
+    access: viewer,
+    meta: () =>
+      Response.json({
+        display_phone_number: '+1 555 0100',
+        quality_rating: 'GREEN',
+        status: 'CONNECTED',
+        whatsapp_business_manager_messaging_limit: 'TIER_2K',
+      }),
+  },
   'whatsapp/media/[mediaId]#GET': {
     access: { role: 'viewer', permission: 'conversations.read' },
     call: byId((r) => r.media(), {}, 'mediaId'),

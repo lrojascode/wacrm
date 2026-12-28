@@ -16,6 +16,7 @@ type Case = [
 /** Every call to Meta: how long it may wait and whether it may have had effect. */
 const CALLS: Record<string, Case> = {
   verifyPhoneNumber: [() => metaApi.verifyPhoneNumber(line), 8, false],
+  fetchPhoneHealth: [() => metaApi.fetchPhoneHealth(line), 8, false],
   getSubscribedApps: [() => metaApi.getSubscribedApps(waba), 8, false],
   getMediaUrl: [
     () => metaApi.getMediaUrl({ mediaId: 'm', accessToken: 'tok' }),

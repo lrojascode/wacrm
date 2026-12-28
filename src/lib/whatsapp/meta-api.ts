@@ -82,6 +82,41 @@ export async function verifyPhoneNumber(
   return response.json();
 }
 
+export interface MetaPhoneHealth {
+  display_phone_number?: string;
+  quality_rating?: string;
+  status?: string;
+  whatsapp_business_manager_messaging_limit?: string;
+}
+
+/** Quality, status and sending limit of the number. */
+export async function fetchPhoneHealth(
+  args: VerifyPhoneNumberArgs
+): Promise<MetaPhoneHealth> {
+  const read = async (fields: string) => {
+    const response = await metaFetch(
+      'query',
+      `${META_API_BASE}/${args.phoneNumberId}?fields=${fields}`,
+      { headers: { Authorization: `Bearer ${args.accessToken}` } }
+    );
+    if (!response.ok) {
+      await throwMetaError(response, `Meta API error: ${response.status}`);
+    }
+    return (await response.json()) as MetaPhoneHealth;
+  };
+  try {
+    return await read(
+      'display_phone_number,quality_rating,status,whatsapp_business_manager_messaging_limit'
+    );
+  } catch (error) {
+    // 100: Meta does not know one of the fields. Quality alone beats nothing.
+    if (error instanceof MetaApiError && error.code === 100) {
+      return read('display_phone_number,quality_rating');
+    }
+    throw error;
+  }
+}
+
 // ============================================================
 // Cloud API registration (subscription for inbound webhooks)
 // ============================================================

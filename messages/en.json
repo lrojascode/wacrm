@@ -4652,5 +4652,32 @@
       "empty": "No quotes were sent in this period.",
       "loadFailed": "The report could not be loaded."
     }
+  },
+  "WhatsappHealth": {
+    "title": "Number health",
+    "loading": "Checking with Meta…",
+    "quality": {
+      "GREEN": "High quality",
+      "YELLOW": "Medium quality",
+      "RED": "Low quality",
+      "UNKNOWN": "No quality data yet"
+    },
+    "limit": {
+      "tier": "Up to {count, number} people in 24 h",
+      "unlimited": "No limit on people",
+      "unknown": "Meta does not report the limit"
+    },
+    "limitHelp": "Counts the people you message first. All your company's numbers in Meta share it, and how much you have used is not shown here.",
+    "checked": "Checked: {time}",
+    "checkedStale": "Meta is not responding. Last data: {time}",
+    "openMeta": "View in Meta",
+    "unavailable": "Could not check the number's health. You can keep working as usual.",
+    "accessLost": "Meta does not accept the saved access. The owner should check the connection in Settings.",
+    "lineAttention": "Meta does not report this number as connected. Check it before sending.",
+    "warning": {
+      "line": "Meta does not report the number as connected: the broadcast may not go out.",
+      "over_limit": "You are messaging {recipients, number} contacts and your limit is {limit, number} people in 24 h. Meta may not deliver to everyone.",
+      "low_quality": "The number's quality is low. Send only to people who expect your message."
+    }
   }
 }
