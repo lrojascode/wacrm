@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
-import { HardDrive } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { Download, HardDrive } from 'lucide-react';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -13,12 +13,20 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
-import { statusErrorKey } from '@/lib/i18n/errors';
+import { routeErrorKey, statusErrorKey } from '@/lib/i18n/errors';
 import { formatSize } from '@/lib/media/format-size';
-import type { InboundMediaState } from '@/lib/storage/inbound-media-state';
+import type {
+  InboundMediaState,
+  OpenMediaExport,
+} from '@/lib/storage/inbound-media-state';
 
 const ENDPOINT = '/api/account/inbound-media';
+const EXPORTS = '/api/export/media';
+/** How often, and for how long, a download in progress is asked about. */
+const POLL_MS = 5_000;
+const POLL_LIMIT_MS = 30 * 60_000;
 
 /** What the owner can change. */
 type Change = Partial<Pick<InboundMediaState, 'enabled'>>;
@@ -40,6 +48,36 @@ export function CustomerFilesCard() {
   const [state, setState] = useState<InboundMediaState | null>(null);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const refresh = useCallback(async () => {
+    const { next } = await request({ cache: 'no-store' });
+    if (next) setState(next);
+  }, []);
+
+  /** The part whose download was started here, and when. */
+  const [download, setDownload] = useState<{ id: string; at: number } | null>(
+    null
+  );
+  const waiting =
+    state?.open && !state.open.delivered ? state.open.id : undefined;
+  useEffect(() => {
+    if (!waiting) return;
+    const check = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    document.addEventListener('visibilitychange', check);
+    const timer =
+      download?.id === waiting
+        ? setInterval(() => {
+            if (Date.now() - download.at > POLL_LIMIT_MS) clearInterval(timer);
+            else check();
+          }, POLL_MS)
+        : undefined;
+    return () => {
+      document.removeEventListener('visibilitychange', check);
+      clearInterval(timer);
+    };
+  }, [waiting, download, refresh]);
 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -110,6 +148,12 @@ export function CustomerFilesCard() {
                   </p>
                 )}
               </div>
+              <Downloads
+                state={state}
+                refresh={refresh}
+                onPrepared={(open) => setState({ ...state, open })}
+                onDownload={(id) => setDownload({ id, at: Date.now() })}
+              />
             </>
           ) : (
             <p className="text-muted-foreground text-sm">
@@ -185,6 +229,155 @@ function Usage({
         <p className="text-muted-foreground text-sm">
           {t('notSaved', { files: notSaved })}
         </p>
+      )}
+    </div>
+  );
+}
+
+function Downloads({
+  state,
+  refresh,
+  onPrepared,
+  onDownload,
+}: {
+  state: InboundMediaState;
+  refresh: () => Promise<void>;
+  onPrepared: (open: OpenMediaExport) => void;
+  onDownload: (id: string) => void;
+}) {
+  const t = useTranslations('Settings.customerFiles');
+  const tErrors = useTranslations('Ui.errors');
+  const locale = useLocale();
+  const [busy, setBusy] = useState(false);
+  const { open, exportable } = state;
+
+  const fail = (status: number | undefined, code?: unknown) => {
+    const found = routeErrorKey(status, code);
+    toast.error(tErrors('key' in found ? found.key : 'unknown'));
+  };
+  const send = (url: string, method: 'HEAD' | 'POST') =>
+    fetch(url, { method, cache: 'no-store' }).catch(() => null);
+
+  async function prepare() {
+    setBusy(true);
+    const response = await send(EXPORTS, 'POST');
+    const body = await response?.json().catch(() => null);
+    if (!response?.ok) fail(response?.status, body?.code);
+    else if (body?.export) onPrepared(body.export);
+    else await refresh();
+    setBusy(false);
+  }
+
+  // The browser downloads by following a link, which cannot show a refusal:
+  // ask first.
+  async function start(id: string) {
+    setBusy(true);
+    const url = `${EXPORTS}/${id}`;
+    const response = await send(url, 'HEAD');
+    if (response?.ok) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '';
+      link.click();
+      onDownload(id);
+    } else {
+      fail(response?.status, response?.headers.get('X-Error-Code'));
+    }
+    setBusy(false);
+  }
+
+  async function confirm(id: string) {
+    setBusy(true);
+    const response = await send(`${EXPORTS}/${id}/confirm`, 'POST');
+    if (!response?.ok) fail(response?.status);
+    await refresh();
+    setBusy(false);
+  }
+
+  if (open) {
+    return (
+      <Part
+        key={open.id}
+        open={open}
+        busy={busy}
+        onDownload={() => void start(open.id)}
+        onConfirm={() => void confirm(open.id)}
+      />
+    );
+  }
+  if (state.files === 0) return null;
+  if (exportable.files === 0) {
+    return <p className="text-muted-foreground text-sm">{t('allDone')}</p>;
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-foreground text-sm tabular-nums">
+        {t('pending', { size: formatSize(exportable.bytes, locale) })}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={busy}
+        onClick={() => void prepare()}
+      >
+        {t('prepare')}
+      </Button>
+    </div>
+  );
+}
+
+function Part({
+  open,
+  busy,
+  onDownload,
+  onConfirm,
+}: {
+  open: OpenMediaExport;
+  busy: boolean;
+  onDownload: () => void;
+  onConfirm: () => void;
+}) {
+  const t = useTranslations('Settings.customerFiles');
+  const locale = useLocale();
+  const format = useFormatter();
+  const id = useId();
+  const [stored, setStored] = useState(false);
+  const day = (at: string) =>
+    format.dateTime(new Date(at), { dateStyle: 'medium' });
+
+  return (
+    <div className="space-y-3">
+      <p className="text-foreground text-sm tabular-nums">
+        {t('part', {
+          from: day(open.from),
+          to: day(open.to),
+          files: open.files,
+          size: formatSize(open.bytes, locale),
+        })}
+      </p>
+      <Button type="button" disabled={busy} onClick={onDownload}>
+        <Download aria-hidden className="size-4" />
+        {t('download')}
+      </Button>
+      {open.delivered && (
+        <div className="space-y-3">
+          <label className="text-foreground flex items-center gap-2 text-sm">
+            <Checkbox
+              aria-labelledby={id}
+              checked={stored}
+              onCheckedChange={(checked) => setStored(checked === true)}
+            />
+            <span id={id}>{t('haveIt')}</span>
+          </label>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!stored || busy}
+            onClick={onConfirm}
+          >
+            {t('confirm')}
+          </Button>
+        </div>
       )}
     </div>
   );

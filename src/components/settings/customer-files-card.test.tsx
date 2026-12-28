@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderEs } from '@/components/contacts/testing';
 
@@ -19,6 +19,17 @@ const STATE = {
   bytes: 4_200_000_000,
   limitBytes: 5_000_000_000,
   notSaved: 0,
+  exportable: { files: 2, bytes: 4_200_000_000 },
+  exported: { files: 0, bytes: 0 },
+  open: null,
+};
+const PART = {
+  id: '00000000-0000-4000-8000-000000000001',
+  files: 2,
+  bytes: 300_000_000,
+  from: '2026-11-01T15:00:00+00:00',
+  to: '2026-12-02T15:00:00+00:00',
+  delivered: false,
 };
 const text = (value: string) => value.replace(/\s/g, ' ');
 const request = vi.fn<typeof fetch>();
@@ -139,4 +150,164 @@ it('no se monta para un administrador', () => {
   renderEs(<ExportSettings />);
   expect(screen.queryByText('Archivos de los clientes')).toBeNull();
   expect(request).not.toHaveBeenCalled();
+});
+
+describe('descarga por partes', () => {
+  const POLL = 5_000;
+  const click = vi.fn();
+  let links: string[];
+
+  beforeEach(() => {
+    links = [];
+    click.mockReset();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
+      links.push(
+        `${this.getAttribute('href')} ${this.hasAttribute('download')}`
+      );
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+  });
+
+  const visibility = (value: 'visible' | 'hidden') => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value,
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  const pass = (ms: number) =>
+    act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  it('prepara, descarga, espera, confirma y pasa a la siguiente', async () => {
+    answer({});
+    renderEs(<CustomerFilesCard />);
+    expect(await screen.findByText(/4,2\sGB sin descargar/)).toBeVisible();
+
+    request.mockResolvedValueOnce(Response.json({ export: PART }));
+    fireEvent.click(button('Preparar descarga'));
+    expect(
+      await screen.findByText(
+        /Del 1 nov 2026 al 2 dic 2026 · 2 archivos · 300\sMB/
+      )
+    ).toBeVisible();
+    expect(request).toHaveBeenLastCalledWith(
+      '/api/export/media',
+      expect.objectContaining({ method: 'POST' })
+    );
+    expect(screen.queryByRole('checkbox')).toBeNull();
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    request.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    fireEvent.click(button('Descargar ZIP'));
+    await waitFor(() => expect(links).toHaveLength(1));
+    expect(request).toHaveBeenLastCalledWith(
+      `/api/export/media/${PART.id}`,
+      expect.objectContaining({ method: 'HEAD' })
+    );
+    expect(links[0]).toBe(`/api/export/media/${PART.id} true`);
+
+    answer({ open: { ...PART, delivered: true } });
+    await pass(POLL);
+    const box = await screen.findByRole('checkbox', {
+      name: 'Comprobé que el ZIP se abre y lo guardé en un lugar seguro',
+    });
+    expect(button('Confirmar y seguir')).toBeDisabled();
+    const asked = request.mock.calls.length;
+    await pass(POLL * 3);
+    expect(request).toHaveBeenCalledTimes(asked);
+
+    fireEvent.click(box);
+    request.mockResolvedValueOnce(Response.json({ files: 2 }));
+    const next = { ...PART, id: PART.id.replace(/1$/, '2'), delivered: true };
+    answer({ open: next });
+    fireEvent.click(button('Confirmar y seguir'));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(asked + 2));
+    expect(request.mock.calls[asked][0]).toBe(
+      `/api/export/media/${PART.id}/confirm`
+    );
+    // La casilla vuelve a empezar en la parte siguiente.
+    await waitFor(() => expect(screen.getByRole('checkbox')).not.toBeChecked());
+    expect(button('Confirmar y seguir')).toBeDisabled();
+  });
+
+  it('sin nada pendiente lo dice', async () => {
+    answer({ exportable: { files: 0, bytes: 0 } });
+    renderEs(<CustomerFilesCard />);
+    expect(
+      await screen.findByText('Ya descargaste todos los archivos.')
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Preparar descarga' })
+    ).toBeNull();
+  });
+
+  it('si hay que volver a entrar, lo dice y no descarga', async () => {
+    answer({ open: PART });
+    renderEs(<CustomerFilesCard />);
+    request.mockResolvedValueOnce(
+      new Response(null, {
+        status: 403,
+        headers: { 'X-Error-Code': 'reauth_required' },
+      })
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Descargar ZIP' })
+    );
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Vuelve a iniciar sesión para continuar.'
+      )
+    );
+    expect(links).toEqual([]);
+  });
+
+  it('consulta solo con la pestaña visible, 30 minutos como máximo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    answer({ open: PART });
+    const view = renderEs(<CustomerFilesCard />);
+    const download = await screen.findByRole('button', {
+      name: 'Descargar ZIP',
+    });
+    request.mockImplementation(async (_url, init) =>
+      init?.method === 'HEAD'
+        ? new Response(null, { status: 204 })
+        : Response.json({ ...STATE, open: PART })
+    );
+    fireEvent.click(download);
+    await waitFor(() => expect(links).toHaveLength(1));
+
+    request.mockClear();
+    await pass(POLL);
+    expect(request).toHaveBeenCalledTimes(1);
+
+    visibility('hidden');
+    await pass(POLL * 4);
+    expect(request).toHaveBeenCalledTimes(1);
+    visibility('visible');
+    await pass(0);
+    expect(request).toHaveBeenCalledTimes(2);
+
+    await pass(31 * 60_000);
+    request.mockClear();
+    await pass(POLL * 4);
+    expect(request).not.toHaveBeenCalled();
+
+    fireEvent.click(download);
+    await waitFor(() => expect(links).toHaveLength(2));
+    view.unmount();
+    request.mockClear();
+    await pass(POLL * 4);
+    visibility('visible');
+    expect(request).not.toHaveBeenCalled();
+  });
 });

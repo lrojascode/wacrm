@@ -650,6 +650,19 @@ export const ROUTES: Record<string, RouteCase> = {
     }),
   },
   'export/full#GET': { access: owner },
+  'export/media#POST': { access: owner },
+  'export/media/[id]#HEAD': {
+    access: owner,
+    call: byId((r) => r.mediaExport()),
+  },
+  'export/media/[id]#GET': {
+    access: owner,
+    call: byId((r) => r.mediaExport()),
+  },
+  'export/media/[id]/confirm#POST': {
+    access: owner,
+    call: byId((r) => r.mediaExport()),
+  },
   'business-hours#GET': { access: { role: 'viewer' } },
   'business-hours#PUT': {
     access: { role: 'admin' },

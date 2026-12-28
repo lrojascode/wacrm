@@ -3,11 +3,29 @@
 // Cada función devuelve una clave de `Ui.errors`; el componente la traduce.
 
 export type ErrorKey =
-  | 'network' | 'unauthorized' | 'forbidden' | 'notFound' | 'invalid' | 'conflict'
-  | 'tooMany' | 'server' | 'unknown'
-  | 'invalidCredentials' | 'emailNotConfirmed' | 'userExists' | 'weakPassword'
-  | 'samePassword' | 'linkExpired' | 'codeInvalid' | 'signupClosed' | 'reauthRequired'
-  | 'personalData' | 'keyUnreadable' | 'handoffRequired' | 'emptyResponse' | 'noMessages';
+  | 'network'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'notFound'
+  | 'invalid'
+  | 'conflict'
+  | 'tooMany'
+  | 'server'
+  | 'unknown'
+  | 'invalidCredentials'
+  | 'emailNotConfirmed'
+  | 'userExists'
+  | 'weakPassword'
+  | 'samePassword'
+  | 'linkExpired'
+  | 'codeInvalid'
+  | 'signupClosed'
+  | 'reauthRequired'
+  | 'personalData'
+  | 'keyUnreadable'
+  | 'handoffRequired'
+  | 'emptyResponse'
+  | 'noMessages';
 
 /** Por estado HTTP: lo único fiable de una respuesta de nuestras rutas. */
 export function statusErrorKey(status: number | null | undefined): ErrorKey {
@@ -30,16 +48,28 @@ const BY_ROUTE_CODE: Record<string, ErrorKey> = {
   no_messages: 'noMessages',
   handoff_required: 'handoffRequired',
   empty_response: 'emptyResponse',
+  reauth_required: 'reauthRequired',
 };
 
 /** Lo que dijo el proveedor de IA: claves de `AiCommercial.status.errors`. */
-export type AiErrorKey = 'invalid_key' | 'rate_limited' | 'timeout' | 'provider_error' | 'network_error';
-const AI_CODES: readonly string[] = ['invalid_key', 'rate_limited', 'timeout', 'provider_error', 'network_error'] satisfies AiErrorKey[];
+export type AiErrorKey =
+  | 'invalid_key'
+  | 'rate_limited'
+  | 'timeout'
+  | 'provider_error'
+  | 'network_error';
+const AI_CODES: readonly string[] = [
+  'invalid_key',
+  'rate_limited',
+  'timeout',
+  'provider_error',
+  'network_error',
+] satisfies AiErrorKey[];
 
 /** Por código si lo conocemos; si no, por estado. Nunca con `error`. */
 export function routeErrorKey(
   status: number | null | undefined,
-  code?: unknown,
+  code?: unknown
 ): { ai: AiErrorKey } | { key: ErrorKey } {
   if (typeof code === 'string') {
     if (AI_CODES.includes(code)) return { ai: code as AiErrorKey };
@@ -93,7 +123,8 @@ const BY_TEXT: [RegExp, ErrorKey][] = [
 export function authErrorKey(error: AuthLike | null | undefined): ErrorKey {
   if (!error) return 'unknown';
   // El proveedor no llegó a contestar: la red, no la persona.
-  if (error.status === 0 || error.name === 'AuthRetryableFetchError') return 'network';
+  if (error.status === 0 || error.name === 'AuthRetryableFetchError')
+    return 'network';
   if (error.code && BY_CODE[error.code]) return BY_CODE[error.code];
   const known = BY_TEXT.find(([pattern]) => pattern.test(error.message ?? ''));
   if (known) return known[1];
@@ -101,12 +132,23 @@ export function authErrorKey(error: AuthLike | null | undefined): ErrorKey {
 }
 
 /** Un fallo al llamar a `fetch`: sin respuesta, es la red. */
-export function fetchErrorKey(response: { status: number } | null | undefined): ErrorKey {
+export function fetchErrorKey(
+  response: { status: number } | null | undefined
+): ErrorKey {
   return statusErrorKey(response?.status);
 }
 
 /** Un error de PostgREST o de Storage (códigos de Postgres), sin su texto. */
-export function dbErrorKey(error: { code?: string | null; statusCode?: string | number | null; status?: number | null } | null | undefined): ErrorKey {
+export function dbErrorKey(
+  error:
+    | {
+        code?: string | null;
+        statusCode?: string | number | null;
+        status?: number | null;
+      }
+    | null
+    | undefined
+): ErrorKey {
   if (!error) return 'unknown';
   const code = error.code ?? '';
   if (code === '42501') return 'forbidden';
