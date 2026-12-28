@@ -588,6 +588,8 @@
       "filterOpen": "Open",
       "filterPending": "Pending",
       "filterClosed": "Closed",
+      "moreTags": "{count, plural, one {# more tag} other {# more tags}}: {names}",
+      "filterByTag": "Filter by tag",
       "tags": "Tags",
       "company": "Company",
       "allCompanies": "All companies",
@@ -840,6 +842,9 @@
     },
     "sidebar": {
       "contactInfo": "Contact info",
+      "editTags": "Edit tags",
+      "createTags": "Create tags in Settings",
+      "tagError": "The tag could not be changed. Try again.",
       "tags": "Tags",
       "notes": "Notes",
       "deals": "Deals",

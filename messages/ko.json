@@ -302,6 +302,8 @@
       "filterOpen": "열림",
       "filterPending": "대기 중",
       "filterClosed": "닫힘",
+      "moreTags": "태그 {count}개 더: {names}",
+      "filterByTag": "태그로 필터링",
       "tags": "태그",
       "company": "회사",
       "allCompanies": "전체 회사",
@@ -554,6 +556,9 @@
     },
     "sidebar": {
       "contactInfo": "연락처 정보",
+      "editTags": "태그 편집",
+      "createTags": "설정에서 태그 만들기",
+      "tagError": "태그를 변경하지 못했습니다. 다시 시도하세요.",
       "tags": "태그",
       "notes": "메모",
       "deals": "딜",

@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import dynamic from 'next/dynamic';
 import { useAuth } from '@/hooks/use-auth';
 import { useInboxStore } from './inbox-data-provider';
+import { ContactTags } from './contact-tags';
 import { NoteText } from './note-text';
 import { useMentionPicker } from './use-mention-picker';
 import { saveContactNote } from '@/lib/notes/save-note';
@@ -31,7 +32,6 @@ import {
   Mail,
   Copy,
   Check,
-  Tag as TagIcon,
   DollarSign,
   StickyNote,
   Plus,
@@ -116,7 +116,7 @@ function ContactSidebarContent({
   const [deals, setDeals] = useState<Deal[]>([]);
   const [notes, setNotes] = useState<ContactNote[]>([]);
   const [tasks, setTasks] = useState<ContactTask[]>([]);
-  const [tags, setTags] = useState<(Tag & { contact_tag_id: string })[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
   const [newNote, setNewNote] = useState('');
   const [addingNote, setAddingNote] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
@@ -169,7 +169,7 @@ function ContactSidebarContent({
           .order('due_at', { ascending: true }),
         supabase
           .from('contact_tags')
-          .select('id, tag_id, tags(*)')
+          .select('tags(*)')
           .eq('contact_id', contact.id)
           .abortSignal(controller.signal),
       ]);
@@ -185,13 +185,11 @@ function ContactSidebarContent({
       if (notesRes.data) setNotes(notesRes.data);
       if (tasksRes.data) setTasks(tasksRes.data);
       if (tagsRes.data) {
-        const mapped = tagsRes.data
-          .filter((ct: Record<string, unknown>) => ct.tags)
-          .map((ct: Record<string, unknown>) => ({
-            ...(ct.tags as Tag),
-            contact_tag_id: ct.id as string,
-          }));
-        setTags(mapped);
+        setTags(
+          tagsRes.data
+            .map((ct: Record<string, unknown>) => ct.tags as Tag | null)
+            .filter((tag) => tag !== null)
+        );
       }
     })()
       .catch((error) => {
@@ -452,30 +450,13 @@ function ContactSidebarContent({
                   className="mb-4"
                 />
               )}
-              {/* Tags */}
-              <div>
-                <div className="text-muted-foreground flex items-center gap-2 px-1 text-xs font-medium tracking-wider uppercase">
-                  <TagIcon className="h-3 w-3" />
-                  {tSidebar('tags')}
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {tags.length === 0 && !loadFailed ? (
-                    <p className="text-muted-foreground px-1 text-xs">
-                      {tSidebar('noTags')}
-                    </p>
-                  ) : (
-                    tags.map((tag) => (
-                      <span
-                        key={tag.contact_tag_id}
-                        className="max-w-full rounded-full px-2 py-0.5 text-[10px] font-medium wrap-anywhere"
-                        style={tagStyle(tag.color)}
-                      >
-                        {tag.name}
-                      </span>
-                    ))
-                  )}
-                </div>
-              </div>
+              <ContactTags
+                contactId={contact.id}
+                tags={tags}
+                onTagsChange={setTags}
+                failed={loadFailed}
+                store={inbox}
+              />
 
               {/* Divider */}
               <div className="border-border my-4 border-t" />

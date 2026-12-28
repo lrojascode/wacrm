@@ -588,6 +588,8 @@
       "filterOpen": "Abiertas",
       "filterPending": "Pendientes",
       "filterClosed": "Cerradas",
+      "moreTags": "{count, plural, one {# etiqueta más} other {# etiquetas más}}: {names}",
+      "filterByTag": "Filtrar por etiqueta",
       "tags": "Etiquetas",
       "company": "Empresa",
       "allCompanies": "Todas las empresas",
@@ -840,6 +842,9 @@
     },
     "sidebar": {
       "contactInfo": "Información del contacto",
+      "editTags": "Editar etiquetas",
+      "createTags": "Crear etiquetas en Configuración",
+      "tagError": "No se pudo cambiar la etiqueta. Inténtalo de nuevo.",
       "tags": "Etiquetas",
       "notes": "Notas",
       "deals": "Negocios",
