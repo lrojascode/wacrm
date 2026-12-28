@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Conversation, Contact, Message } from '@/types';
+import type { Conversation, Contact, Message, Tag } from '@/types';
 import { useInboxMessages } from '@/hooks/use-inbox-messages';
 
 const mocks = vi.hoisted(() => ({
@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   reactions: vi.fn(),
   translate: (key: string) => key,
   permissions: new Set(['conversations.write']),
+  inbox: null as unknown,
+  tags: undefined as Tag[] | undefined,
   format: { dateTime: (date: Date) => date.toISOString() },
 }));
 vi.mock('next-intl', () => ({
@@ -28,6 +30,10 @@ vi.mock('@/hooks/use-auth', () => ({
     user: { id: 'user' },
     workspacePermissions: mocks.permissions,
   }),
+}));
+vi.mock('./inbox-data-provider', async (original) => ({
+  ...(await original<typeof import('./inbox-data-provider')>()),
+  useInboxStore: () => mocks.inbox,
 }));
 vi.mock('@/hooks/use-presence', () => ({
   usePresence: () => ({
@@ -225,7 +231,7 @@ function Harness({ id = 'A' }: { id?: string }) {
       </button>
       <MessageThread
         conversation={{ id, status: 'open', unread_count: 0 } as Conversation}
-        contact={{ ...contact, name: `Cliente ${id}` }}
+        contact={{ ...contact, name: `Cliente ${id}`, tags: mocks.tags }}
         {...state}
         onStatusChange={vi.fn()}
         onAssignChange={vi.fn()}
@@ -275,6 +281,8 @@ function readingGeometry(top = 200, height = 1000) {
 
 beforeEach(() => {
   mocks.permissions = new Set(['conversations.write']);
+  mocks.inbox = null;
+  mocks.tags = undefined;
   mocks.query.mockReset();
   mocks.reactions.mockReset().mockResolvedValue({ data: [], error: null });
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -282,6 +290,24 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('las etiquetas del cliente en la cabecera', () => {
+  beforeEach(() => {
+    mocks.inbox = new InboxStore('account', {} as SupabaseClient);
+    mocks.tags = [{ id: 'n', name: 'Norte', color: '#3b82f6' } as Tag];
+  });
+
+  it('están a la vista de quien puede editar contactos', async () => {
+    mocks.permissions = new Set(['conversations.write', 'contacts.write']);
+    await openThread();
+    expect(screen.getByRole('button', { name: 'Norte' })).toBeInTheDocument();
+  });
+
+  it('sin ese permiso no están', async () => {
+    await openThread();
+    expect(screen.queryByRole('button', { name: 'Norte' })).toBeNull();
+  });
 });
 
 describe('quotes sent from the chat', () => {

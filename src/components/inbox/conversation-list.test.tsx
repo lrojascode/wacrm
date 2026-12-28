@@ -608,13 +608,13 @@ describe('etiquetas del cliente', () => {
     ];
     const all = [tagged('Uno', sur), tagged('Dos', sur, norte), tagged('Tres')];
     const rerender = show(all, [nadie, norte, sur]);
-    expect(buttons()).toEqual(['Sur', 'Norte', 'Nadie']);
+    expect(buttons()).toEqual(['Todos', 'Sur', 'Norte', 'Nadie']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Norte' }));
     expect(rows()).toEqual(['Dos']);
     // Filtrar trae más chats de esa etiqueta: los botones no se mueven.
     rerender([...all, tagged('Cuatro', norte), tagged('Cinco', norte)]);
-    expect(buttons()).toEqual(['Sur', 'Norte', 'Nadie']);
+    expect(buttons()).toEqual(['Todos', 'Sur', 'Norte', 'Nadie']);
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Norte', pressed: true })
@@ -622,14 +622,38 @@ describe('etiquetas del cliente', () => {
     expect(rows()).toHaveLength(5);
   });
 
-  it('una elegida que no tiene botón en el ordenador sigue a la vista', () => {
-    const tags = Array.from({ length: 8 }, (_, i) => tag(`t${i}`));
-    show([tagged('Uno', tags[7])], tags);
-    // La más usada va primero; las demás, por nombre: t6 queda la última.
-    const last = screen.getByRole('button', { name: 't6' });
-    expect(last).toHaveClass('lg:hidden');
-    fireEvent.click(last);
-    expect(screen.getAllByRole('button', { name: 't6' })).toHaveLength(2);
+  it('«Todos» quita las etiquetas elegidas y dice que no hay ninguna', () => {
+    const norte = tag('n', 'Norte');
+    show([tagged('Uno', norte), tagged('Dos')], [norte]);
+    const todos = () => screen.getByRole('button', { name: 'Todos' });
+    expect(todos()).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Norte' }));
+    expect(todos()).toHaveAttribute('aria-pressed', 'false');
+    expect(rows()).toEqual(['Uno']);
+    fireEvent.click(todos());
+    expect(rows()).toEqual(['Uno', 'Dos']);
+  });
+
+  it('en un ordenador el resto está en el menú, y la elegida allí pasa a la fila', async () => {
+    const tags = Array.from({ length: 6 }, (_, i) => tag(`t${i}`));
+    show([tagged('Uno', tags[5]), tagged('Dos')], tags);
+    // La más usada va primero; las demás, por nombre: t4 queda la última.
+    const last = () => screen.getByRole('button', { name: 't4', hidden: true });
+    expect(last()).toHaveClass('lg:hidden');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Todas las etiquetas' })
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitemcheckbox', { name: 't4' })
+    );
+    expect(last()).not.toHaveClass('lg:hidden');
+    expect(last()).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('una elegida que ya no existe se puede quitar', () => {
+    const norte = tag('n', 'Norte');
+    act(() => store.setView({ selectedTagIds: ['borrada'] }));
+    show([tagged('Uno', norte)], [norte]);
     fireEvent.click(screen.getByRole('button', { name: 'Limpiar todo' }));
     expect(rows()).toEqual(['Uno']);
   });

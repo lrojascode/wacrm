@@ -24,6 +24,8 @@ vi.mock('@/lib/contacts/tag-api', () => ({
   deleteContactTag: mocks.remove,
 }));
 const { ContactTags } = await import('./contact-tags');
+const { ChatTagPicker } = await import('./chat-tag-picker');
+const { useInboxSlice } = await import('./inbox-data-provider');
 
 Element.prototype.getAnimations ??= () => [];
 const tag = (id: string) => ({ id, name: id, color: '#3b82f6' }) as Tag;
@@ -130,4 +132,36 @@ it('una empresa sin etiquetas encuentra dónde crearlas', async () => {
       name: 'Crear etiquetas en Configuración',
     })
   ).toHaveAttribute('href', '/settings?tab=fields');
+});
+
+/** La cabecera del chat: lee las etiquetas del cliente de la bandeja. */
+function Header() {
+  const contact = useInboxSlice(
+    store,
+    (state) => state.conversations.find(({ id }) => id === 'c1')!.contact!
+  );
+  return (
+    <NextIntlClientProvider locale="es" messages={es} timeZone="America/Lima">
+      <ChatTagPicker contact={contact} store={store} />
+    </NextIntlClientProvider>
+  );
+}
+
+it('la cabecera del chat dice cuáles tiene y las cambia', async () => {
+  render(<Header />);
+  const picker = (name: string) => screen.getByRole('button', { name });
+  fireEvent.click(picker('Norte'));
+  await act(async () => fireEvent.click(await option('Sur')));
+  expect(mocks.add).toHaveBeenCalledWith('k1', 'Sur');
+  const both = screen.getByLabelText('2 etiquetas: Norte, Sur', {
+    selector: 'button',
+  });
+  expect(both.querySelectorAll('[data-dot]')).toHaveLength(2);
+
+  await act(async () => fireEvent.click(await option('Sur')));
+  await act(async () => fireEvent.click(await option('Norte')));
+  expect(
+    screen.getByLabelText('Etiquetar', { selector: 'button' })
+  ).toBeInTheDocument();
+  expect(tagsOf('c1')).toEqual([]);
 });
