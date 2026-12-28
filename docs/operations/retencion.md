@@ -5,7 +5,7 @@
 | Qué | Plazo | Qué se hace |
 |---|---|---|
 | Mensajes, contactos, negocios, notas | Sin límite | Nunca se tocan |
-| Archivos recibidos | Lo mismo que su mensaje, hasta llenar el tope | Se borran con él |
+| Archivos recibidos | Lo mismo que su mensaje, hasta llenar el tope. Al llenarse, lo que la empresa eligió retirar | Se borran con él |
 | Historial de automatizaciones y esperas terminadas | 90 días | Se borran. Una espera en curso conserva su historial |
 | Pasos de los flujos | 90 días | Se borran |
 | Datos que el cliente escribió en un flujo | 90 días tras terminar | Se vacían; la ejecución queda para las cifras |

@@ -1,12 +1,14 @@
-// /api/account/inbound-media — what the files customers send take up, and
-// whether to keep them. Owner only.
+// /api/account/inbound-media — what the files customers send take up, whether
+// to keep them and what to do when the space runs out. Owner only.
 //
-// `accounts.save_inbound_media` (migration 111) has no UPDATE grant for
-// `authenticated`: this route is the way to change it.
+// `accounts.save_inbound_media` (migration 111) and `media_when_full` (115)
+// have no UPDATE grant for `authenticated`: this route is the way to change them.
 
 import { NextResponse } from 'next/server';
 
+import { recordAudit } from '@/lib/audit/record';
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
+import { WHEN_FULL, type WhenFull } from '@/lib/media/media-state';
 import { log } from '@/lib/observability/log';
 import {
   checkRateLimit,
@@ -47,14 +49,18 @@ export async function PUT(request: Request) {
 
     const body = (await request.json().catch(() => null)) as {
       enabled?: unknown;
+      whenFull?: unknown;
     } | null;
     const enabled = body?.enabled;
-    if (typeof enabled !== 'boolean') {
-      return NextResponse.json(
-        { error: "'enabled' must be a boolean" },
-        { status: 400 }
-      );
-    }
+    const whenFull = body?.whenFull;
+    const invalid = (error: string) =>
+      NextResponse.json({ error }, { status: 400 });
+    if (enabled === undefined && whenFull === undefined)
+      return invalid("'enabled' or 'whenFull' is required");
+    if (enabled !== undefined && typeof enabled !== 'boolean')
+      return invalid("'enabled' must be a boolean");
+    if (whenFull !== undefined && !WHEN_FULL.includes(whenFull as WhenFull))
+      return invalid("'whenFull' is not a known option");
 
     const failed = (error: unknown) => {
       log.error('media.setting_failed', { accountId: ctx.accountId, error });
@@ -64,9 +70,22 @@ export async function PUT(request: Request) {
       );
     };
     const db = supabaseAdmin(ctx.userId);
+    if (whenFull !== undefined) {
+      // Before the change: it decides what may be deleted.
+      try {
+        await recordAudit(ctx, 'media.when_full', {
+          value: whenFull as WhenFull,
+        });
+      } catch (auditError) {
+        return failed(auditError);
+      }
+    }
     const { error } = await db
       .from('accounts')
-      .update({ save_inbound_media: enabled })
+      .update({
+        ...(enabled !== undefined && { save_inbound_media: enabled }),
+        ...(whenFull !== undefined && { media_when_full: whenFull }),
+      })
       .eq('id', ctx.accountId)
       .select('id')
       .single();

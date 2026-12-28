@@ -111,6 +111,7 @@ export type Database = {
           timezone: string
           save_inbound_media: boolean
           media_limit_bytes: number | null
+          media_when_full: string
         }
         Insert: {
           id?: string
@@ -128,6 +129,7 @@ export type Database = {
           timezone?: string
           save_inbound_media?: boolean
           media_limit_bytes?: number | null
+          media_when_full?: string
         }
         Update: {
           id?: string
@@ -145,6 +147,7 @@ export type Database = {
           timezone?: string
           save_inbound_media?: boolean
           media_limit_bytes?: number | null
+          media_when_full?: string
         }
         Relationships: [
           {
@@ -3763,6 +3766,7 @@ export type Database = {
           stored_at: string | null
           export_id: string | null
           exported_at: string | null
+          released_at: string | null
         }
         Insert: {
           message_id: string
@@ -3775,6 +3779,7 @@ export type Database = {
           stored_at?: string | null
           export_id?: string | null
           exported_at?: string | null
+          released_at?: string | null
         }
         Update: {
           message_id?: string
@@ -3787,6 +3792,7 @@ export type Database = {
           stored_at?: string | null
           export_id?: string | null
           exported_at?: string | null
+          released_at?: string | null
         }
         Relationships: [
           {
@@ -6065,6 +6071,10 @@ export type Database = {
         Args: { p_account: string; p_line: string; p_call: string; p_conversation: string; p_contact: string; p_duration: number; p_at: string; p_signal: string; p_direction?: string }
         Returns: string
       }
+      free_inbound_media: {
+        Args: { p_account: string; p_bytes: number; p_only_exported: boolean }
+        Returns: { files: number; bytes: number }[]
+      }
       get_whatsapp_connection_status: {
         Args: { target_account_id: string }
         Returns: string
@@ -6416,6 +6426,10 @@ export type Database = {
       retry_ai_summary_job: {
         Args: { target_conversation_id: string; token: string; retry_after_seconds: number }
         Returns: undefined
+      }
+      retry_inbound_media: {
+        Args: { p_total: number }
+        Returns: number
       }
       review_ai_learning: {
         Args: { p_account: string; p_proposal: string; p_user: string; p_approve: boolean; p_title: string; p_content: string }

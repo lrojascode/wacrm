@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import es from '../../../messages/es.json';
 import type { OutgoingMessage } from '@/lib/inbox/outgoing';
 import type { Message } from '@/types';
@@ -24,6 +24,60 @@ const show = (extra: Partial<OutgoingMessage>, props = {}) =>
       <MessageBubble message={message(extra)} author="Ana" {...props} />
     </NextIntlClientProvider>
   );
+
+describe('a file that is no longer kept', () => {
+  const url = '/api/whatsapp/media/abc';
+  const answer = (state: string) => {
+    const request = vi.fn(
+      async () =>
+        new Response(null, {
+          status: 410,
+          headers: { 'X-Media-State': state },
+        })
+    );
+    vi.stubGlobal('fetch', request);
+    return request;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['image', 'img'],
+    ['video', 'video'],
+    ['audio', 'audio'],
+  ] as const)(
+    'a %s asks only once it fails, and says why',
+    async (content_type, tag) => {
+      const request = answer('released');
+      const { container } = show({
+        sender_type: 'customer',
+        content_type,
+        media_url: url,
+      });
+      expect(request).not.toHaveBeenCalled();
+
+      fireEvent.error(container.querySelector(tag)!);
+      expect(
+        await screen.findByText('Archivo retirado del CRM para liberar espacio')
+      ).toBeVisible();
+      expect(request).toHaveBeenCalledWith(url, { method: 'HEAD' });
+    }
+  );
+
+  it('a document says it was never saved', async () => {
+    answer('not_saved');
+    show({
+      sender_type: 'customer',
+      content_type: 'document',
+      content_text: 'foto.jpg',
+      media_url: url,
+    });
+    expect(
+      await screen.findByText(
+        'Este archivo no se guardó y WhatsApp ya lo borró'
+      )
+    ).toBeVisible();
+  });
+});
 
 describe('author and delivery without relying on side or colour (A11Y-006)', () => {
   it.each([

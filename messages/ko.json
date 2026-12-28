@@ -460,6 +460,8 @@
       "video": "동영상",
       "audio": "오디오",
       "unavailable": "{label}을(를) 사용할 수 없습니다",
+      "mediaReleased": "공간 확보를 위해 CRM에서 제거된 파일",
+      "mediaNotSaved": "저장되지 않은 파일이며 WhatsApp에서 이미 삭제되었습니다",
       "document": "문서",
       "pdfOpen": "PDF 뷰어에서 {label} 열기",
       "pdfLoading": "PDF를 불러오는 중…",
@@ -3318,7 +3320,21 @@
       "notConfigured": "이 설치에는 아직 파일을 저장할 곳이 없습니다.",
       "loading": "불러오는 중…",
       "loadFailed": "파일 사용량을 불러오지 못했습니다.",
-      "retry": "다시 시도"
+      "retry": "다시 시도",
+      "fullTitle": "공간이 가득 차면",
+      "release_exported": "다운로드한 파일 삭제",
+      "release_exportedHint": "해당 파일이 없으면 새 파일을 저장하지 않고 알려 드립니다.",
+      "release_oldest": "항상 오래된 파일부터 삭제",
+      "release_oldestHint": "다운로드하지 않은 파일도 포함됩니다.",
+      "stop": "아무것도 삭제하지 않음",
+      "stopHint": "공간이 생길 때까지 새 파일을 저장하지 않습니다.",
+      "oldestTitle": "다운로드하지 않은 파일을 삭제할까요?",
+      "oldestBody": "공간이 가득 차면 가장 오래된 파일이 삭제되며 복구할 수 없습니다.",
+      "exportedSize": "다운로드했지만 클라우드에 남아 있는 파일 {size}",
+      "release": "클라우드에서 삭제",
+      "releaseBody": "채팅에서 더 이상 열리지 않습니다. ZIP 파일을 보관하세요.",
+      "released": "파일을 삭제하는 중입니다",
+      "cancel": "취소"
     },
     "export": {
       "title": "데이터 내보내기",
@@ -3864,6 +3880,8 @@
       "compat_bridge_open": "이전 버전에 필요한 접근이 아직 열려 있어 모든 구성원이 암호화된 자격 증명을 읽을 수 있습니다. 해당 설치를 종료한 뒤 docs/deploy/wacrm-next-4-compat-close.sql을 적용하세요.",
       "operations_alert": "설치에 확인이 필요합니다: {detail}",
       "ads_sync_stale": "광고가 48시간 넘게 동기화되지 않았습니다. 지출과 ROI가 불완전할 수 있습니다.",
+      "media_space_low": "고객 파일이 공간의 {detail}%를 사용하고 있습니다. 설정 → 데이터 내보내기에서 다운로드하세요.",
+      "media_full": "공간이 부족해 새 고객 파일이 저장되지 않고 있습니다. 설정 → 데이터 내보내기에서 공간을 확보하세요.",
       "dismiss": "알림 숨기기"
     }
   },

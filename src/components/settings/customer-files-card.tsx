@@ -14,9 +14,18 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { routeErrorKey, statusErrorKey } from '@/lib/i18n/errors';
 import { formatSize } from '@/lib/media/format-size';
+import { WHEN_FULL, type WhenFull } from '@/lib/media/media-state';
 import type {
   InboundMediaState,
   OpenMediaExport,
@@ -29,11 +38,11 @@ const POLL_MS = 5_000;
 const POLL_LIMIT_MS = 30 * 60_000;
 
 /** What the owner can change. */
-type Change = Partial<Pick<InboundMediaState, 'enabled'>>;
+type Change = Partial<Pick<InboundMediaState, 'enabled' | 'whenFull'>>;
 
 /** `next` is null when there is no answer to show. */
-async function request(init: RequestInit) {
-  const response = await fetch(ENDPOINT, init).catch(() => null);
+async function request(init: RequestInit, url = ENDPOINT) {
+  const response = await fetch(url, init).catch(() => null);
   const next: InboundMediaState | null = response?.ok
     ? await response.json().catch(() => null)
     : null;
@@ -86,6 +95,24 @@ export function CustomerFilesCard() {
       else setFailed(true);
     });
   }, [attempt]);
+
+  async function release() {
+    setSaving(true);
+    const { response, next } = await request(
+      { method: 'POST' },
+      `${ENDPOINT}/release`
+    );
+    if (next) {
+      setState(next);
+      toast.success(t('released'));
+    } else {
+      const body = await response?.json().catch(() => null);
+      const found = routeErrorKey(response?.status, body?.code);
+      toast.error(tErrors('key' in found ? found.key : 'unknown'));
+      await refresh();
+    }
+    setSaving(false);
+  }
 
   async function save(change: Change) {
     const previous = state;
@@ -154,6 +181,18 @@ export function CustomerFilesCard() {
                 onPrepared={(open) => setState({ ...state, open })}
                 onDownload={(id) => setDownload({ id, at: Date.now() })}
               />
+              <WhenFullChoice
+                value={state.whenFull}
+                disabled={saving}
+                onChange={(whenFull) => void save({ whenFull })}
+              />
+              {state.exported.bytes > 0 && (
+                <Release
+                  bytes={state.exported.bytes}
+                  disabled={saving}
+                  onRelease={() => void release()}
+                />
+              )}
             </>
           ) : (
             <p className="text-muted-foreground text-sm">
@@ -230,6 +269,147 @@ function Usage({
           {t('notSaved', { files: notSaved })}
         </p>
       )}
+    </div>
+  );
+}
+
+function Confirm({
+  open,
+  title,
+  body,
+  action,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  title: string;
+  body: string;
+  action: string;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const t = useTranslations('Settings.customerFiles');
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{body}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            {t('cancel')}
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => {
+              onClose();
+              onConfirm();
+            }}
+          >
+            {action}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function WhenFullChoice({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: WhenFull;
+  disabled: boolean;
+  onChange: (value: WhenFull) => void;
+}) {
+  const t = useTranslations('Settings.customerFiles');
+  const id = useId();
+  const [asking, setAsking] = useState(false);
+
+  return (
+    <fieldset className="space-y-2" disabled={disabled}>
+      <legend className="text-foreground mb-2 text-sm font-medium">
+        {t('fullTitle')}
+      </legend>
+      {WHEN_FULL.map((option) => (
+        <label
+          key={option}
+          className="flex items-start gap-2 text-sm pointer-coarse:min-h-11"
+        >
+          <input
+            type="radio"
+            name={id}
+            value={option}
+            checked={value === option}
+            aria-labelledby={`${id}-${option}`}
+            aria-describedby={`${id}-${option}-hint`}
+            onChange={() =>
+              option === 'release_oldest' ? setAsking(true) : onChange(option)
+            }
+            className="accent-primary mt-0.5 size-4 shrink-0"
+          />
+          <span>
+            <span id={`${id}-${option}`} className="text-foreground block">
+              {t(option)}
+            </span>
+            <span
+              id={`${id}-${option}-hint`}
+              className="text-muted-foreground block text-xs"
+            >
+              {t(`${option}Hint`)}
+            </span>
+          </span>
+        </label>
+      ))}
+      <Confirm
+        open={asking}
+        title={t('oldestTitle')}
+        body={t('oldestBody')}
+        action={t('release_oldest')}
+        onClose={() => setAsking(false)}
+        onConfirm={() => onChange('release_oldest')}
+      />
+    </fieldset>
+  );
+}
+
+function Release({
+  bytes,
+  disabled,
+  onRelease,
+}: {
+  bytes: number;
+  disabled: boolean;
+  onRelease: () => void;
+}) {
+  const t = useTranslations('Settings.customerFiles');
+  const locale = useLocale();
+  const [asking, setAsking] = useState(false);
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-foreground text-sm tabular-nums">
+        {t('exportedSize', { size: formatSize(bytes, locale) })}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={disabled}
+        onClick={() => setAsking(true)}
+      >
+        {t('release')}
+      </Button>
+      <Confirm
+        open={asking}
+        title={t('release')}
+        body={t('releaseBody')}
+        action={t('release')}
+        onClose={() => setAsking(false)}
+        onConfirm={onRelease}
+      />
     </div>
   );
 }

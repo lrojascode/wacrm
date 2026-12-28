@@ -26,6 +26,8 @@ import { MessageReactions } from './message-reactions';
 import { InteractivePreview } from '@/components/interactive/interactive-preview';
 import { ImageLightbox } from './image-lightbox';
 import { DocumentAttachment } from './document-attachment';
+import { MediaGone } from './media-gone';
+import { useMediaGone } from './use-media-gone';
 import { useFormatter, useTranslations } from 'next-intl';
 import { CLOCK } from '@/lib/i18n/date-locale';
 import { failureReason } from '@/lib/inbox/failure-reason';
@@ -172,6 +174,7 @@ function MediaUnavailable({
  */
 function MediaImage({ url, alt }: { url: string; alt: string }) {
   const [error, setError] = useState(false);
+  const [gone, check] = useMediaGone(url);
   const [loading, setLoading] = useState(true);
   const [zoomed, setZoomed] = useState(false);
 
@@ -185,6 +188,8 @@ function MediaImage({ url, alt }: { url: string; alt: string }) {
     setError(false);
     setLoading(true);
   }
+
+  if (gone) return <MediaGone state={gone} />;
 
   if (error) {
     return (
@@ -213,6 +218,7 @@ function MediaImage({ url, alt }: { url: string; alt: string }) {
         onError={() => {
           setLoading(false);
           setError(true);
+          check();
         }}
       />
       <ImageLightbox
@@ -222,6 +228,21 @@ function MediaImage({ url, alt }: { url: string; alt: string }) {
         alt={alt}
       />
     </>
+  );
+}
+
+function Playable({ url, kind }: { url: string; kind: 'video' | 'audio' }) {
+  const [gone, check] = useMediaGone(url);
+  if (gone) return <MediaGone state={gone} />;
+  return kind === 'video' ? (
+    <video
+      src={url}
+      controls
+      className="max-h-64 max-w-60 self-center rounded-lg"
+      onError={check}
+    />
+  ) : (
+    <audio src={url} controls className="max-w-60" onError={check} />
   );
 }
 
@@ -273,11 +294,7 @@ function MessageContent({
       return (
         <div className="flex w-fit max-w-60 flex-col">
           {message.media_url ? (
-            <video
-              src={message.media_url}
-              controls
-              className="max-h-64 max-w-60 self-center rounded-lg"
-            />
+            <Playable url={message.media_url} kind="video" />
           ) : (
             <MediaUnavailable label={t('video')} t={t} />
           )}
@@ -297,7 +314,7 @@ function MessageContent({
       return (
         <div>
           {message.media_url ? (
-            <audio src={message.media_url} controls className="max-w-60" />
+            <Playable url={message.media_url} kind="audio" />
           ) : (
             <MediaUnavailable label={t('audio')} t={t} />
           )}
