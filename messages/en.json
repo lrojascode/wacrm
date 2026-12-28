@@ -3647,6 +3647,19 @@
       "saveFailed": "Failed to save the brand",
       "saveSuccess": "Brand updated"
     },
+    "customerFiles": {
+      "title": "Customer files",
+      "description": "WhatsApp deletes the photos, audio and documents you receive after a few days. A copy is kept here.",
+      "usage": "{used} of {limit} · {files, plural, one {# file} other {# files}}",
+      "notSaved": "{files, plural, one {# file was} other {# files were}} not saved this month because space ran out.",
+      "label": "Save incoming files",
+      "offHint": "New files will stop opening after a few days. Files already saved are kept.",
+      "saved": "Changes saved",
+      "notConfigured": "This installation has nowhere to keep files yet.",
+      "loading": "Loading…",
+      "loadFailed": "File usage could not be loaded.",
+      "retry": "Try again"
+    },
     "export": {
       "title": "Export data",
       "description": "Download your contact list in CSV format or extract complete CRM data in JSONL format for AI model fine-tuning and analysis.",

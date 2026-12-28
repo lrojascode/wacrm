@@ -159,6 +159,11 @@ export const ROUTES: Record<string, RouteCase> = {
     access: owner,
     call: () => ({ body: { name: 'Marca' } }),
   },
+  'account/inbound-media#GET': { access: owner },
+  'account/inbound-media#PUT': {
+    access: owner,
+    call: () => ({ body: { enabled: true } }),
+  },
   'account/invitations#GET': { access: owner },
   'account/invitations#POST': {
     access: owner,

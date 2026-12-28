@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { CustomerFilesCard } from './customer-files-card';
 import { SettingsPanelHead } from './settings-panel-head';
 import { downloadBlob } from '@/lib/export/csv';
 
@@ -84,6 +85,8 @@ export function ExportSettings() {
   return (
     <section className="animate-in fade-in-50 max-w-2xl space-y-6 duration-200">
       <SettingsPanelHead title={t('title')} description={t('description')} />
+
+      {isOwner && <CustomerFilesCard />}
 
       {/* CSV Export Card */}
       <Card>

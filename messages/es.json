@@ -3647,6 +3647,19 @@
       "saveFailed": "No se pudo guardar la marca",
       "saveSuccess": "Marca actualizada"
     },
+    "customerFiles": {
+      "title": "Archivos de los clientes",
+      "description": "WhatsApp borra a los pocos días las fotos, audios y documentos que recibes. Aquí se guarda una copia.",
+      "usage": "{used} de {limit} · {files, plural, one {# archivo} other {# archivos}}",
+      "notSaved": "{files, plural, one {# archivo no se guardó} other {# archivos no se guardaron}} este mes por falta de espacio.",
+      "label": "Guardar los archivos que llegan",
+      "offHint": "Los archivos nuevos dejarán de abrirse a los pocos días. Los ya guardados se conservan.",
+      "saved": "Cambios guardados",
+      "notConfigured": "Esta instalación todavía no tiene dónde guardar los archivos.",
+      "loading": "Cargando…",
+      "loadFailed": "No se pudo cargar el uso de archivos.",
+      "retry": "Reintentar"
+    },
     "export": {
       "title": "Exportar datos",
       "description": "Descarga tu lista de contactos en formato CSV o extrae los datos completos del CRM en formato JSONL para IA y análisis.",
