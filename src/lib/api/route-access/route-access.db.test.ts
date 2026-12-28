@@ -196,8 +196,12 @@ async function send(key: string, call: Call, credential: Credential) {
       .update(body ?? '')
       .digest('hex')}`;
   }
-  const url = path.replace(/\[(\w+)\]/g, (_, name) =>
-    encodeURIComponent(call.params?.[name] ?? 'falta')
+  // `[...name]` son varios tramos: cada uno se codifica por separado.
+  const url = path.replace(/\[(?:\.\.\.)?(\w+)\]/g, (_, name) =>
+    (call.params?.[name] ?? 'falta')
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/')
   );
   const response = await handlers.get(key)!(
     new Request(`http://localhost/api/${url}${call.query ?? ''}`, {
@@ -444,7 +448,9 @@ for (const [key, route] of Object.entries(ROUTES)) {
           request,
           from(mine.company, lowest(route))
         );
-        expect(Math.floor(result.status / 100), result.text).toBe(2);
+        if (route.ownStatus)
+          expect(result.status, result.text).toBe(route.ownStatus);
+        else expect(Math.floor(result.status / 100), result.text).toBe(2);
       });
     }
 

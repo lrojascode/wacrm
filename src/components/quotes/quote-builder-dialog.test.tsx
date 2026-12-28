@@ -887,15 +887,12 @@ const sendCalls = () =>
 const sendBody = (index: number) =>
   JSON.parse((sendCalls()[index][1] as RequestInit).body as string);
 
-it('reabrir en el paso 3 usa la URL pública y no llama al servidor', async () => {
+it('reabrir en el paso 3 pide el archivo con sesión y no llama al servidor', async () => {
   openReview();
   const image = await screen.findByRole('img', {
     name: /Cotización N\.º 0042/,
   });
-  expect(image).toHaveAttribute(
-    'src',
-    'https://files.test/chat-media/quotes/q1.png'
-  );
+  expect(image).toHaveAttribute('src', '/api/media/chat-media/quotes/q1.png');
   expect(fetchMock).not.toHaveBeenCalled();
   expect(
     screen.queryByPlaceholderText('Buscar producto por nombre o código')

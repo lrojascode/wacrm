@@ -1,10 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import es from '../../../messages/es.json';
 import type { OutgoingMessage } from '@/lib/inbox/outgoing';
 import type { Message } from '@/types';
 import { MessageBubble } from './message-bubble';
+
+// El visor dibuja en un lienzo que jsdom no tiene.
+vi.mock('next/dynamic', () => ({ default: () => () => null }));
 
 const message = (extra: Partial<OutgoingMessage>) =>
   ({
@@ -237,5 +240,61 @@ describe('las direcciones se pueden pulsar', () => {
     const link = screen.getByRole('link', { name: url });
     expect(link).toHaveAttribute('tabindex', '-1');
     expect(link.closest('button, a a')).toBeNull();
+  });
+});
+
+describe('a file of the team', () => {
+  const BASE = 'https://files.test';
+  const stored = (file: string) =>
+    `${BASE}/storage/v1/object/public/chat-media/account-a/${file}`;
+  const served = (file: string) => `/api/media/chat-media/account-a/${file}`;
+  beforeEach(() => vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', BASE));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ['image', 'img', '1.png'],
+    ['video', 'video', '1.mp4'],
+    ['audio', 'audio', '1.ogg'],
+  ] as const)(
+    'a %s is asked for with the session',
+    (content_type, tag, file) => {
+      const { container } = show({ content_type, media_url: stored(file) });
+      expect(container.querySelector(tag)).toHaveAttribute('src', served(file));
+    }
+  );
+
+  it('a link from elsewhere is left as it is', () => {
+    const media_url = 'https://example.com/1.png';
+    const { container } = show({ content_type: 'image', media_url });
+    expect(container.querySelector('img')).toHaveAttribute('src', media_url);
+  });
+
+  it('a PDF opens in the viewer and downloads with its name', async () => {
+    show({
+      content_type: 'document',
+      content_text: 'cotización.pdf',
+      media_url: stored('1.pdf'),
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /cotización\.pdf.*visor/i })
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Descargar' })
+    ).toHaveAttribute(
+      'href',
+      `${served('1.pdf')}?download=${encodeURIComponent('cotización.pdf')}`
+    );
+  });
+
+  it('a zoomed image downloads instead of opening', async () => {
+    const { container } = show({
+      content_type: 'image',
+      media_url: stored('1.png'),
+    });
+    fireEvent.load(container.querySelector('img')!);
+    fireEvent.click(container.querySelector('img')!);
+    expect(
+      await screen.findByRole('link', { name: 'Descargar' })
+    ).toHaveAttribute('href', `${served('1.png')}?download=1.png`);
   });
 });

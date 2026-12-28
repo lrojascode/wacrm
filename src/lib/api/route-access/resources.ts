@@ -294,6 +294,8 @@ export function resourcesOf(company: Company) {
         ...fields,
       });
     },
+    /** Un archivo del chat: `<bucket>/<ruta>`. */
+    file: async () => `chat-media/account-${accountId}/${randomUUID()}.png`,
     async media() {
       const mediaId = `media-${randomUUID()}`;
       await r.message({

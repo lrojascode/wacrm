@@ -377,3 +377,31 @@ it('con onOpenQuote, la hoja de acciones la ofrece aunque la ventana esté cerra
   expect(onOpenQuote).toHaveBeenCalledOnce();
   media.mockRestore();
 });
+
+it('muestra el adjunto con sesión y envía la dirección guardada', async () => {
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://files.test');
+  const publicUrl =
+    'https://files.test/storage/v1/object/public/chat-media/account-a/1-foto.png';
+  mocks.upload.mockResolvedValueOnce({
+    publicUrl,
+    path: 'account-a/1-foto.png',
+  });
+  const onSendMedia = vi.fn();
+  const view = render(<MessageComposer {...props} onSendMedia={onSendMedia} />);
+  await act(async () =>
+    fireEvent.change(view.container.querySelector('input[type="file"]')!, {
+      target: {
+        files: [new File(['image'], 'foto.png', { type: 'image/png' })],
+      },
+    })
+  );
+  expect(screen.getByRole('img', { name: 'foto.png' })).toHaveAttribute(
+    'src',
+    '/api/media/chat-media/account-a/1-foto.png'
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'send' }));
+  expect(onSendMedia).toHaveBeenCalledWith(
+    expect.objectContaining({ mediaUrl: publicUrl })
+  );
+  vi.unstubAllEnvs();
+});

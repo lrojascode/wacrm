@@ -15,6 +15,7 @@ import {
   buildPage,
 } from '@/lib/api/v1/pagination';
 import { serializeMessage } from '@/lib/api/v1/conversations';
+import { resolveRequestOrigin } from '@/lib/http/base-url';
 import type { Message } from '@/types';
 
 export async function GET(
@@ -57,8 +58,12 @@ export async function GET(
       (data ?? []) as Array<{ created_at: string; id: string }>,
       limit
     );
+    const origin = resolveRequestOrigin(request, {
+      fallback: new URL(request.url).origin,
+      logContext: 'api/v1/messages',
+    });
     return okList(
-      items.map((m) => serializeMessage(m as unknown as Message)),
+      items.map((m) => serializeMessage(m as unknown as Message, origin)),
       nextCursor
     );
   } catch (err) {

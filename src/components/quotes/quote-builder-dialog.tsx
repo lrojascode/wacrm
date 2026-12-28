@@ -55,6 +55,7 @@ import { CLOCK } from '@/lib/i18n/date-locale';
 import { customerRun } from '@/lib/quotes/customer-run';
 import { matchProductsFromText } from '@/lib/quotes/match-products';
 import { createClient } from '@/lib/supabase/client';
+import { mediaPath, mediaSrc } from '@/lib/storage/media-ref';
 import type { Message } from '@/types';
 import {
   customLine,
@@ -435,11 +436,7 @@ export function QuoteBuilderDialog({
         (startAt === 'review' && found.status !== 'draft' && found.file_path)
       ) {
         if (found.file_path) {
-          setFileUrl(
-            createClient()
-              .storage.from('chat-media')
-              .getPublicUrl(found.file_path).data.publicUrl
-          );
+          setFileUrl(mediaPath('chat-media', found.file_path));
           setFileFormat(found.file_format === 'pdf' ? 'pdf' : 'image');
           setGeneratedRevision(found.revision);
         }
@@ -1255,7 +1252,7 @@ export function QuoteBuilderDialog({
         {quote && <Badge variant="secondary">{tStatus(quote.status)}</Badge>}
         {fileUrl && (
           <a
-            href={fileUrl}
+            href={mediaSrc(fileUrl)}
             target="_blank"
             rel="noopener noreferrer"
             className="text-primary inline-flex items-center gap-1 text-sm underline underline-offset-2 pointer-coarse:min-h-11"
@@ -1277,13 +1274,13 @@ export function QuoteBuilderDialog({
               staleFile && 'opacity-50'
             )}
           >
-            <PdfPages url={fileUrl} />
+            <PdfPages url={mediaSrc(fileUrl)} />
           </div>
         ) : (
           <div className="bg-muted/40 max-h-[60vh] overflow-y-auto rounded-lg border">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={fileUrl}
+              src={mediaSrc(fileUrl)}
               alt={reviewTitle}
               className={cn('w-full', staleFile && 'opacity-50')}
             />

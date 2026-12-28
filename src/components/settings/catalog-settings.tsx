@@ -29,6 +29,7 @@ import { MAX_PRODUCTS_PER_ACCOUNT } from '@/lib/quotes/limits';
 import { centsToString, formatDocMoney, toCents } from '@/lib/quotes/money';
 import { matchesProduct } from '@/lib/quotes/search';
 import type { Product } from '@/lib/quotes/types';
+import { mediaSrc } from '@/lib/storage/media-ref';
 import { SettingsPanelHead } from './settings-panel-head';
 import { ProductFormDialog } from './product-form-dialog';
 import { ProductImportDialog } from './product-import-dialog';
@@ -236,8 +237,9 @@ export function CatalogSettings() {
                 {product.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={product.image_url}
+                    src={mediaSrc(product.image_url)}
                     alt=""
+                    loading="lazy"
                     className="size-full object-cover"
                   />
                 ) : (
