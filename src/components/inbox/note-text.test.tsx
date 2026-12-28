@@ -43,3 +43,15 @@ it('nunca se ve el identificador', () => {
   expect(container.textContent).not.toContain('user:');
   expect(container.textContent).not.toContain(ID);
 });
+
+it('una nota con mención y enlace pinta los dos', () => {
+  const { container } = render(
+    <NoteText text={`@[Ana](user:${ID}) mira https://ejemplo.com/a`} />
+  );
+  expect(container.querySelector(`[data-mention="${ID}"]`)).toHaveTextContent(
+    '@Ana'
+  );
+  const link = container.querySelector('a');
+  expect(link).toHaveAttribute('href', 'https://ejemplo.com/a');
+  expect(link).not.toHaveAttribute('tabindex');
+});

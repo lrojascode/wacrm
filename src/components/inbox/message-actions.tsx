@@ -86,6 +86,13 @@ export function MessageActions({
     if (e.target instanceof Element && e.target.closest('img, video, audio')) {
       return;
     }
+    // Con ratón, sobre un enlace va el menú del navegador («Copiar enlace»).
+    if (
+      !byTouch.current &&
+      e.target instanceof Element &&
+      e.target.closest('[data-message-link]')
+    )
+      return;
     e.preventDefault();
     // Android fires this on a long press as well, and the sheet is on it.
     if (byTouch.current) setSheetOpen(true);

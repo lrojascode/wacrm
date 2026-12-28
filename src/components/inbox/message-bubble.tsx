@@ -32,7 +32,7 @@ import { failureReason } from '@/lib/inbox/failure-reason';
 import { useFailureText } from './use-failure-text';
 import { isOutgoing } from '@/lib/inbox/outgoing';
 
-import { HighlightedText } from './highlighted-text';
+import { MessageText } from './message-text';
 
 interface MessageBubbleProps {
   searchQuery?: string;
@@ -238,7 +238,8 @@ function MessageContent({
     case 'text':
       return (
         <p className="text-sm break-words whitespace-pre-wrap">
-          <HighlightedText
+          <MessageText
+            inThread
             text={message.content_text ?? ''}
             query={searchQuery}
           />
@@ -258,7 +259,8 @@ function MessageContent({
           )}
           {message.content_text && (
             <p className="mt-1 w-full text-sm break-words whitespace-pre-wrap">
-              <HighlightedText
+              <MessageText
+                inThread
                 text={message.content_text ?? ''}
                 query={searchQuery}
               />
@@ -281,7 +283,8 @@ function MessageContent({
           )}
           {message.content_text && (
             <p className="mt-1 w-full text-sm break-words whitespace-pre-wrap">
-              <HighlightedText
+              <MessageText
+                inThread
                 text={message.content_text ?? ''}
                 query={searchQuery}
               />
@@ -326,7 +329,8 @@ function MessageContent({
           </span>
           {message.content_text && (
             <p className="mt-1 text-sm break-words whitespace-pre-wrap">
-              <HighlightedText
+              <MessageText
+                inThread
                 text={message.content_text ?? ''}
                 query={searchQuery}
               />
@@ -354,7 +358,9 @@ function MessageContent({
       //    migration 035 backfilled the column): show the body text plainly —
       //    it is our own message, NOT a customer tap.
       if (message.interactive_payload) {
-        return <InteractivePreview payload={message.interactive_payload} />;
+        return (
+          <InteractivePreview payload={message.interactive_payload} links />
+        );
       }
       if (message.sender_type === 'customer') {
         return (
@@ -365,7 +371,8 @@ function MessageContent({
             </span>
             <p className="text-sm break-words whitespace-pre-wrap">
               {message.content_text ? (
-                <HighlightedText
+                <MessageText
+                  inThread
                   text={message.content_text}
                   query={searchQuery}
                 />
@@ -379,7 +386,11 @@ function MessageContent({
       return (
         <p className="text-sm break-words whitespace-pre-wrap">
           {message.content_text ? (
-            <HighlightedText text={message.content_text} query={searchQuery} />
+            <MessageText
+              inThread
+              text={message.content_text}
+              query={searchQuery}
+            />
           ) : (
             t('interactiveReply')
           )}
@@ -391,7 +402,11 @@ function MessageContent({
       return (
         <p className="text-sm break-words whitespace-pre-wrap">
           {message.content_text ? (
-            <HighlightedText text={message.content_text} query={searchQuery} />
+            <MessageText
+              inThread
+              text={message.content_text}
+              query={searchQuery}
+            />
           ) : (
             t('unsupported')
           )}
