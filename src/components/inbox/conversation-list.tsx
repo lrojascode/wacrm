@@ -16,6 +16,7 @@ import { useListPosition } from '@/hooks/use-list-position';
 import type { DealListState, InboxQueue, InboxStore } from '@/lib/inbox/store';
 import { DealStateDot } from '@/components/deals/deal-state-dot';
 import { inQueue, matchesView } from '@/lib/inbox/view';
+import { inTagOrder, tagsByUse } from '@/lib/inbox/tag-order';
 import { useInboxSlice } from './inbox-data-provider';
 import { play } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -66,6 +67,8 @@ import { useLongPress } from './use-long-press';
 import { useBackToClose } from '@/lib/inbox/back-layers';
 import { shortTimeAgo } from '@/lib/inbox/short-time';
 import { ContactAvatar } from './contact-avatar';
+import { ConversationTags } from './conversation-tags';
+import { TAG_BUTTONS, TagFilterButtons } from './tag-filter-buttons';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { dateFnsLocale } from '@/lib/i18n/date-locale';
 import { initials } from '@/lib/initials';
@@ -233,6 +236,15 @@ export const ConversationList = memo(function ConversationList({
     return m;
   }, [tags]);
 
+  // Counted once: filtering brings more chats, and the buttons must not move.
+  const [tagOrder, setTagOrder] = useState<string[] | null>(null);
+  if (!tagOrder && loaded && tags.length)
+    setTagOrder(tagsByUse(tags, conversations));
+  const tagButtons = useMemo(
+    () => (tagOrder ? inTagOrder(tags, tagOrder) : []),
+    [tags, tagOrder]
+  );
+
   const viewer = useMemo(
     () => ({ userId: user?.id, hasAi, chatStates }),
     [user?.id, hasAi, chatStates]
@@ -338,8 +350,10 @@ export const ConversationList = memo(function ConversationList({
   const clearContactFilters = () =>
     setView({ selectedTagIds: [], selectedCompany: null });
 
-  const hasContactFilters =
-    selectedTagIds.length > 0 || selectedCompany !== null;
+  // What no button above shows as chosen.
+  const buttonIds = tagButtons.slice(0, TAG_BUTTONS).map(({ id }) => id);
+  const otherTagIds = selectedTagIds.filter((id) => !buttonIds.includes(id));
+  const hasContactFilters = otherTagIds.length > 0 || selectedCompany !== null;
 
   const activeFilter = FILTER_OPTIONS.find((o) => o.value === filter);
   // One chosen on a wide screen must not go on hiding chats unseen.
@@ -590,9 +604,15 @@ export const ConversationList = memo(function ConversationList({
           )}
         </div>
 
+        <TagFilterButtons
+          tags={tagButtons}
+          selected={selectedTagIds}
+          onToggle={toggleTag}
+        />
+
         {hasContactFilters && (
           <div className="flex flex-wrap items-center gap-1">
-            {selectedTagIds.map((id) => {
+            {otherTagIds.map((id) => {
               const tag = tagsById.get(id);
               return (
                 <button
@@ -1279,34 +1299,42 @@ const ConversationItem = memo(function ConversationItem({
               />
             </div>
           </div>
-          <div className="mt-1.5 flex items-center justify-between lg:hidden">
-            {(stageLabel || contact?.tags?.[0]) && (
-              <span className="bg-muted flex max-w-[80%] items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px]">
+          {/* A computer has the stage and the owner above: here, only tags. */}
+          <div
+            className={cn(
+              'mt-1.5 flex min-w-0 items-center gap-1',
+              !contact?.tags?.length && 'lg:hidden'
+            )}
+          >
+            {stageLabel && (
+              <span className="bg-muted flex max-w-[45%] shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] lg:hidden">
                 {dealState ? (
                   <DealStateDot {...dealState} className="size-1.5" />
                 ) : (
                   <span className="bg-warning size-1.5 shrink-0 rounded-full" />
                 )}
-                <span className="truncate">
-                  {stageLabel || contact?.tags?.[0]?.name}
-                </span>
+                <span className="truncate">{stageLabel}</span>
               </span>
             )}
+            <ConversationTags tags={contact?.tags ?? []} />
             {showAi ? (
-              <Bot aria-hidden className="text-primary ml-auto size-4" />
+              <Bot
+                aria-hidden
+                className="text-primary ml-auto size-4 shrink-0 lg:hidden"
+              />
             ) : agentName ? (
               <span
                 role="img"
                 aria-label={t('assignedTo', { name: agentName })}
                 title={agentName}
-                className="bg-muted text-muted-foreground ml-auto grid size-5 place-items-center rounded-full border text-[9px] font-bold"
+                className="bg-muted text-muted-foreground ml-auto grid size-5 shrink-0 place-items-center rounded-full border text-[9px] font-bold lg:hidden"
               >
                 {initials(agentName)}
               </span>
             ) : (
               <UserRoundPlus
                 aria-hidden
-                className="text-muted-foreground ml-auto size-4"
+                className="text-muted-foreground ml-auto size-4 shrink-0 lg:hidden"
               />
             )}
           </div>

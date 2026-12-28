@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import es from '../../../messages/es.json';
 import { InboxStore } from '@/lib/inbox/store';
 import type { ChatStateRow, ChatStates } from '@/lib/inbox/user-state';
-import type { Conversation } from '@/types';
+import type { Contact, Conversation, Tag } from '@/types';
 
 const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock('sonner', () => ({ toast: toasts }));
@@ -542,5 +542,102 @@ describe('chats fijados y marcados como no leídos', () => {
       vi.useRealTimers();
       media.mockRestore();
     }
+  });
+});
+
+describe('etiquetas del cliente', () => {
+  const tag = (id: string, name = id) =>
+    ({ id, name, color: '#3b82f6' }) as Tag;
+  const tagged = (id: string, ...tags: Tag[]) =>
+    chat(id, {
+      contact: { id: `k-${id}`, name: id, phone: '1', tags } as Contact,
+    });
+  const show = (conversations: Conversation[], tags: Tag[]) => {
+    cleanup();
+    act(() => store.set({ conversations, tags }));
+    const list = (rows: Conversation[]) => (
+      <NextIntlClientProvider locale="es" messages={es} timeZone="America/Lima">
+        <ConversationList
+          store={store}
+          conversations={rows}
+          activeConversationId={null}
+          onSelect={onSelect}
+        />
+      </NextIntlClientProvider>
+    );
+    const view = render(list(conversations));
+    return (rows: Conversation[]) => view.rerender(list(rows));
+  };
+  const rowOf = (id: string) =>
+    document.querySelector<HTMLElement>(
+      `button[data-conversation-id="${id}"]`
+    )!;
+  const chips = (id: string) =>
+    [...rowOf(id).querySelectorAll('[data-tag]')].map((el) => el.textContent);
+  const buttons = () =>
+    within(screen.getByRole('group', { name: 'Filtrar por etiqueta' }))
+      .getAllByRole('button')
+      .map((el) => el.textContent);
+
+  it('cada chat enseña dos, por nombre, y cuántas quedan', () => {
+    const [a, b, c, d] = ['Ana', 'Beta', 'Ceta', 'Delta'].map((n) => tag(n));
+    show([tagged('Uno', c, a, d, b), tagged('Dos', b), tagged('Tres')], []);
+    expect(chips('Uno')).toEqual(['Ana', 'Beta']);
+    expect(
+      within(rowOf('Uno')).getByRole('img', {
+        name: '2 etiquetas más: Ceta, Delta',
+      })
+    ).toHaveTextContent('+2');
+    expect(chips('Dos')).toEqual(['Beta']);
+    expect(chips('Tres')).toEqual([]);
+  });
+
+  it('se ven también en un ordenador, y junto a la etapa', () => {
+    act(() => store.set({ stages: new Map([['k-Uno', 'Cotizado']]) }));
+    show([tagged('Uno', tag('Norte'))], []);
+    const chip = within(rowOf('Uno')).getByText('Norte');
+    expect(chip.closest('.lg\\:hidden')).toBeNull();
+    expect(within(rowOf('Uno')).getByText('Cotizado')).toBeInTheDocument();
+  });
+
+  it('un botón por etiqueta, las más usadas primero, que filtra y deja de filtrar', () => {
+    const [norte, sur, nadie] = [
+      tag('n', 'Norte'),
+      tag('s', 'Sur'),
+      tag('x', 'Nadie'),
+    ];
+    const all = [tagged('Uno', sur), tagged('Dos', sur, norte), tagged('Tres')];
+    const rerender = show(all, [nadie, norte, sur]);
+    expect(buttons()).toEqual(['Sur', 'Norte', 'Nadie']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Norte' }));
+    expect(rows()).toEqual(['Dos']);
+    // Filtrar trae más chats de esa etiqueta: los botones no se mueven.
+    rerender([...all, tagged('Cuatro', norte), tagged('Cinco', norte)]);
+    expect(buttons()).toEqual(['Sur', 'Norte', 'Nadie']);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Norte', pressed: true })
+    );
+    expect(rows()).toHaveLength(5);
+  });
+
+  it('una elegida que no tiene botón en el ordenador sigue a la vista', () => {
+    const tags = Array.from({ length: 8 }, (_, i) => tag(`t${i}`));
+    show([tagged('Uno', tags[7])], tags);
+    // La más usada va primero; las demás, por nombre: t6 queda la última.
+    const last = screen.getByRole('button', { name: 't6' });
+    expect(last).toHaveClass('lg:hidden');
+    fireEvent.click(last);
+    expect(screen.getAllByRole('button', { name: 't6' })).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar todo' }));
+    expect(rows()).toEqual(['Uno']);
+  });
+
+  it('sin etiquetas no hay fila de botones', () => {
+    show([tagged('Uno')], []);
+    expect(
+      screen.queryByRole('group', { name: 'Filtrar por etiqueta' })
+    ).toBeNull();
   });
 });
