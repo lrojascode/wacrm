@@ -4,7 +4,7 @@ import * as metaApi from './meta-api';
 import { MetaTimeoutError } from './meta-api-request';
 
 const line = { phoneNumberId: 'line', accessToken: 'tok' };
-const chat = { ...line, to: '51999' };
+const chat = { ...line, to: '51999', accountId: 'acme' };
 const waba = { wabaId: 'waba', accessToken: 'tok' };
 
 type Case = [

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { metaLink } from '@/lib/storage/media-access';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { submitMessageTemplate } from '@/lib/whatsapp/meta-api';
@@ -162,8 +163,18 @@ export const POST = withRoute({ minRole: 'admin' }, async (ctx, request) => {
       // plain URL at creation). Derive it from header_media_url before
       // building the payload. Surfaces a 400 with an actionable message
       // (missing META_APP_ID, unreachable URL, wrong type/size).
+      let metaPayload;
       try {
-        await ensureImageHeaderHandle(payload, accessToken, config.meta_app_id);
+        // Meta downloads the sample: it gets a link, the row keeps `payload`.
+        const forMeta = {
+          ...payload,
+          header_media_url: payload.header_media_url
+            ? await metaLink(payload.header_media_url, accountId, 7 * 86_400)
+            : payload.header_media_url,
+        };
+        await ensureImageHeaderHandle(forMeta, accessToken, config.meta_app_id);
+        payload.header_handle = forMeta.header_handle;
+        metaPayload = buildMetaTemplatePayload(forMeta);
       } catch (e) {
         return NextResponse.json(
           {
@@ -174,7 +185,6 @@ export const POST = withRoute({ minRole: 'admin' }, async (ctx, request) => {
         );
       }
 
-      const metaPayload = buildMetaTemplatePayload(payload);
       try {
         const meta = await submitMessageTemplate({
           wabaId: config.waba_id,

@@ -35,6 +35,7 @@ describe('versión de la API de Meta', () => {
     await sendTemplateMessage({
       ...AUTH,
       to: '1234567890',
+      accountId: 'acme',
       templateName: 'saludo',
     });
     expect(requestedUrl()).toBe(

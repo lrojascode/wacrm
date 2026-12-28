@@ -53,7 +53,10 @@ import {
   type SendRequestRow,
   type StoredResponse,
 } from '@/lib/whatsapp/send-message-request';
-import { loadTemplateRow, TemplateMalformedError } from '@/lib/whatsapp/template-row';
+import {
+  loadTemplateRow,
+  TemplateMalformedError,
+} from '@/lib/whatsapp/template-row';
 import type { MessageTemplate } from '@/types';
 
 const MEDIA_KINDS = ['image', 'video', 'document', 'audio'] as const;
@@ -130,8 +133,13 @@ export function validateSendMessageParams(params: {
   templateName?: string | null;
   interactivePayload?: InteractiveMessagePayload | null;
 }): void {
-  const { messageType, contentText, mediaUrl, templateName, interactivePayload } =
-    params;
+  const {
+    messageType,
+    contentText,
+    mediaUrl,
+    templateName,
+    interactivePayload,
+  } = params;
 
   if (!messageType) {
     throw new SendMessageError('bad_request', 'message_type is required', 400);
@@ -320,13 +328,20 @@ export async function sendMessageToConversation(
   let templateRow: MessageTemplate | null = null;
   if (messageType === 'template' && templateName) {
     try {
-      templateRow = await loadTemplateRow(db, accountId, templateName, templateLanguage);
+      templateRow = await loadTemplateRow(
+        db,
+        accountId,
+        templateName,
+        templateLanguage
+      );
     } catch (err) {
       const malformed = err instanceof TemplateMalformedError;
       if (!malformed) log.error('template.not_read', { accountId, error: err });
       throw new SendMessageError(
         malformed ? 'template_malformed' : 'internal',
-        malformed ? err.message : 'Could not read the template. Nothing was sent.',
+        malformed
+          ? err.message
+          : 'Could not read the template. Nothing was sent.',
         500
       );
     }
@@ -338,6 +353,7 @@ export async function sendMessageToConversation(
         phoneNumberId: config.phone_number_id,
         accessToken,
         to,
+        accountId,
         templateName: templateName!,
         language: templateLanguage || 'en_US',
         template: templateRow ?? undefined,
@@ -351,6 +367,7 @@ export async function sendMessageToConversation(
         phoneNumberId: config.phone_number_id,
         accessToken,
         to,
+        accountId,
         kind: messageType as MediaKind,
         link: mediaUrl!,
         caption: contentText || undefined,
@@ -408,7 +425,11 @@ export async function sendMessageToConversation(
       .eq('id', conversationId)
       .eq('account_id', accountId);
     if (cancelError) {
-      log.error('ai.cancel_failed', { accountId, conversationId, error: cancelError });
+      log.error('ai.cancel_failed', {
+        accountId,
+        conversationId,
+        error: cancelError,
+      });
     }
   }
 
@@ -421,13 +442,19 @@ export async function sendMessageToConversation(
     });
   } catch (err) {
     const failure = sendFailureKind(err);
-    log.warn('message.not_sent', { accountId, conversationId, code: failure, error: err });
+    log.warn('message.not_sent', {
+      accountId,
+      conversationId,
+      code: failure,
+      error: err,
+    });
     if (failure === 'unknown') {
       await finishSend(claim.id, { status: 'unconfirmed' });
       throw unconfirmedError();
     }
     await releaseSend(claim.id);
-    const message = err instanceof Error ? err.message : 'Unknown Meta API error';
+    const message =
+      err instanceof Error ? err.message : 'Unknown Meta API error';
     throw new SendMessageError('meta_error', `Meta API error: ${message}`, 502);
   }
 
@@ -452,15 +479,25 @@ export async function sendMessageToConversation(
       content_text: interactiveBody ?? contentText ?? null,
       media_url: mediaUrl || null,
       template_name: templateName || null,
-      interactive_payload: messageType === 'interactive' ? interactivePayload : null,
+      interactive_payload:
+        messageType === 'interactive' ? interactivePayload : null,
       message_id: waMessageId,
       status: 'sent',
       reply_to_message_id: replyToMessageId || null,
     });
   } catch (err) {
-    log.error('message.not_saved', { accountId, conversationId, wamid: waMessageId, error: err });
+    log.error('message.not_saved', {
+      accountId,
+      conversationId,
+      wamid: waMessageId,
+      error: err,
+    });
   }
-  const result: SendMessageResult = { messageId: claim.id, createdAt, whatsappMessageId: waMessageId };
+  const result: SendMessageResult = {
+    messageId: claim.id,
+    createdAt,
+    whatsappMessageId: waMessageId,
+  };
   await finishSend(claim.id, {
     status: 'done',
     whatsappMessageId: waMessageId,
@@ -495,7 +532,11 @@ export async function sendMessageToConversation(
       .eq('contact_id', contact.id)
       .eq('status', 'active');
     if (pauseErr) {
-      log.error('flow.pause_failed', { accountId, conversationId, error: pauseErr });
+      log.error('flow.pause_failed', {
+        accountId,
+        conversationId,
+        error: pauseErr,
+      });
     }
   } catch (err) {
     log.error('flow.pause_failed', { accountId, conversationId, error: err });
@@ -539,7 +580,8 @@ async function repeatedSend(
       .eq('dedupe_key', row.id)
       .maybeSingle();
     if (jobError) throw jobError;
-    const payload = waiting?.payload as { message_id?: string; created_at?: string } | undefined;
+    const payload = waiting?.payload as
+      { message_id?: string; created_at?: string } | undefined;
     whatsappMessageId = payload?.message_id;
     createdAt = payload?.created_at;
   }
@@ -547,8 +589,16 @@ async function repeatedSend(
     await finishSend(row.id, { status: 'unconfirmed' });
     throw unconfirmedError();
   }
-  const result = { messageId: row.id, createdAt: createdAt ?? row.created_at, whatsappMessageId };
+  const result = {
+    messageId: row.id,
+    createdAt: createdAt ?? row.created_at,
+    whatsappMessageId,
+  };
   const replay = respond(result);
-  await finishSend(row.id, { status: 'done', whatsappMessageId, response: replay });
+  await finishSend(row.id, {
+    status: 'done',
+    whatsappMessageId,
+    response: replay,
+  });
   return { ...result, replay };
 }

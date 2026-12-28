@@ -24,8 +24,14 @@ import { decrypt } from '@/lib/whatsapp/encryption';
 import { sendTemplateMessage } from '@/lib/whatsapp/meta-api';
 import { MetaApiError } from '@/lib/whatsapp/meta-api-request';
 import { isValidE164, sanitizePhoneForMeta } from '@/lib/whatsapp/phone-utils';
-import { sendFailureKind, sendWithPhoneVariants } from '@/lib/whatsapp/send-message-common';
-import { loadTemplateRow, TemplateMalformedError } from '@/lib/whatsapp/template-row';
+import {
+  sendFailureKind,
+  sendWithPhoneVariants,
+} from '@/lib/whatsapp/send-message-common';
+import {
+  loadTemplateRow,
+  TemplateMalformedError,
+} from '@/lib/whatsapp/template-row';
 import type { MessageTemplate } from '@/types';
 
 /** A failure the caller can be told about; the route maps it. */
@@ -76,14 +82,18 @@ export interface CampaignInput {
 const INSERT_BLOCK = 500;
 
 /** Nothing is sent unless the whole list was stored. Returns the campaign id. */
-export async function launchCampaign(accountId: string, input: CampaignInput): Promise<string> {
+export async function launchCampaign(
+  accountId: string,
+  input: CampaignInput
+): Promise<string> {
   const db = supabaseAdmin();
   const { data: config, error: configError } = await db
     .from('whatsapp_config')
     .select('id')
     .eq('account_id', accountId)
     .maybeSingle();
-  if (configError) throw internal('campaign.config_not_read', accountId, configError);
+  if (configError)
+    throw internal('campaign.config_not_read', accountId, configError);
   if (!config) {
     throw new BroadcastError(
       'whatsapp_not_configured',
@@ -92,7 +102,12 @@ export async function launchCampaign(accountId: string, input: CampaignInput): P
     );
   }
   try {
-    await loadTemplateRow(db, accountId, input.templateName, input.templateLanguage);
+    await loadTemplateRow(
+      db,
+      accountId,
+      input.templateName,
+      input.templateLanguage
+    );
   } catch (error) {
     if (error instanceof TemplateMalformedError) {
       throw new BroadcastError('template_malformed', error.message, 500);
@@ -126,18 +141,23 @@ export async function launchCampaign(accountId: string, input: CampaignInput): P
   try {
     for (let i = 0; i < input.recipients.length; i += INSERT_BLOCK) {
       const { error: rowsError } = await db.from('broadcast_recipients').insert(
-        input.recipients.slice(i, i + INSERT_BLOCK).map(({ contactId, body, to }) => ({
-          broadcast_id: id,
-          contact_id: contactId,
-          send_params: { body, ...(to ? { to } : {}) },
-        }))
+        input.recipients
+          .slice(i, i + INSERT_BLOCK)
+          .map(({ contactId, body, to }) => ({
+            broadcast_id: id,
+            contact_id: contactId,
+            send_params: { body, ...(to ? { to } : {}) },
+          }))
       );
       if (rowsError) throw rowsError;
     }
-    const { data: started, error: startError } = await db.rpc('start_broadcast', {
-      p_account: accountId,
-      p_broadcast: id,
-    });
+    const { data: started, error: startError } = await db.rpc(
+      'start_broadcast',
+      {
+        p_account: accountId,
+        p_broadcast: id,
+      }
+    );
     if (startError) throw startError;
     if (!started) throw new Error('The list of recipients is not complete');
   } catch (cause) {
@@ -153,11 +173,19 @@ export async function launchCampaign(accountId: string, input: CampaignInput): P
       throw internal('campaign.not_created', accountId, cause);
     }
   }
-  log.event('campaign.created', { accountId, broadcastId: id, recipients: input.recipients.length });
+  log.event('campaign.created', {
+    accountId,
+    broadcastId: id,
+    recipients: input.recipients.length,
+  });
   return id;
 }
 
-function internal(event: string, accountId: string, error: unknown): BroadcastError {
+function internal(
+  event: string,
+  accountId: string,
+  error: unknown
+): BroadcastError {
   log.error(event, { accountId, error });
   return new BroadcastError('internal', 'Failed to create broadcast', 500);
 }
@@ -212,12 +240,16 @@ export async function createBroadcast(
   const byContact = new Map<string, CampaignInput['recipients'][number]>();
   let rejected = 0;
   for (const recipient of recipients) {
-    const to = sanitizePhoneForMeta(typeof recipient.to === 'string' ? recipient.to : '');
+    const to = sanitizePhoneForMeta(
+      typeof recipient.to === 'string' ? recipient.to : ''
+    );
     if (!isValidE164(to)) {
       rejected++;
       continue;
     }
-    const { id } = await findOrCreateContact(db, accountId, auditUserId, { phone: to });
+    const { id } = await findOrCreateContact(db, accountId, auditUserId, {
+      phone: to,
+    });
     if (byContact.has(id)) continue;
     byContact.set(id, {
       contactId: id,
@@ -228,7 +260,11 @@ export async function createBroadcast(
     });
   }
   if (byContact.size === 0) {
-    throw new BroadcastError('bad_request', 'No recipients had a valid E.164 phone number', 400);
+    throw new BroadcastError(
+      'bad_request',
+      'No recipients had a valid E.164 phone number',
+      400
+    );
   }
 
   const broadcastId = await launchCampaign(accountId, {
@@ -260,10 +296,16 @@ interface Campaign {
 const SLOW_DOWN = new Set([4, 80007, 130429]);
 const SLOW_DOWN_SECONDS = 60;
 /** The line cannot send: going on would fail everybody who is left. */
-const LINE_BLOCKED = new Set([10, 190, 200, 368, 131005, 131031, 131042, 131048]);
+const LINE_BLOCKED = new Set([
+  10, 190, 200, 368, 131005, 131031, 131042, 131048,
+]);
 
 /** `paused`, with the reason the screen explains. Who is left stays `pending`. */
-async function pauseCampaign(accountId: string, id: string, reason: string | null): Promise<boolean> {
+async function pauseCampaign(
+  accountId: string,
+  id: string,
+  reason: string | null
+): Promise<boolean> {
   const { data, error } = await supabaseAdmin()
     .from('broadcasts')
     .update({ status: 'paused', pause_reason: reason })
@@ -273,12 +315,16 @@ async function pauseCampaign(accountId: string, id: string, reason: string | nul
     .eq('status', 'sending')
     .select('id');
   if (error) throw error;
-  if (data.length > 0) log.warn('campaign.paused', { accountId, broadcastId: id, code: reason });
+  if (data.length > 0)
+    log.warn('campaign.paused', { accountId, broadcastId: id, code: reason });
   return data.length > 0;
 }
 
 /** Saves what happened to someone. Delivery statuses that came first stay. */
-async function recordOutcome(recipientId: string, outcome: Record<string, unknown>): Promise<void> {
+async function recordOutcome(
+  recipientId: string,
+  outcome: Record<string, unknown>
+): Promise<void> {
   for (let left = 4; ; left--) {
     const { error } = await supabaseAdmin()
       .from('broadcast_recipients')
@@ -291,7 +337,10 @@ async function recordOutcome(recipientId: string, outcome: Record<string, unknow
   }
 }
 
-async function loadCampaign(accountId: string, id: string): Promise<Campaign | null> {
+async function loadCampaign(
+  accountId: string,
+  id: string
+): Promise<Campaign | null> {
   const db = supabaseAdmin();
   const { data, error } = await db
     .from('broadcasts')
@@ -316,7 +365,12 @@ async function loadCampaign(accountId: string, id: string): Promise<Campaign | n
   }
   let template: MessageTemplate | null;
   try {
-    template = await loadTemplateRow(db, accountId, data.template_name, data.template_language);
+    template = await loadTemplateRow(
+      db,
+      accountId,
+      data.template_name,
+      data.template_language
+    );
   } catch (cause) {
     if (!(cause instanceof TemplateMalformedError)) throw cause;
     await pauseCampaign(accountId, id, 'template');
@@ -329,7 +383,10 @@ async function loadCampaign(accountId: string, id: string): Promise<Campaign | n
     templateLanguage: data.template_language,
     headerMediaUrl: data.header_media_url,
     template,
-    line: { phoneNumberId: config.phone_number_id, accessToken: decrypt(config.access_token) },
+    line: {
+      phoneNumberId: config.phone_number_id,
+      accessToken: decrypt(config.access_token),
+    },
   };
 }
 
@@ -348,11 +405,13 @@ async function sendToRecipient(
   const id = recipient.recipient_id;
   let wamid: string;
   try {
-    if (!isValidE164(recipient.phone)) throw new Error('Invalid phone number format');
+    if (!isValidE164(recipient.phone))
+      throw new Error('Invalid phone number format');
     wamid = await sendWithPhoneVariants(recipient.phone, (to) =>
       sendTemplateMessage({
         ...campaign.line,
         to,
+        accountId: campaign.accountId,
         templateName: campaign.templateName,
         language: campaign.templateLanguage,
         template: campaign.template ?? undefined,
@@ -365,7 +424,10 @@ async function sendToRecipient(
   } catch (error) {
     const kind = sendFailureKind(error);
     if (kind === 'unknown') {
-      await recordOutcome(id, { status: 'unconfirmed', outcome_code: 'no_answer' });
+      await recordOutcome(id, {
+        status: 'unconfirmed',
+        outcome_code: 'no_answer',
+      });
       return 'go_on';
     }
     const code = error instanceof MetaApiError ? error.code : undefined;
@@ -376,7 +438,11 @@ async function sendToRecipient(
       if (kind === 'not_sent') throw error;
       if (slowDown) return 'slow_down';
       await pauseCampaign(campaign.accountId, campaign.id, 'meta_blocked');
-      log.warn('campaign.line_blocked', { accountId: campaign.accountId, code, error });
+      log.warn('campaign.line_blocked', {
+        accountId: campaign.accountId,
+        code,
+        error,
+      });
       return 'stop';
     }
     await recordOutcome(id, {
@@ -414,18 +480,26 @@ async function sendSlice(broadcastId: string, job: JobContext): Promise<void> {
     .eq('status', 'sending')
     .select('id');
   if (orphanError) throw orphanError;
-  if (orphans.length > 0) log.warn('campaign.interrupted', { broadcastId, unconfirmed: orphans.length });
+  if (orphans.length > 0)
+    log.warn('campaign.interrupted', {
+      broadcastId,
+      unconfirmed: orphans.length,
+    });
 
   const startedAt = Date.now();
   let delay = 0;
   for (let n = 1; n <= campaignPace.sliceSize && !job.signal.aborted; n++) {
     const { data, error } = await db
-      .rpc('claim_broadcast_recipient', { p_account: accountId, p_broadcast: broadcastId })
+      .rpc('claim_broadcast_recipient', {
+        p_account: accountId,
+        p_broadcast: broadcastId,
+      })
       .single();
     if (error) throw error;
     const recipient = data as ClaimedRecipient;
     if (recipient.state !== 'send') {
-      if (recipient.state === 'done') log.event('campaign.finished', { broadcastId });
+      if (recipient.state === 'done')
+        log.event('campaign.finished', { broadcastId });
       return;
     }
     const next = await sendToRecipient(campaign, recipient);
@@ -476,20 +550,27 @@ const driving = new Set<string>();
  * minute cron does the same for what a restart left halfway, so neither needs
  * the other. Never throws.
  */
-export async function driveCampaign(accountId: string, broadcastId: string): Promise<void> {
+export async function driveCampaign(
+  accountId: string,
+  broadcastId: string
+): Promise<void> {
   if (driving.has(broadcastId)) return;
   driving.add(broadcastId);
   const deadline = Date.now() + DRIVE_MS;
   try {
     for (;;) {
-      await drainJobs({ kinds: [CAMPAIGN_JOB], budgetMs: Math.max(0, deadline - Date.now()) });
+      await drainJobs({
+        kinds: [CAMPAIGN_JOB],
+        budgetMs: Math.max(0, deadline - Date.now()),
+      });
       const { data, error } = await supabaseAdmin().rpc('queue_broadcast', {
         p_account: accountId,
         p_broadcast: broadcastId,
       });
       if (error) throw error;
       // Set by `drainJobs` on SIGTERM: holding the process would not help.
-      const stopping = (globalThis as { __jobsStopping?: boolean }).__jobsStopping;
+      const stopping = (globalThis as { __jobsStopping?: boolean })
+        .__jobsStopping;
       if (data !== true || stopping || Date.now() > deadline) return;
       // Waiting for a retry, for Meta's limit or for another campaign.
       await sleep(3_000);
@@ -517,6 +598,10 @@ export async function changeCampaign(
     { p_account: accountId, p_broadcast: broadcastId }
   );
   if (error) throw error;
-  if (data) log.event(`campaign.${action === 'resume' ? 'resumed' : 'cancelled'}`, { accountId, broadcastId });
+  if (data)
+    log.event(`campaign.${action === 'resume' ? 'resumed' : 'cancelled'}`, {
+      accountId,
+      broadcastId,
+    });
   return data === true;
 }

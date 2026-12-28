@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { metaLink } from '@/lib/storage/media-access';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import {
   deleteMessageTemplate,
@@ -140,8 +141,18 @@ export const PATCH = withRoute(
 
         // Image headers need a fresh Resumable-Upload handle on every edit
         // (Meta replaces components wholesale). Derive from header_media_url.
+        let metaPayload;
         try {
-          await ensureImageHeaderHandle(payload, accessToken);
+          // Meta downloads the sample: it gets a link, the row keeps `payload`.
+          const forMeta = {
+            ...payload,
+            header_media_url: payload.header_media_url
+              ? await metaLink(payload.header_media_url, accountId, 7 * 86_400)
+              : payload.header_media_url,
+          };
+          await ensureImageHeaderHandle(forMeta, accessToken);
+          payload.header_handle = forMeta.header_handle;
+          metaPayload = buildMetaTemplatePayload(forMeta);
         } catch (e) {
           return NextResponse.json(
             {
@@ -152,7 +163,6 @@ export const PATCH = withRoute(
           );
         }
 
-        const metaPayload = buildMetaTemplatePayload(payload);
         try {
           await editMessageTemplate({
             metaTemplateId: existing.meta_template_id,
