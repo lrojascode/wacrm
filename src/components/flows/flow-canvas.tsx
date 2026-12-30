@@ -36,7 +36,14 @@
  * list view reads.
  */
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   applyNodeChanges,
   Background,
@@ -190,7 +197,7 @@ function FlowNodeCard({ data, selected }: NodeProps) {
         // Flash overrides hover/selected colors briefly. Tailwind's
         // built-in pulse animation is too gentle; a ring with the
         // amber accent matches the list view's flash semantics.
-        isFlashed && '!border-warning ring-2 ring-warning/60'
+        isFlashed && '!border-warning ring-warning/60 ring-2'
       )}
     >
       {hasTarget && (
@@ -389,7 +396,11 @@ function FlowCanvasInner() {
       target: e.target,
       sourceHandle: e.sourceHandle,
       label: e.label,
-      ariaLabel: t('canvas.edge', { from: e.source, to: e.target, label: String(e.label ?? '') }),
+      ariaLabel: t('canvas.edge', {
+        from: e.source,
+        to: e.target,
+        label: String(e.label ?? ''),
+      }),
       domAttributes: { 'aria-roledescription': t('canvas.edgeRole') },
       // Mode-aware via CSS tokens so edge chrome flips with light/dark.
       labelStyle: { fill: 'var(--muted-foreground)', fontSize: 11 },
@@ -533,19 +544,38 @@ function FlowCanvasInner() {
 
   // Enter opens the node the way a click does; Space and the arrows are
   // React Flow's own (select, move).
-  const handleCanvasKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLElement;
-    if (event.key === 'Enter' && target.classList.contains('react-flow__node') && target.dataset.id) {
-      setSelectedNodeKey(target.dataset.id);
-    }
-  }, []);
+  const handleCanvasKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const target = event.target as HTMLElement;
+      if (
+        event.key === 'Enter' &&
+        target.classList.contains('react-flow__node') &&
+        target.dataset.id
+      ) {
+        setSelectedNodeKey(target.dataset.id);
+      }
+    },
+    []
+  );
 
   const ariaLabelConfig = useMemo(
     () => ({
       'node.a11yDescription.default': t('canvas.nodeHelp'),
       'node.a11yDescription.keyboardDisabled': t('canvas.nodeHelp'),
-      'node.a11yDescription.ariaLiveMessage': ({ direction, x, y }: { direction: string; x: number; y: number }) =>
-        t('canvas.moved', { direction: t(`canvas.directions.${direction}`), x: Math.round(x), y: Math.round(y) }),
+      'node.a11yDescription.ariaLiveMessage': ({
+        direction,
+        x,
+        y,
+      }: {
+        direction: string;
+        x: number;
+        y: number;
+      }) =>
+        t('canvas.moved', {
+          direction: t(`canvas.directions.${direction}`),
+          x: Math.round(x),
+          y: Math.round(y),
+        }),
       'edge.a11yDescription.default': t('canvas.edgeHelp'),
       'controls.ariaLabel': t('canvas.controls'),
       'controls.zoomIn.ariaLabel': t('canvas.zoomIn'),
@@ -569,7 +599,10 @@ function FlowCanvasInner() {
 
   return (
     <>
-      <div className="flow-canvas h-full w-full overflow-hidden" onKeyDown={handleCanvasKeyDown}>
+      <div
+        className="flow-canvas h-full w-full overflow-hidden"
+        onKeyDown={handleCanvasKeyDown}
+      >
         {/* React Flow takes the outline off a focused node; give it back so
             the person using the keyboard can see which one it is. */}
         <style>{FOCUS_RING}</style>
@@ -621,7 +654,10 @@ function FlowCanvasInner() {
             maskColor="color-mix(in oklch, var(--background) 70%, transparent)"
             className="!border-border !bg-card !rounded-xl !border !shadow-[0_6px_20px_-8px_rgba(0,0,0,0.5)]"
           />
-          <Panel position="top-left" className="!top-4 !left-4 flex items-center gap-2">
+          <Panel
+            position="top-left"
+            className="!top-4 !left-4 flex items-center gap-2"
+          >
             <CanvasAddNodeButton t={t} />
             <CanvasArrangeButton t={t} />
           </Panel>
@@ -689,9 +725,11 @@ function NodeEditSheet({
           <NodeIconChip type={node.node_type} size={36} iconSize={18} />
           <div className="min-w-0 flex-1">
             <SheetTitle className="flex items-center gap-2 text-[11px] font-semibold tracking-wider uppercase">
-              <span style={{ color: c.text }}>{t(`nodes.${node.node_type}.label`)}</span>
+              <span style={{ color: c.text }}>
+                {t(`nodes.${node.node_type}.label`)}
+              </span>
               {isEntry && (
-                <span className="rounded bg-success/15 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-success uppercase">
+                <span className="bg-success/15 text-success rounded px-1.5 py-0.5 text-[9px] font-semibold tracking-wider uppercase">
                   {t('badgeEntry')}
                 </span>
               )}
@@ -763,21 +801,29 @@ function CanvasArrangeButton({ t }: { t: ReturnType<typeof useTranslations> }) {
   const reactFlow = useReactFlow();
   const { state, setState } = useFlowEditor();
   const arrange = () => {
-    const measured = new Map(reactFlow.getNodes().map((n) => [n.id, n.measured?.height]));
+    const measured = new Map(
+      reactFlow.getNodes().map((n) => [n.id, n.measured?.height])
+    );
     const positions = autoLayout(
       state.nodes.map((n) => ({
         id: n.node_key,
         width: NODE_WIDTH,
         height: nodeHeight(n, measured.get(n.node_key)),
       })),
-      deriveCanvasEdges(state.nodes).map((e) => ({ source: e.source, target: e.target })),
+      deriveCanvasEdges(state.nodes).map((e) => ({
+        source: e.source,
+        target: e.target,
+      })),
       { direction: 'TB' }
     );
     setState((s) => ({
       ...s,
       nodes: applyNodePositions(s.nodes, Object.fromEntries(positions)),
     }));
-    window.setTimeout(() => void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 300 }), 50);
+    window.setTimeout(
+      () => void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 300 }),
+      50
+    );
   };
   return (
     <Button

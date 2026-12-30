@@ -17,7 +17,14 @@
  * are list-only and have no canvas analogue.
  */
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslations } from 'next-intl';
 import {
   CircleAlert,
@@ -176,7 +183,9 @@ export function FlowBuilder() {
 
         {state.nodes.length === 0 ? (
           <div className="border-border bg-card/50 text-muted-foreground rounded-lg border border-dashed p-8 text-center text-sm">
-            {t.rich('nodesEmpty', { strong: (chunks) => <strong>{chunks}</strong> })}
+            {t.rich('nodesEmpty', {
+              strong: (chunks) => <strong>{chunks}</strong>,
+            })}
           </div>
         ) : (
           state.nodes.map((node) => (
@@ -278,9 +287,15 @@ function TriggerPanel({
 }) {
   return (
     <section className="border-border bg-card rounded-lg border p-4">
-      <h2 className="text-foreground mb-3 text-sm font-semibold">{t('triggerTitle')}</h2>
+      <h2 className="text-foreground mb-3 text-sm font-semibold">
+        {t('triggerTitle')}
+      </h2>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <Field label={t('whenLabel')} labelClassName="text-muted-foreground text-xs" className="gap-1">
+        <Field
+          label={t('whenLabel')}
+          labelClassName="text-muted-foreground text-xs"
+          className="gap-1"
+        >
           {(control) => (
             <Select
               value={state.trigger_type}
@@ -289,7 +304,11 @@ function TriggerPanel({
                   ...s,
                   trigger_type: v as BuilderState['trigger_type'],
                   trigger_config:
-                    v === 'keyword' ? { keywords: [] } : v === 'manual' ? {} : {},
+                    v === 'keyword'
+                      ? { keywords: [] }
+                      : v === 'manual'
+                        ? {}
+                        : {},
                 }))
               }
             >
@@ -311,7 +330,11 @@ function TriggerPanel({
           )}
         </Field>
         {state.trigger_type === 'keyword' && (
-          <Field label={t('keywordsLabel')} labelClassName="text-muted-foreground text-xs" className="gap-1">
+          <Field
+            label={t('keywordsLabel')}
+            labelClassName="text-muted-foreground text-xs"
+            className="gap-1"
+          >
             {(control) => (
               <KeywordsInput
                 control={control}
@@ -360,7 +383,9 @@ function EntryPicker({
   return (
     <section className="border-border bg-card flex items-center gap-3 rounded-lg border p-3">
       <CornerDownRight className="text-primary h-4 w-4 shrink-0" />
-      <span className="text-muted-foreground text-xs">{t('entryNodeTitle')}</span>
+      <span className="text-muted-foreground text-xs">
+        {t('entryNodeTitle')}
+      </span>
       <NodeKeySelect
         label={t('entryNodeTitle')}
         value={state.entry_node_id}
@@ -463,7 +488,11 @@ function NodeCard({
           )}
         </div>
         {hasError && (
-          <CircleAlert aria-label={t('hasErrors')} role="img" className="h-3.5 w-3.5 shrink-0 text-destructive" />
+          <CircleAlert
+            aria-label={t('hasErrors')}
+            role="img"
+            className="text-destructive h-3.5 w-3.5 shrink-0"
+          />
         )}
         {expanded ? (
           <ChevronUp aria-hidden className="text-muted-foreground h-4 w-4" />
@@ -499,7 +528,7 @@ function NodeCard({
             </Button>
           </div>
           {issues.length > 0 && (
-            <div className="mt-3 flex flex-col gap-1 rounded-md bg-destructive/5 p-2">
+            <div className="bg-destructive/5 mt-3 flex flex-col gap-1 rounded-md p-2">
               {issues.map((i, ix) => (
                 <IssueLine key={ix} issue={i} />
               ))}
@@ -557,13 +586,19 @@ function NodeConfigWithAdvanced({
         </button>
         {showAdvanced && (
           <div className="mt-3 flex flex-col gap-3">
-            <Field label={t('nodeKeyLabel')} labelClassName="text-muted-foreground text-xs" className="gap-1">
+            <Field
+              label={t('nodeKeyLabel')}
+              labelClassName="text-muted-foreground text-xs"
+              className="gap-1"
+            >
               {(control) => (
                 <Input
                   {...control}
                   value={node.node_key}
                   onChange={(e) =>
-                    onUpdate({ node_key: slugify(e.target.value, node.node_key) })
+                    onUpdate({
+                      node_key: slugify(e.target.value, node.node_key),
+                    })
                   }
                   className="bg-muted font-mono text-xs"
                 />
@@ -585,7 +620,13 @@ function NodeConfigWithAdvanced({
 // Add-node menu
 // ============================================================
 
-function AddNodeButton({ onAdd, t }: { onAdd: (type: NodeType) => void; t: ReturnType<typeof useTranslations> }) {
+function AddNodeButton({
+  onAdd,
+  t,
+}: {
+  onAdd: (type: NodeType) => void;
+  t: ReturnType<typeof useTranslations>;
+}) {
   const types: NodeType[] = [
     'start',
     'send_buttons',

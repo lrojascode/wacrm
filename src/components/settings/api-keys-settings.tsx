@@ -67,7 +67,11 @@ export function ApiKeysSettings() {
   const tErrors = useTranslations('Ui.errors');
   const format = useFormatter();
   const fmtDate = (iso: string) =>
-    format.dateTime(new Date(iso), { year: 'numeric', month: 'short', day: 'numeric' });
+    format.dateTime(new Date(iso), {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
 
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [loading, setLoading] = useState(true);
@@ -132,12 +136,14 @@ export function ApiKeysSettings() {
     <section className="animate-in fade-in-50 space-y-6 duration-200">
       <SettingsPanelHead
         title={t('title')}
-        description={
-          t.rich('description', {
-            apiCode: (chunks: React.ReactNode) => <code className="text-xs">{chunks}</code>,
-            headerCode: (chunks: React.ReactNode) => <code className="text-xs">{chunks}</code>
-          })
-        }
+        description={t.rich('description', {
+          apiCode: (chunks: React.ReactNode) => (
+            <code className="text-xs">{chunks}</code>
+          ),
+          headerCode: (chunks: React.ReactNode) => (
+            <code className="text-xs">{chunks}</code>
+          ),
+        })}
         action={
           <RequireRole min="owner">
             <Button onClick={() => setCreateOpen(true)}>
@@ -243,7 +249,7 @@ export function ApiKeysSettings() {
                           onClick={() => handleRevoke(k)}
                           disabled={revoking === k.id}
                           aria-label={t('revokeNamed', { name: k.name })}
-                          className="self-start border-destructive/30 bg-destructive/10 text-destructive hover:border-destructive/50 hover:bg-destructive/20 sm:self-auto"
+                          className="border-destructive/30 bg-destructive/10 text-destructive hover:border-destructive/50 hover:bg-destructive/20 self-start sm:self-auto"
                         >
                           {revoking === k.id ? (
                             <Loader2 className="size-4 animate-spin" />
@@ -363,21 +369,25 @@ function CreateKeyDialog({
               </DialogDescription>
             </DialogHeader>
 
-            <Field label={t('apiKeyLabel')} labelClassName="text-muted-foreground" className="gap-1.5">
+            <Field
+              label={t('apiKeyLabel')}
+              labelClassName="text-muted-foreground"
+              className="gap-1.5"
+            >
               {(control) => (
-              <div className="flex gap-2">
-                <Input
-                  {...control}
-                  readOnly
-                  value={createdKey}
-                  className="font-mono text-xs"
-                  onFocus={(e) => e.currentTarget.select()}
-                />
-                <Button type="button" variant="outline" onClick={copyKey}>
-                  <Copy className="size-4" />
-                  {t('copy')}
-                </Button>
-              </div>
+                <div className="flex gap-2">
+                  <Input
+                    {...control}
+                    readOnly
+                    value={createdKey}
+                    className="font-mono text-xs"
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
+                  <Button type="button" variant="outline" onClick={copyKey}>
+                    <Copy className="size-4" />
+                    {t('copy')}
+                  </Button>
+                </div>
               )}
             </Field>
 
@@ -404,7 +414,11 @@ function CreateKeyDialog({
             </DialogHeader>
 
             <div className="space-y-4">
-              <Field label={t('nameLabel')} labelClassName="text-muted-foreground" className="gap-1.5">
+              <Field
+                label={t('nameLabel')}
+                labelClassName="text-muted-foreground"
+                className="gap-1.5"
+              >
                 {(control) => (
                   <Input
                     {...control}
@@ -417,8 +431,17 @@ function CreateKeyDialog({
               </Field>
 
               <div className="space-y-2">
-                <p id="api-key-scopes" className="text-sm font-medium text-muted-foreground">{t('scopesLabel')}</p>
-                <div role="group" aria-labelledby="api-key-scopes" className="border-border space-y-2 rounded-md border p-3">
+                <p
+                  id="api-key-scopes"
+                  className="text-muted-foreground text-sm font-medium"
+                >
+                  {t('scopesLabel')}
+                </p>
+                <div
+                  role="group"
+                  aria-labelledby="api-key-scopes"
+                  className="border-border space-y-2 rounded-md border p-3"
+                >
                   {API_SCOPES.map((scope) => (
                     <label
                       key={scope}
@@ -436,7 +459,9 @@ function CreateKeyDialog({
                           {scope}
                         </span>
                         <span className="text-muted-foreground block text-xs">
-                          {t(`scopeDescriptions.${scopeKey(scope)}` as 'scopeDescriptions.messages_send')}
+                          {t(
+                            `scopeDescriptions.${scopeKey(scope)}` as 'scopeDescriptions.messages_send'
+                          )}
                         </span>
                       </span>
                     </label>

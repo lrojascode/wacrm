@@ -10,7 +10,7 @@
  * has no token of its own: it names a shade per mode.
  */
 
-import type { BroadcastStatus, RecipientStatus } from "@/types";
+import type { BroadcastStatus, RecipientStatus } from '@/types';
 
 export interface StatusDisplay {
   label: string;
@@ -24,52 +24,55 @@ export interface StatusDisplay {
 
 export const broadcastStatusConfig: Record<BroadcastStatus, StatusDisplay> = {
   draft: {
-    label: "draft",
-    classes: "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20",
+    label: 'draft',
+    classes:
+      'bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20',
   },
   scheduled: {
-    label: "scheduled",
-    classes: "bg-info/10 text-info border-info/20",
+    label: 'scheduled',
+    classes: 'bg-info/10 text-info border-info/20',
   },
   sending: {
-    label: "sending",
-    classes: "bg-warning/10 text-warning border-warning/20",
+    label: 'sending',
+    classes: 'bg-warning/10 text-warning border-warning/20',
     pulse: true,
   },
   sent: {
-    label: "sent",
-    classes: "bg-primary/10 text-primary border-primary/20",
+    label: 'sent',
+    classes: 'bg-primary/10 text-primary border-primary/20',
   },
   failed: {
-    label: "failed",
-    classes: "bg-destructive/10 text-destructive border-destructive/20",
+    label: 'failed',
+    classes: 'bg-destructive/10 text-destructive border-destructive/20',
   },
 };
 
 export const recipientStatusConfig: Record<RecipientStatus, StatusDisplay> = {
   pending: {
-    label: "pending",
-    classes: "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20",
+    label: 'pending',
+    classes:
+      'bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20',
   },
   sent: {
-    label: "sent",
-    classes: "bg-info/10 text-info border-info/20",
+    label: 'sent',
+    classes: 'bg-info/10 text-info border-info/20',
   },
   delivered: {
-    label: "delivered",
-    classes: "bg-primary/10 text-primary border-primary/20",
+    label: 'delivered',
+    classes: 'bg-primary/10 text-primary border-primary/20',
   },
   read: {
-    label: "read",
-    classes: "bg-primary/10 text-primary border-primary/20",
+    label: 'read',
+    classes: 'bg-primary/10 text-primary border-primary/20',
   },
   replied: {
-    label: "replied",
-    classes: "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20",
+    label: 'replied',
+    classes:
+      'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20',
   },
   failed: {
-    label: "failed",
-    classes: "bg-destructive/10 text-destructive border-destructive/20",
+    label: 'failed',
+    classes: 'bg-destructive/10 text-destructive border-destructive/20',
   },
 };
 

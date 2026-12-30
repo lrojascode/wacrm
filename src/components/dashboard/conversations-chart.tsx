@@ -1,21 +1,21 @@
-"use client"
+'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { MessageSquare } from 'lucide-react'
-import type { ConversationsSeriesPoint } from '@/lib/dashboard/types'
-import { EmptyState } from './empty-state'
-import { Skeleton } from './skeleton'
-import { cn } from '@/lib/utils'
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { MessageSquare } from 'lucide-react';
+import type { ConversationsSeriesPoint } from '@/lib/dashboard/types';
+import { EmptyState } from './empty-state';
+import { Skeleton } from './skeleton';
+import { cn } from '@/lib/utils';
 
-type RangeDays = 7 | 30 | 90
+type RangeDays = 7 | 30 | 90;
 
 interface ConversationsChartProps {
   /** Per-range data, so switching tabs never re-fetches. */
-  series: Record<RangeDays, ConversationsSeriesPoint[] | null>
-  loading: boolean
-  failed?: boolean
-  range: RangeDays
-  onRangeChange: (r: RangeDays) => void
+  series: Record<RangeDays, ConversationsSeriesPoint[] | null>;
+  loading: boolean;
+  failed?: boolean;
+  range: RangeDays;
+  onRangeChange: (r: RangeDays) => void;
 }
 
 // ------------------------------------------------------------
@@ -24,40 +24,47 @@ interface ConversationsChartProps {
 // viewBox coordinates so the drawing math stays simple even as the
 // container resizes.
 // ------------------------------------------------------------
-const VB_W = 760
-const VB_H = 240
-const PADDING = { top: 16, right: 16, bottom: 28, left: 40 }
+const VB_W = 760;
+const VB_H = 240;
+const PADDING = { top: 16, right: 16, bottom: 28, left: 40 };
 
-import { useLocale, useTranslations } from 'next-intl'
-import { formatMonthDay } from '@/lib/i18n/date-locale'
+import { useLocale, useTranslations } from 'next-intl';
+import { formatMonthDay } from '@/lib/i18n/date-locale';
 
-export function ConversationsChart({ series, loading, failed, range, onRangeChange }: ConversationsChartProps) {
-  const t = useTranslations('Dashboard.conversationsChart')
-  const data = series[range]
+export function ConversationsChart({
+  series,
+  loading,
+  failed,
+  range,
+  onRangeChange,
+}: ConversationsChartProps) {
+  const t = useTranslations('Dashboard.conversationsChart');
+  const data = series[range];
 
   // Memoise the max so per-day hover math doesn't recompute it.
   const { maxY, niceTicks } = useMemo(() => {
-    const arr = data ?? []
-    const max = arr.reduce(
-      (m, p) => Math.max(m, p.incoming, p.outgoing),
-      0,
-    )
-    const ceil = niceCeil(max)
+    const arr = data ?? [];
+    const max = arr.reduce((m, p) => Math.max(m, p.incoming, p.outgoing), 0);
+    const ceil = niceCeil(max);
     const ticks = [0, ceil / 4, ceil / 2, (3 * ceil) / 4, ceil].map((v) =>
-      Math.round(v),
-    )
+      Math.round(v)
+    );
     // De-dupe when the series is flat 0.
-    return { maxY: ceil, niceTicks: Array.from(new Set(ticks)) }
-  }, [data])
+    return { maxY: ceil, niceTicks: Array.from(new Set(ticks)) };
+  }, [data]);
 
   return (
-    <section className="flex h-full flex-col rounded-xl border border-border bg-card">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
+    <section className="border-border bg-card flex h-full flex-col rounded-xl border">
+      <header className="border-border flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">{t('title')}</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t('description')}</p>
+          <h2 className="text-foreground text-sm font-semibold">
+            {t('title')}
+          </h2>
+          <p className="text-muted-foreground mt-0.5 text-xs">
+            {t('description')}
+          </p>
         </div>
-        <div className="flex items-center gap-1 rounded-lg bg-muted/60 p-1">
+        <div className="bg-muted/60 flex items-center gap-1 rounded-lg p-1">
           {[7, 30, 90].map((r) => (
             <button
               key={r}
@@ -68,7 +75,7 @@ export function ConversationsChart({ series, loading, failed, range, onRangeChan
                 'min-h-6 rounded-md px-2.5 py-1 text-xs font-medium transition-colors pointer-coarse:min-h-11',
                 range === r
                   ? 'bg-secondary text-secondary-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
+                  : 'text-muted-foreground hover:text-foreground'
               )}
             >
               {t('days', { count: r })}
@@ -93,12 +100,12 @@ export function ConversationsChart({ series, loading, failed, range, onRangeChan
         )}
       </div>
 
-      <footer className="flex items-center gap-4 border-t border-border px-5 py-3 text-xs text-muted-foreground">
+      <footer className="border-border text-muted-foreground flex items-center gap-4 border-t px-5 py-3 text-xs">
         <LegendDot color="#3b82f6" label={t('incoming')} />
         <LegendDot color="#7c3aed" label={t('outgoing')} />
       </footer>
     </section>
-  )
+  );
 }
 
 // ------------------------------------------------------------
@@ -109,36 +116,45 @@ function LineSvg({
   data,
   maxY,
   ticks,
-  t
+  t,
 }: {
-  data: ConversationsSeriesPoint[]
-  maxY: number
-  ticks: number[]
-  t: ReturnType<typeof useTranslations>
+  data: ConversationsSeriesPoint[];
+  maxY: number;
+  ticks: number[];
+  t: ReturnType<typeof useTranslations>;
 }) {
-  const locale = useLocale()
+  const locale = useLocale();
   // Hover state: both the snapped index AND the tooltip's pixel
   // offset inside the wrapper div. They're stored together so the
   // tooltip positions against the chart's actual rendered pixels,
   // not against a raw viewBox percentage. See the precision note on
   // the onMove handler below.
-  const [hover, setHover] = useState<{ idx: number; tooltipLeftPx: number } | null>(null)
-  const svgRef = useRef<SVGSVGElement>(null)
-  const wrapRef = useRef<HTMLDivElement>(null)
+  const [hover, setHover] = useState<{
+    idx: number;
+    tooltipLeftPx: number;
+  } | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
 
-  const chartW = VB_W - PADDING.left - PADDING.right
-  const chartH = VB_H - PADDING.top - PADDING.bottom
+  const chartW = VB_W - PADDING.left - PADDING.right;
+  const chartH = VB_H - PADDING.top - PADDING.bottom;
 
   // x step can be fractional for 90-day views; points are positioned
   // at the center of each "slot" so the first and last points don't
   // sit right on the axis.
-  const stepX = data.length > 1 ? chartW / (data.length - 1) : 0
+  const stepX = data.length > 1 ? chartW / (data.length - 1) : 0;
   const yFor = (v: number) =>
-    maxY === 0 ? PADDING.top + chartH : PADDING.top + chartH - (v / maxY) * chartH
-  const xFor = (i: number) => PADDING.left + i * stepX
+    maxY === 0
+      ? PADDING.top + chartH
+      : PADDING.top + chartH - (v / maxY) * chartH;
+  const xFor = (i: number) => PADDING.left + i * stepX;
 
-  const incomingPath = data.map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i)},${yFor(p.incoming)}`).join(' ')
-  const outgoingPath = data.map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i)},${yFor(p.outgoing)}`).join(' ')
+  const incomingPath = data
+    .map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i)},${yFor(p.incoming)}`)
+    .join(' ');
+  const outgoingPath = data
+    .map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i)},${yFor(p.outgoing)}`)
+    .join(' ');
 
   // Mouse-move: use the SVG's current screen-CTM to map clientX
   // back to viewBox coordinates. The previous rect-based math
@@ -149,55 +165,58 @@ function LineSvg({
   // pixels off on wide layouts. CTM-inverse correctly accounts for
   // letterboxing, scaling, and any future transform changes.
   useEffect(() => {
-    const svg = svgRef.current
-    const wrap = wrapRef.current
-    if (!svg || !wrap) return
+    const svg = svgRef.current;
+    const wrap = wrapRef.current;
+    if (!svg || !wrap) return;
     const onMove = (e: MouseEvent) => {
-      const ctm = svg.getScreenCTM()
-      if (!ctm) return
-      const pt = svg.createSVGPoint()
-      pt.x = e.clientX
-      pt.y = e.clientY
-      const local = pt.matrixTransform(ctm.inverse())
-      const xVb = local.x
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return;
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const local = pt.matrixTransform(ctm.inverse());
+      const xVb = local.x;
       if (xVb < PADDING.left - 8 || xVb > VB_W - PADDING.right + 8) {
-        setHover(null)
-        return
+        setHover(null);
+        return;
       }
-      const relative = xVb - PADDING.left
+      const relative = xVb - PADDING.left;
       const idx = Math.max(
         0,
-        Math.min(data.length - 1, Math.round(stepX === 0 ? 0 : relative / stepX)),
-      )
+        Math.min(
+          data.length - 1,
+          Math.round(stepX === 0 ? 0 : relative / stepX)
+        )
+      );
       // Map the snapped data-point's viewBox x back to screen, then
       // subtract the wrapper's left edge — that pixel offset is what
       // the absolutely-positioned tooltip div consumes. `xFor` is
       // inlined here so the effect deps stay stable (it's a closure
       // that'd otherwise be a new reference every render).
-      const dataPointVbX = PADDING.left + idx * stepX
-      const dataPointPt = svg.createSVGPoint()
-      dataPointPt.x = dataPointVbX
-      dataPointPt.y = 0
-      const screen = dataPointPt.matrixTransform(ctm)
-      const wrapRect = wrap.getBoundingClientRect()
-      setHover({ idx, tooltipLeftPx: screen.x - wrapRect.left })
-    }
-    const onLeave = () => setHover(null)
-    svg.addEventListener('mousemove', onMove)
-    svg.addEventListener('mouseleave', onLeave)
+      const dataPointVbX = PADDING.left + idx * stepX;
+      const dataPointPt = svg.createSVGPoint();
+      dataPointPt.x = dataPointVbX;
+      dataPointPt.y = 0;
+      const screen = dataPointPt.matrixTransform(ctm);
+      const wrapRect = wrap.getBoundingClientRect();
+      setHover({ idx, tooltipLeftPx: screen.x - wrapRect.left });
+    };
+    const onLeave = () => setHover(null);
+    svg.addEventListener('mousemove', onMove);
+    svg.addEventListener('mouseleave', onLeave);
     return () => {
-      svg.removeEventListener('mousemove', onMove)
-      svg.removeEventListener('mouseleave', onLeave)
-    }
+      svg.removeEventListener('mousemove', onMove);
+      svg.removeEventListener('mouseleave', onLeave);
+    };
     // xFor + yFor close over stepX, so stepX covers them.
-  }, [data, stepX])
+  }, [data, stepX]);
 
-  const hovered = hover !== null ? data[hover.idx] : null
-  const hoverX = hover !== null ? xFor(hover.idx) : 0
+  const hovered = hover !== null ? data[hover.idx] : null;
+  const hoverX = hover !== null ? xFor(hover.idx) : 0;
 
   // X-axis label strategy: show ~6 evenly-spaced labels regardless
   // of range so the axis never looks crowded.
-  const labelStride = Math.max(1, Math.ceil(data.length / 6))
+  const labelStride = Math.max(1, Math.ceil(data.length / 6));
 
   return (
     <div ref={wrapRef} className="relative w-full">
@@ -210,7 +229,7 @@ function LineSvg({
       >
         {/* Y-axis gridlines + labels */}
         {ticks.map((t) => {
-          const y = yFor(t)
+          const y = yFor(t);
           return (
             <g key={t}>
               <line
@@ -231,7 +250,7 @@ function LineSvg({
                 {t}
               </text>
             </g>
-          )
+          );
         })}
 
         {/* X-axis labels */}
@@ -246,7 +265,7 @@ function LineSvg({
             >
               {formatMonthDay(dayFromKey(p.day), locale)}
             </text>
-          ) : null,
+          ) : null
         )}
 
         {/* Outgoing polyline (violet) */}
@@ -279,8 +298,18 @@ function LineSvg({
               stroke="var(--muted-foreground)"
               strokeDasharray="3 3"
             />
-            <circle cx={hoverX} cy={yFor(data[hover.idx].incoming)} r={3.5} fill="#3b82f6" />
-            <circle cx={hoverX} cy={yFor(data[hover.idx].outgoing)} r={3.5} fill="#7c3aed" />
+            <circle
+              cx={hoverX}
+              cy={yFor(data[hover.idx].incoming)}
+              r={3.5}
+              fill="#3b82f6"
+            />
+            <circle
+              cx={hoverX}
+              cy={yFor(data[hover.idx].outgoing)}
+              r={3.5}
+              fill="#7c3aed"
+            />
           </g>
         )}
       </svg>
@@ -291,43 +320,52 @@ function LineSvg({
           letterboxed viewBox percentage. */}
       {hovered && hover !== null && (
         <div
-          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-md border border-border bg-popover px-2.5 py-1.5 text-[11px] shadow-lg"
+          className="border-border bg-popover pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-md border px-2.5 py-1.5 text-[11px] shadow-lg"
           style={{ left: `${hover.tooltipLeftPx}px` }}
         >
-          <div className="font-medium text-popover-foreground">{longDayLabel(hovered.day, locale)}</div>
+          <div className="text-popover-foreground font-medium">
+            {longDayLabel(hovered.day, locale)}
+          </div>
           <div className="mt-1 flex flex-col gap-0.5">
-            <span className="flex items-center gap-1.5 text-info">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-info" />
+            <span className="text-info flex items-center gap-1.5">
+              <span className="bg-info inline-block h-1.5 w-1.5 rounded-full" />
               {t('tooltipIncoming', { count: hovered.incoming })}
             </span>
-            <span className="flex items-center gap-1.5 text-primary">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary" />
+            <span className="text-primary flex items-center gap-1.5">
+              <span className="bg-primary inline-block h-1.5 w-1.5 rounded-full" />
               {t('tooltipOutgoing', { count: hovered.outgoing })}
             </span>
           </div>
         </div>
       )}
     </div>
-  )
+  );
 }
 
 function LegendDot({ color, label }: { color: string; label: string }) {
   return (
     <span className="flex items-center gap-1.5">
-      <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: color }} />
+      <span
+        className="inline-block h-1.5 w-1.5 rounded-full"
+        style={{ background: color }}
+      />
       {label}
     </span>
-  )
+  );
 }
 
 // key is YYYY-MM-DD. Built from its parts, so no time zone moves the day.
 function dayFromKey(key: string): Date {
-  const [y, m, d] = key.split('-').map(Number)
-  return new Date(y, m - 1, d)
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
 }
 
 function longDayLabel(key: string, locale: string): string {
-  return dayFromKey(key).toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })
+  return dayFromKey(key).toLocaleDateString(locale, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 /**
@@ -336,13 +374,13 @@ function longDayLabel(key: string, locale: string): string {
  * series is small (max=3 becomes ceil=4, not 3).
  */
 function niceCeil(max: number): number {
-  if (max <= 0) return 4
-  const pow = Math.pow(10, Math.floor(Math.log10(max)))
-  const normalised = max / pow
-  let nice: number
-  if (normalised <= 1) nice = 1
-  else if (normalised <= 2) nice = 2
-  else if (normalised <= 5) nice = 5
-  else nice = 10
-  return nice * pow
+  if (max <= 0) return 4;
+  const pow = Math.pow(10, Math.floor(Math.log10(max)));
+  const normalised = max / pow;
+  let nice: number;
+  if (normalised <= 1) nice = 1;
+  else if (normalised <= 2) nice = 2;
+  else if (normalised <= 5) nice = 5;
+  else nice = 10;
+  return nice * pow;
 }

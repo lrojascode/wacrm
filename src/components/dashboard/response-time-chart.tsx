@@ -1,31 +1,31 @@
-"use client"
+'use client';
 
-import { Clock } from 'lucide-react'
-import type { ResponseTimeSummary } from '@/lib/dashboard/types'
-import { BarChart } from '@/components/tremor/bar-chart'
-import { EmptyState } from './empty-state'
-import { Skeleton } from './skeleton'
+import { Clock } from 'lucide-react';
+import type { ResponseTimeSummary } from '@/lib/dashboard/types';
+import { BarChart } from '@/components/tremor/bar-chart';
+import { EmptyState } from './empty-state';
+import { Skeleton } from './skeleton';
 
 interface ResponseTimeChartProps {
-  data: ResponseTimeSummary | null
-  loading: boolean
-  failed?: boolean
+  data: ResponseTimeSummary | null;
+  loading: boolean;
+  failed?: boolean;
   /** Minutes. Surfaced as a "target" pill in the header. The
    *  hand-rolled SVG version drew this as a horizontal dashed
    *  line on the chart; Tremor BarChart doesn't expose Recharts
    *  primitives, so we promote it to the header for now. A
    *  follow-up can introduce an overlay or extend the vendored
    *  BarChart with a `referenceLines` prop. */
-  thresholdMinutes?: number
+  thresholdMinutes?: number;
 }
 
-import { useLocale, useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl';
 
 // Single category, single colour — the data is "average minutes
 // per weekday". Tremor expects categories as the second tuple in
 // the row object, so we shape the buckets into
 // `{ day: 'lun', 'Avg minutes': 4.2 }` rows below.
-const CATEGORY = 'Avg minutes'
+const CATEGORY = 'Avg minutes';
 
 export function ResponseTimeChart({
   data,
@@ -33,10 +33,13 @@ export function ResponseTimeChart({
   failed,
   thresholdMinutes = 5,
 }: ResponseTimeChartProps) {
-  const t = useTranslations('Dashboard.responseTimeChart')
+  const t = useTranslations('Dashboard.responseTimeChart');
   // 1 January 2024 was a Monday, and the buckets start on Monday.
-  const weekday = new Intl.DateTimeFormat(useLocale(), { weekday: 'short', timeZone: 'UTC' })
-  const hasData = data?.buckets.some((b) => b.avgMinutes != null) ?? false
+  const weekday = new Intl.DateTimeFormat(useLocale(), {
+    weekday: 'short',
+    timeZone: 'UTC',
+  });
+  const hasData = data?.buckets.some((b) => b.avgMinutes != null) ?? false;
 
   // Map buckets → Tremor rows. Null `avgMinutes` (no samples)
   // collapses to 0; the chart will render an empty slot for it.
@@ -47,22 +50,22 @@ export function ResponseTimeChart({
       day: weekday.format(Date.UTC(2024, 0, 1 + i)),
       [CATEGORY]: b.avgMinutes ?? 0,
       samples: b.samples,
-    })) ?? []
+    })) ?? [];
 
   return (
-    <section className="rounded-xl border border-border bg-card">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+    <section className="border-border bg-card rounded-xl border">
+      <header className="border-border flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">
+          <h2 className="text-foreground text-sm font-semibold">
             {t('title')}
           </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="text-muted-foreground mt-0.5 text-xs">
             {t('description')}
           </p>
         </div>
         <div className="flex items-center gap-3 text-right text-xs">
           {thresholdMinutes > 0 && (
-            <span className="rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 font-medium text-destructive tabular-nums">
+            <span className="border-destructive/40 bg-destructive/10 text-destructive rounded-full border px-2 py-0.5 font-medium tabular-nums">
               {t('target', { minutes: thresholdMinutes })}
             </span>
           )}
@@ -70,13 +73,15 @@ export function ResponseTimeChart({
             <div>
               <div className="text-muted-foreground">
                 {t('thisWeek')}{' '}
-                <span className="font-medium text-foreground tabular-nums">
+                <span className="text-foreground font-medium tabular-nums">
                   {formatMinutes(data.thisWeekAvg)}
                 </span>
               </div>
               <div className="text-muted-foreground">
                 {t('lastWeek')}{' '}
-                <span className="tabular-nums">{formatMinutes(data.lastWeekAvg)}</span>
+                <span className="tabular-nums">
+                  {formatMinutes(data.lastWeekAvg)}
+                </span>
               </div>
             </div>
           )}
@@ -112,12 +117,12 @@ export function ResponseTimeChart({
         )}
       </div>
     </section>
-  )
+  );
 }
 
 export function formatMinutes(mins: number | null): string {
-  if (mins == null) return '—'
-  if (mins < 1) return `${Math.max(1, Math.round(mins * 60))}s`
-  if (mins < 60) return `${mins.toFixed(1)}m`
-  return `${(mins / 60).toFixed(1)}h`
+  if (mins == null) return '—';
+  if (mins < 1) return `${Math.max(1, Math.round(mins * 60))}s`;
+  if (mins < 60) return `${mins.toFixed(1)}m`;
+  return `${(mins / 60).toFixed(1)}h`;
 }
