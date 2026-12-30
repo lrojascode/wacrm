@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
-import { getLocale, getMessages } from 'next-intl/server';
+import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { Geist_Mono, Inter } from 'next/font/google';
 import Script from 'next/script';
 import './globals.css';
 import { ThemeProvider } from '@/hooks/use-theme';
 import { ThemedToaster } from '@/components/themed-toaster';
 import { pickMessages, type Messages } from '@/components/layout/pick-messages';
+import { DEFAULT_BRAND_TITLE } from '@/lib/branding/brand';
+import { configuredOrigin } from '@/lib/http/page-origin';
 import { ROOT_MESSAGES } from '@/components/layout/sections';
 import {
   DEFAULT_MODE,
@@ -30,28 +32,41 @@ const geistMono = Geist_Mono({
   preload: false,
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: 'CRM',
-    template: '%s — CRM',
-  },
-  description: 'Self-hostable CRM template for WhatsApp.',
-  robots: {
-    index: false,
-    follow: false,
-  },
-  icons: {
-    icon: [{ url: '/icon' }],
-  },
-  formatDetection: {
-    email: false,
-    address: false,
-    telephone: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const [locale, t] = await Promise.all([
+    getLocale(),
+    getTranslations('Ui.share'),
+  ]);
+  return {
+    // Link previews need absolute addresses. Without the variable, only the
+    // invitation knows the address: see join/layout.tsx.
+    metadataBase: configuredOrigin(),
+    title: {
+      default: DEFAULT_BRAND_TITLE,
+      template: `%s — ${DEFAULT_BRAND_TITLE}`,
+    },
+    description: t('description'),
+    // The image comes from opengraph-image.tsx.
+    openGraph: { type: 'website', siteName: DEFAULT_BRAND_TITLE, locale },
+    twitter: { card: 'summary_large_image' },
+    robots: {
+      index: false,
+      follow: false,
+    },
+    icons: {
+      icon: [{ url: '/icon' }],
+    },
+    formatDetection: {
+      email: false,
+      address: false,
+      telephone: false,
+    },
+  };
+}
 
 export const viewport: Viewport = {
-  themeColor: '#020617',
+  // `--background` of the dark mode; once inside, pwa-controls follows the mode.
+  themeColor: '#05070b',
   colorScheme: 'dark light',
 };
 

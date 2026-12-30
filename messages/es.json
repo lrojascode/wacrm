@@ -12,6 +12,10 @@
       "addContacts": "Solo lectura: tu rol no puede agregar ni importar contactos",
       "deleteContacts": "Solo lectura: tu rol no puede eliminar contactos"
     },
+    "share": {
+      "tagline": "Conversaciones, ventas y equipo en un solo lugar.",
+      "description": "El CRM para atender WhatsApp en equipo: conversaciones, ventas y campañas en un solo lugar."
+    },
     "titles": {
       "mfa": "Verificación en dos pasos",
       "resetPassword": "Nueva contraseña",
