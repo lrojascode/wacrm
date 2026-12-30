@@ -12,7 +12,11 @@ import { AdOrigin } from './ad-origin';
 import { CommercialMemory } from './commercial-memory';
 import { AiSummaryNoteCard } from './ai-summary-note';
 import { tagStyle } from './tag-style';
-import { cleanPhone, isUniqueViolation, phoneProblem } from '@/lib/contacts/dedupe';
+import {
+  cleanPhone,
+  isUniqueViolation,
+  phoneProblem,
+} from '@/lib/contacts/dedupe';
 import { sendTarget } from '@/lib/whatsapp/recipient';
 import { formatCurrency } from '@/lib/currency';
 import { useContactConversations } from '@/hooks/use-contact-conversations';
@@ -24,7 +28,14 @@ import {
   toContactSource,
 } from '@/lib/attribution/sources';
 import { toast } from 'sonner';
-import type { Contact, Tag, ContactNote, CustomField, Deal, MessageTemplate } from '@/types';
+import type {
+  Contact,
+  Tag,
+  ContactNote,
+  CustomField,
+  Deal,
+  MessageTemplate,
+} from '@/types';
 import {
   TemplatePicker,
   type TemplateSendValues,
@@ -63,7 +74,8 @@ import { sendRefusal } from '@/lib/inbox/failure-reason';
 import { refusalCode } from '@/lib/inbox/outgoing';
 
 const FIELD_LABEL = 'text-xs text-muted-foreground';
-const TAB = 'shrink-0 text-muted-foreground data-active:bg-muted data-active:text-primary';
+const TAB =
+  'shrink-0 text-muted-foreground data-active:bg-muted data-active:text-primary';
 
 /** Each part loads on its own, so each one can fail on its own. */
 type Part = 'contact' | 'tags' | 'notes' | 'custom' | 'deals';
@@ -100,7 +112,7 @@ export function ContactDetailView({
   const { can } = useWorkspacePermissions();
   const conversationId = useContactConversations(
     open && contactId ? [contactId] : [],
-    can('conversations.read'),
+    can('conversations.read')
   ).get(contactId ?? '');
 
   // Send template — lets the business initiate (or re-open) a conversation
@@ -117,7 +129,9 @@ export function ContactDetailView({
   const [editSource, setEditSource] = useState('unknown');
   const [savingDetails, setSavingDetails] = useState(false);
   const phoneInput = useRef<HTMLInputElement>(null);
-  const [phoneError, setPhoneError] = useState<'phoneRequired' | 'phoneInvalid' | 'phoneTaken' | null>(null);
+  const [phoneError, setPhoneError] = useState<
+    'phoneRequired' | 'phoneInvalid' | 'phoneTaken' | null
+  >(null);
 
   // Tags tab
   const [allTags, setAllTags] = useState<Tag[]>([]);
@@ -129,7 +143,9 @@ export function ContactDetailView({
   const [newNote, setNewNote] = useState('');
   const [savingNote, setSavingNote] = useState(false);
   const [loadingNotes, setLoadingNotes] = useState(false);
-  const { note: aiSummary, loading: loadingAiSummary } = useAiSummaryNote(open ? contactId : null);
+  const { note: aiSummary, loading: loadingAiSummary } = useAiSummaryNote(
+    open ? contactId : null
+  );
 
   // Custom fields tab
   const [customFields, setCustomFields] = useState<CustomField[]>([]);
@@ -169,7 +185,10 @@ export function ContactDetailView({
 
     const [tagsRes, contactTagsRes] = await Promise.all([
       supabase.from('tags').select('*').order('name'),
-      supabase.from('contact_tags').select('tag_id').eq('contact_id', contactId),
+      supabase
+        .from('contact_tags')
+        .select('tag_id')
+        .eq('contact_id', contactId),
     ]);
 
     mark('tags', tagsRes.error ?? contactTagsRes.error);
@@ -239,7 +258,15 @@ export function ContactDetailView({
       fetchCustomFields();
       fetchDeals();
     }
-  }, [open, contactId, fetchContact, fetchTags, fetchNotes, fetchCustomFields, fetchDeals]);
+  }, [
+    open,
+    contactId,
+    fetchContact,
+    fetchTags,
+    fetchNotes,
+    fetchCustomFields,
+    fetchDeals,
+  ]);
 
   async function copyPhone() {
     if (!contact?.phone) return;
@@ -364,7 +391,9 @@ export function ContactDetailView({
           custom_field_id: fieldId,
           value: val.trim(),
         }));
-      const emptied = entries.filter(([, val]) => !val.trim()).map(([fieldId]) => fieldId);
+      const emptied = entries
+        .filter(([, val]) => !val.trim())
+        .map(([fieldId]) => fieldId);
 
       // Saved before anything is removed: a failure never loses a value.
       if (rows.length > 0) {
@@ -391,7 +420,7 @@ export function ContactDetailView({
 
   async function handleSendTemplate(
     template: MessageTemplate,
-    values: TemplateSendValues,
+    values: TemplateSendValues
   ) {
     if (!contactId) return;
     setSendingTemplate(true);
@@ -417,7 +446,10 @@ export function ContactDetailView({
 
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const reason = failureText(sendRefusal(refusalCode(res.status, payload), payload?.error)) ?? tErrors('unknown');
+        const reason =
+          failureText(
+            sendRefusal(refusalCode(res.status, payload), payload?.error)
+          ) ?? tErrors('unknown');
         toast.error(t('toastTemplateFailed', { reason }));
         return;
       }
@@ -443,463 +475,535 @@ export function ContactDetailView({
 
   return (
     <>
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="bg-popover border-border text-popover-foreground w-full p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
-      >
-        {failed.contact && !loading ? (
-          <div className="flex h-full flex-col justify-center p-4">
-            <SheetTitle className="sr-only">{t('contactDetailsDesc')}</SheetTitle>
-            <LoadError message={t('loadFailed')} retry={t('retry')} onRetry={fetchContact} />
-          </div>
-        ) : loading || !contact ? (
-          <div className="flex items-center justify-center h-full">
-            <SheetTitle className="sr-only">{t('contactDetailsDesc')}</SheetTitle>
-            <Loader2 className="size-6 animate-spin text-primary" />
-          </div>
-        ) : (
-          <div className="flex flex-col h-full">
-            {/* Header */}
-            <SheetHeader className="p-4 border-b border-border/50">
-              <div className="flex items-center gap-3">
-                <Avatar className="size-12 bg-muted border border-border">
-                  <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
-                    {getInitials(contact.name)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex-1 min-w-0">
-                  <SheetTitle className="text-popover-foreground truncate">
-                    {contact.name || t('unnamed')}
-                  </SheetTitle>
-                  <SheetDescription className="text-muted-foreground text-xs mt-0.5">
-                    {t('contactDetailsDesc')}
-                  </SheetDescription>
-                  <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-muted-foreground">
-                    {contact.phone ? (
-                      <button
-                        type="button"
-                        onClick={copyPhone}
-                        aria-label={t('copyPhone', { phone: contact.phone })}
-                        className="flex min-h-6 items-center gap-1 hover:text-primary transition-colors cursor-pointer pointer-coarse:min-h-11"
-                      >
-                        <Phone className="size-3" />
-                        {contact.phone}
-                        {copiedPhone ? (
-                          <Check className="size-3 text-primary" />
-                        ) : (
-                          <Copy className="size-3" />
-                        )}
-                      </button>
-                    ) : (
-                      <span className="flex items-center gap-1">
-                        <Phone className="size-3" />
-                        {t('noPhone')}
-                      </span>
-                    )}
-                    {contact.email && (
-                      <span className="flex min-w-0 items-center gap-1">
-                        <Mail className="size-3 shrink-0" />
-                        <span className="min-w-0 wrap-anywhere">{contact.email}</span>
-                      </span>
-                    )}
-                    {contact.company && (
-                      <span className="flex min-w-0 items-center gap-1">
-                        <Building2 className="size-3 shrink-0" />
-                        <span className="min-w-0 wrap-anywhere">{contact.company}</span>
-                      </span>
-                    )}
-                  </div>
-                  <AdOrigin contactId={contact.id} className="mt-1.5" />
-                </div>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {conversationId && (
-                  <Link href={`/inbox/${conversationId}`} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
-                    <MessageSquare className="size-4" />
-                    {t('openChat')}
-                  </Link>
-                )}
-                <Button
-                  size="sm"
-                  onClick={() => setTemplatePickerOpen(true)}
-                  disabled={sendingTemplate || !sendTarget(contact)}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90"
-                >
-                  {sendingTemplate ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <LayoutTemplate className="size-4" />
-                  )}
-                  {t('sendTemplateBtn')}
-                </Button>
-              </div>
-            </SheetHeader>
-
-            {/* Tabs */}
-            <Tabs defaultValue="details" className="flex-1 flex flex-col min-h-0">
-              {/* Scrolls when the names do not fit, so none is out of reach. */}
-              <div className="mx-4 mt-3 shrink-0 overflow-x-auto rounded-lg">
-              <TabsList className="min-w-full justify-start bg-muted/50">
-                <TabsTrigger
-                  value="details"
-                  className={TAB}
-                >
-                  {t('tabs.details')}
-                </TabsTrigger>
-                <TabsTrigger
-                  value="tags"
-                  className={TAB}
-                >
-                  {t('tabs.tags')}
-                </TabsTrigger>
-                <TabsTrigger
-                  value="notes"
-                  className={TAB}
-                >
-                  {t('tabs.notes')}
-                </TabsTrigger>
-                <TabsTrigger
-                  value="custom"
-                  className={TAB}
-                >
-                  {t('tabs.custom')}
-                </TabsTrigger>
-                <TabsTrigger
-                  value="deals"
-                  className={TAB}
-                >
-                  {t('tabs.deals')}
-                </TabsTrigger>
-              </TabsList>
-              </div>
-
-              {/* Details Tab */}
-              <TabsContent value="details" className="flex-1 overflow-y-auto px-4 py-3">
-                <div className="space-y-3">
-                  <ContactOptOut key={contact.id} contactId={contact.id} canEdit={can('contacts.write')} />
-                  <Field label={t('name')} labelClassName={FIELD_LABEL}>
-                    {(control) => (
-                      <Input
-                        {...control}
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        className="bg-muted text-sm text-foreground"
-                      />
-                    )}
-                  </Field>
-                  <Field
-                    label={<>{t('phone')} {contact.phone && <span aria-hidden className="text-destructive">*</span>}</>}
-                    labelClassName={FIELD_LABEL}
-                    hint={contact.phone ? undefined : t('phoneMissingHint')}
-                    error={phoneError ? t(phoneError) : undefined}
-                    required={Boolean(contact.phone)}
-                  >
-                    {(control) => (
-                      <Input
-                        {...control}
-                        ref={phoneInput}
-                        type="tel"
-                        value={editPhone}
-                        onChange={(e) => {
-                          setEditPhone(e.target.value);
-                          setPhoneError(null);
-                        }}
-                        className="bg-muted text-sm text-foreground"
-                      />
-                    )}
-                  </Field>
-                  <Field label={t('email')} labelClassName={FIELD_LABEL}>
-                    {(control) => (
-                      <Input
-                        {...control}
-                        type="email"
-                        value={editEmail}
-                        onChange={(e) => setEditEmail(e.target.value)}
-                        className="bg-muted text-sm text-foreground"
-                      />
-                    )}
-                  </Field>
-                  <Field label={t('company')} labelClassName={FIELD_LABEL}>
-                    {(control) => (
-                      <Input
-                        {...control}
-                        value={editCompany}
-                        onChange={(e) => setEditCompany(e.target.value)}
-                        className="bg-muted text-sm text-foreground"
-                      />
-                    )}
-                  </Field>
-                  <div className="space-y-1.5">
-                    <Field label={t('source.label')} labelClassName={FIELD_LABEL}>
-                      {(control) => (
-                        <select
-                          {...control}
-                          value={editSource}
-                          onChange={(e) => setEditSource(e.target.value)}
-                          className="h-8 w-full rounded-lg border border-input bg-muted px-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/50 pointer-coarse:min-h-11"
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          side="right"
+          className="bg-popover border-border text-popover-foreground w-full p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
+        >
+          {failed.contact && !loading ? (
+            <div className="flex h-full flex-col justify-center p-4">
+              <SheetTitle className="sr-only">
+                {t('contactDetailsDesc')}
+              </SheetTitle>
+              <LoadError
+                message={t('loadFailed')}
+                retry={t('retry')}
+                onRetry={fetchContact}
+              />
+            </div>
+          ) : loading || !contact ? (
+            <div className="flex h-full items-center justify-center">
+              <SheetTitle className="sr-only">
+                {t('contactDetailsDesc')}
+              </SheetTitle>
+              <Loader2 className="text-primary size-6 animate-spin" />
+            </div>
+          ) : (
+            <div className="flex h-full flex-col">
+              {/* Header */}
+              <SheetHeader className="border-border/50 border-b p-4">
+                <div className="flex items-center gap-3">
+                  <Avatar className="bg-muted border-border size-12 border">
+                    <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
+                      {getInitials(contact.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <SheetTitle className="text-popover-foreground truncate">
+                      {contact.name || t('unnamed')}
+                    </SheetTitle>
+                    <SheetDescription className="text-muted-foreground mt-0.5 text-xs">
+                      {t('contactDetailsDesc')}
+                    </SheetDescription>
+                    <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-3 text-xs">
+                      {contact.phone ? (
+                        <button
+                          type="button"
+                          onClick={copyPhone}
+                          aria-label={t('copyPhone', { phone: contact.phone })}
+                          className="hover:text-primary flex min-h-6 cursor-pointer items-center gap-1 transition-colors pointer-coarse:min-h-11"
                         >
-                          {SOURCE_PICKER_ORDER.map((s) => (
-                            <option key={s} value={s}>
-                              {t(`source.options.${s}`)}
-                            </option>
-                          ))}
-                        </select>
+                          <Phone className="size-3" />
+                          {contact.phone}
+                          {copiedPhone ? (
+                            <Check className="text-primary size-3" />
+                          ) : (
+                            <Copy className="size-3" />
+                          )}
+                        </button>
+                      ) : (
+                        <span className="flex items-center gap-1">
+                          <Phone className="size-3" />
+                          {t('noPhone')}
+                        </span>
+                      )}
+                      {contact.email && (
+                        <span className="flex min-w-0 items-center gap-1">
+                          <Mail className="size-3 shrink-0" />
+                          <span className="min-w-0 wrap-anywhere">
+                            {contact.email}
+                          </span>
+                        </span>
+                      )}
+                      {contact.company && (
+                        <span className="flex min-w-0 items-center gap-1">
+                          <Building2 className="size-3 shrink-0" />
+                          <span className="min-w-0 wrap-anywhere">
+                            {contact.company}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                    <AdOrigin contactId={contact.id} className="mt-1.5" />
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {conversationId && (
+                    <Link
+                      href={`/inbox/${conversationId}`}
+                      className={buttonVariants({
+                        size: 'sm',
+                        variant: 'outline',
+                      })}
+                    >
+                      <MessageSquare className="size-4" />
+                      {t('openChat')}
+                    </Link>
+                  )}
+                  <Button
+                    size="sm"
+                    onClick={() => setTemplatePickerOpen(true)}
+                    disabled={sendingTemplate || !sendTarget(contact)}
+                    className="bg-primary text-primary-foreground"
+                  >
+                    {sendingTemplate ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <LayoutTemplate className="size-4" />
+                    )}
+                    {t('sendTemplateBtn')}
+                  </Button>
+                </div>
+              </SheetHeader>
+
+              {/* Tabs */}
+              <Tabs
+                defaultValue="details"
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                {/* Scrolls when the names do not fit, so none is out of reach. */}
+                <div className="mx-4 mt-3 shrink-0 overflow-x-auto rounded-lg">
+                  <TabsList className="bg-muted/50 min-w-full justify-start">
+                    <TabsTrigger value="details" className={TAB}>
+                      {t('tabs.details')}
+                    </TabsTrigger>
+                    <TabsTrigger value="tags" className={TAB}>
+                      {t('tabs.tags')}
+                    </TabsTrigger>
+                    <TabsTrigger value="notes" className={TAB}>
+                      {t('tabs.notes')}
+                    </TabsTrigger>
+                    <TabsTrigger value="custom" className={TAB}>
+                      {t('tabs.custom')}
+                    </TabsTrigger>
+                    <TabsTrigger value="deals" className={TAB}>
+                      {t('tabs.deals')}
+                    </TabsTrigger>
+                  </TabsList>
+                </div>
+
+                {/* Details Tab */}
+                <TabsContent
+                  value="details"
+                  className="flex-1 overflow-y-auto px-4 py-3"
+                >
+                  <div className="space-y-3">
+                    <ContactOptOut
+                      key={contact.id}
+                      contactId={contact.id}
+                      canEdit={can('contacts.write')}
+                    />
+                    <Field label={t('name')} labelClassName={FIELD_LABEL}>
+                      {(control) => (
+                        <Input
+                          {...control}
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          className="bg-muted text-foreground text-sm"
+                        />
                       )}
                     </Field>
-                    {/* Make it obvious the value came from the ad click and
-                        wasn't picked by a teammate — otherwise an agent may
-                        "correct" a correct attribution. */}
-                    {AUTO_DETECTED_SOURCES.has(toContactSource(contact.source)) && (
-                      <p className="text-xs text-muted-foreground">
-                        {contact.source_meta?.headline
-                          ? t('source.detectedFrom', {
-                              headline: contact.source_meta.headline,
-                            })
-                          : t('source.detected')}
-                      </p>
-                    )}
-                  </div>
-                  <Button
-                    onClick={saveDetails}
-                    disabled={savingDetails}
-                    className="bg-primary hover:bg-primary/90 text-primary-foreground w-full"
-                    size="sm"
-                  >
-                    {savingDetails ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <Save className="size-3.5" />
-                    )}
-                    {t('saveChangesBtn')}
-                  </Button>
-                </div>
-              </TabsContent>
-
-              {/* Tags Tab */}
-              <TabsContent value="tags" className="flex-1 overflow-y-auto px-4 py-3">
-                <div className="space-y-3">
-                  <p className="text-xs text-muted-foreground">
-                    {t('tagsTab.clickTagDesc')}
-                  </p>
-                  {failed.tags ? (
-                    <LoadError message={t('loadFailed')} retry={t('retry')} onRetry={fetchTags} />
-                  ) : allTags.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      {t('tagsTab.noTagsAvailable')}
-                    </p>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {allTags.map((tag) => {
-                        const selected = contactTagIds.includes(tag.id);
-                        return (
-                          <button
-                            key={tag.id}
-                            type="button"
-                            aria-pressed={selected}
-                            onClick={() => toggleTag(tag.id)}
-                            disabled={savingTags}
-                            className={`inline-flex min-h-6 pointer-coarse:min-h-11 items-center rounded-full px-3 py-1 text-xs font-medium transition-all cursor-pointer ${
-                              selected
-                                ? 'ring-2 ring-primary ring-offset-1 ring-offset-border'
-                                : 'hover:ring-1 hover:ring-border'
-                            }`}
-                            style={tagStyle(tag.color)}
-                          >
-                            {selected && <Check className="size-3 mr-1" />}
-                            {tag.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </TabsContent>
-
-              {/* Notes Tab */}
-              <TabsContent value="notes" className="flex-1 flex flex-col min-h-0 px-4 py-3">
-                <div className="space-y-2 mb-3">
-                  <Textarea
-                    value={newNote}
-                    onChange={(e) => setNewNote(e.target.value)}
-                    placeholder={t('notesTab.placeholder')}
-                    aria-label={t('notesTab.placeholder')}
-                    className="bg-muted text-foreground placeholder:text-muted-foreground min-h-[60px] text-sm resize-none"
-                  />
-                  <Button
-                    onClick={addNote}
-                    disabled={!newNote.trim() || savingNote}
-                    className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                    size="sm"
-                  >
-                    {savingNote ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <Plus className="size-3.5" />
-                    )}
-                    {t('notesTab.save')}
-                  </Button>
-                </div>
-
-                <div className="flex-1 overflow-y-auto space-y-2">
-                  {aiSummary && <AiSummaryNoteCard note={aiSummary} />}
-                  {contactId && <CommercialMemory key={contactId} contactId={contactId} />}
-                  {failed.notes && !loadingNotes ? (
-                    <LoadError message={t('loadFailed')} retry={t('retry')} onRetry={fetchNotes} />
-                  ) : loadingNotes || (notes.length === 0 && loadingAiSummary) ? (
-                    <div className="flex items-center justify-center py-8">
-                      <Loader2 className="size-5 animate-spin text-muted-foreground" />
-                    </div>
-                  ) : notes.length === 0 && !aiSummary ? (
-                    <p className="text-sm text-muted-foreground text-center py-8">
-                      {t('notesTab.noNotes')}
-                    </p>
-                  ) : (
-                    notes.map((note) => (
-                      <div
-                        key={note.id}
-                        className="rounded-lg bg-muted/50 border border-border/50 p-3 group"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm text-muted-foreground min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere">
-                            <NoteText text={note.note_text} />
-                          </p>
-                          <IconButton
-                            label={t('deleteNote', { note: plainNoteText(note.note_text).slice(0, 40) })}
-                            size="icon-xs"
-                            onClick={() => deleteNote(note.id)}
-                            className="text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 pointer-coarse:opacity-100"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </IconButton>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1.5">
-                          {format.dateTime(new Date(note.created_at), { dateStyle: 'medium', timeStyle: 'short' })}
-                        </p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </TabsContent>
-
-              {/* Custom Fields Tab */}
-              <TabsContent value="custom" className="flex-1 overflow-y-auto px-4 py-3">
-                {loadingCustom ? (
-                  <div className="flex items-center justify-center py-8">
-                    <Loader2 className="size-5 animate-spin text-muted-foreground" />
-                  </div>
-                ) : failed.custom ? (
-                  // Saving replaces every value, so never from an empty form.
-                  <LoadError message={t('loadFailed')} retry={t('retry')} onRetry={fetchCustomFields} />
-                ) : customFields.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-8">
-                    {t('noCustomFields')}
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {customFields.map((field) => (
+                    <Field
+                      label={
+                        <>
+                          {t('phone')}{' '}
+                          {contact.phone && (
+                            <span aria-hidden className="text-destructive">
+                              *
+                            </span>
+                          )}
+                        </>
+                      }
+                      labelClassName={FIELD_LABEL}
+                      hint={contact.phone ? undefined : t('phoneMissingHint')}
+                      error={phoneError ? t(phoneError) : undefined}
+                      required={Boolean(contact.phone)}
+                    >
+                      {(control) => (
+                        <Input
+                          {...control}
+                          ref={phoneInput}
+                          type="tel"
+                          value={editPhone}
+                          onChange={(e) => {
+                            setEditPhone(e.target.value);
+                            setPhoneError(null);
+                          }}
+                          className="bg-muted text-foreground text-sm"
+                        />
+                      )}
+                    </Field>
+                    <Field label={t('email')} labelClassName={FIELD_LABEL}>
+                      {(control) => (
+                        <Input
+                          {...control}
+                          type="email"
+                          value={editEmail}
+                          onChange={(e) => setEditEmail(e.target.value)}
+                          className="bg-muted text-foreground text-sm"
+                        />
+                      )}
+                    </Field>
+                    <Field label={t('company')} labelClassName={FIELD_LABEL}>
+                      {(control) => (
+                        <Input
+                          {...control}
+                          value={editCompany}
+                          onChange={(e) => setEditCompany(e.target.value)}
+                          className="bg-muted text-foreground text-sm"
+                        />
+                      )}
+                    </Field>
+                    <div className="space-y-1.5">
                       <Field
-                        key={field.id}
-                        label={field.field_name}
-                        labelClassName="text-xs text-muted-foreground capitalize wrap-anywhere"
+                        label={t('source.label')}
+                        labelClassName={FIELD_LABEL}
                       >
                         {(control) => (
-                          <Input
+                          <select
                             {...control}
-                            value={customValues[field.id] ?? ''}
-                            onChange={(e) =>
-                              setCustomValues((prev) => ({
-                                ...prev,
-                                [field.id]: e.target.value,
-                              }))
-                            }
-                            placeholder={t('enterCustomField', { name: field.field_name })}
-                            className="bg-muted text-sm text-foreground"
-                          />
+                            value={editSource}
+                            onChange={(e) => setEditSource(e.target.value)}
+                            className="border-input bg-muted text-foreground focus:border-ring focus:ring-ring/50 h-8 w-full rounded-lg border px-2.5 text-sm outline-none focus:ring-3 pointer-coarse:min-h-11"
+                          >
+                            {SOURCE_PICKER_ORDER.map((s) => (
+                              <option key={s} value={s}>
+                                {t(`source.options.${s}`)}
+                              </option>
+                            ))}
+                          </select>
                         )}
                       </Field>
-                    ))}
+                      {/* Make it obvious the value came from the ad click and
+                        wasn't picked by a teammate — otherwise an agent may
+                        "correct" a correct attribution. */}
+                      {AUTO_DETECTED_SOURCES.has(
+                        toContactSource(contact.source)
+                      ) && (
+                        <p className="text-muted-foreground text-xs">
+                          {contact.source_meta?.headline
+                            ? t('source.detectedFrom', {
+                                headline: contact.source_meta.headline,
+                              })
+                            : t('source.detected')}
+                        </p>
+                      )}
+                    </div>
                     <Button
-                      onClick={saveCustomFields}
-                      disabled={savingCustom}
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground w-full"
+                      onClick={saveDetails}
+                      disabled={savingDetails}
+                      className="bg-primary text-primary-foreground w-full"
                       size="sm"
                     >
-                      {savingCustom ? (
+                      {savingDetails ? (
                         <Loader2 className="size-3.5 animate-spin" />
                       ) : (
                         <Save className="size-3.5" />
                       )}
-                      {t('saveCustomFieldsBtn')}
+                      {t('saveChangesBtn')}
                     </Button>
                   </div>
-                )}
-              </TabsContent>
+                </TabsContent>
 
-              {/* Deals Tab */}
-              <TabsContent value="deals" className="flex-1 overflow-y-auto px-4 py-3">
-                {loadingDeals ? (
-                  <div className="flex items-center justify-center py-8">
-                    <Loader2 className="size-5 animate-spin text-primary" />
-                  </div>
-                ) : failed.deals ? (
-                  <LoadError message={t('loadFailed')} retry={t('retry')} onRetry={fetchDeals} />
-                ) : deals.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">{t('dealsTab.noDeals')}</p>
-                ) : (
-                  <div className="space-y-2">
-                    {deals.map((deal) => (
-                      <div
-                        key={deal.id}
-                        className="rounded-lg border border-border bg-muted/50 p-3"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
-                            {deal.title}
-                          </p>
-                          {deal.stage && (
-                            <span
-                              className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-                              style={tagStyle(deal.stage.color)}
+                {/* Tags Tab */}
+                <TabsContent
+                  value="tags"
+                  className="flex-1 overflow-y-auto px-4 py-3"
+                >
+                  <div className="space-y-3">
+                    <p className="text-muted-foreground text-xs">
+                      {t('tagsTab.clickTagDesc')}
+                    </p>
+                    {failed.tags ? (
+                      <LoadError
+                        message={t('loadFailed')}
+                        retry={t('retry')}
+                        onRetry={fetchTags}
+                      />
+                    ) : allTags.length === 0 ? (
+                      <p className="text-muted-foreground text-sm">
+                        {t('tagsTab.noTagsAvailable')}
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {allTags.map((tag) => {
+                          const selected = contactTagIds.includes(tag.id);
+                          return (
+                            <button
+                              key={tag.id}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => toggleTag(tag.id)}
+                              disabled={savingTags}
+                              className={`inline-flex min-h-6 cursor-pointer items-center rounded-full px-3 py-1 text-xs font-medium transition-all pointer-coarse:min-h-11 ${
+                                selected
+                                  ? 'ring-primary ring-offset-border ring-2 ring-offset-1'
+                                  : 'hover:ring-border hover:ring-1'
+                              }`}
+                              style={tagStyle(tag.color)}
                             >
-                              {deal.stage.name}
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
-                          <span>
-                            {formatCurrency(
-                              deal.value ?? 0,
-                              deal.currency || defaultCurrency,
-                            )}
-                          </span>
-                          {deal.status && deal.status !== 'open' && (
-                            <span
-                              className={
-                                deal.status === 'won'
-                                  ? 'text-primary'
-                                  : 'text-destructive'
-                              }
-                            >
-                              {deal.status === 'won' ? t('dealsTab.won') : t('dealsTab.lost')}
-                            </span>
-                          )}
-                        </div>
+                              {selected && <Check className="mr-1 size-3" />}
+                              {tag.name}
+                            </button>
+                          );
+                        })}
                       </div>
-                    ))}
+                    )}
                   </div>
-                )}
-              </TabsContent>
-            </Tabs>
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
-    <TemplatePicker
-      open={templatePickerOpen}
-      onOpenChange={setTemplatePickerOpen}
-      onSelect={handleSendTemplate}
-    />
+                </TabsContent>
+
+                {/* Notes Tab */}
+                <TabsContent
+                  value="notes"
+                  className="flex min-h-0 flex-1 flex-col px-4 py-3"
+                >
+                  <div className="mb-3 space-y-2">
+                    <Textarea
+                      value={newNote}
+                      onChange={(e) => setNewNote(e.target.value)}
+                      placeholder={t('notesTab.placeholder')}
+                      aria-label={t('notesTab.placeholder')}
+                      className="bg-muted text-foreground placeholder:text-muted-foreground min-h-[60px] resize-none text-sm"
+                    />
+                    <Button
+                      onClick={addNote}
+                      disabled={!newNote.trim() || savingNote}
+                      className="bg-primary text-primary-foreground"
+                      size="sm"
+                    >
+                      {savingNote ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Plus className="size-3.5" />
+                      )}
+                      {t('notesTab.save')}
+                    </Button>
+                  </div>
+
+                  <div className="flex-1 space-y-2 overflow-y-auto">
+                    {aiSummary && <AiSummaryNoteCard note={aiSummary} />}
+                    {contactId && (
+                      <CommercialMemory key={contactId} contactId={contactId} />
+                    )}
+                    {failed.notes && !loadingNotes ? (
+                      <LoadError
+                        message={t('loadFailed')}
+                        retry={t('retry')}
+                        onRetry={fetchNotes}
+                      />
+                    ) : loadingNotes ||
+                      (notes.length === 0 && loadingAiSummary) ? (
+                      <div className="flex items-center justify-center py-8">
+                        <Loader2 className="text-muted-foreground size-5 animate-spin" />
+                      </div>
+                    ) : notes.length === 0 && !aiSummary ? (
+                      <p className="text-muted-foreground py-8 text-center text-sm">
+                        {t('notesTab.noNotes')}
+                      </p>
+                    ) : (
+                      notes.map((note) => (
+                        <div
+                          key={note.id}
+                          className="bg-muted/50 border-border/50 group rounded-lg border p-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-muted-foreground min-w-0 flex-1 text-sm wrap-anywhere whitespace-pre-wrap">
+                              <NoteText text={note.note_text} />
+                            </p>
+                            <IconButton
+                              label={t('deleteNote', {
+                                note: plainNoteText(note.note_text).slice(
+                                  0,
+                                  40
+                                ),
+                              })}
+                              size="icon-xs"
+                              onClick={() => deleteNote(note.id)}
+                              className="text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </IconButton>
+                          </div>
+                          <p className="text-muted-foreground mt-1.5 text-xs">
+                            {format.dateTime(new Date(note.created_at), {
+                              dateStyle: 'medium',
+                              timeStyle: 'short',
+                            })}
+                          </p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </TabsContent>
+
+                {/* Custom Fields Tab */}
+                <TabsContent
+                  value="custom"
+                  className="flex-1 overflow-y-auto px-4 py-3"
+                >
+                  {loadingCustom ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="text-muted-foreground size-5 animate-spin" />
+                    </div>
+                  ) : failed.custom ? (
+                    // Saving replaces every value, so never from an empty form.
+                    <LoadError
+                      message={t('loadFailed')}
+                      retry={t('retry')}
+                      onRetry={fetchCustomFields}
+                    />
+                  ) : customFields.length === 0 ? (
+                    <p className="text-muted-foreground py-8 text-center text-sm">
+                      {t('noCustomFields')}
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {customFields.map((field) => (
+                        <Field
+                          key={field.id}
+                          label={field.field_name}
+                          labelClassName="text-xs text-muted-foreground capitalize wrap-anywhere"
+                        >
+                          {(control) => (
+                            <Input
+                              {...control}
+                              value={customValues[field.id] ?? ''}
+                              onChange={(e) =>
+                                setCustomValues((prev) => ({
+                                  ...prev,
+                                  [field.id]: e.target.value,
+                                }))
+                              }
+                              placeholder={t('enterCustomField', {
+                                name: field.field_name,
+                              })}
+                              className="bg-muted text-foreground text-sm"
+                            />
+                          )}
+                        </Field>
+                      ))}
+                      <Button
+                        onClick={saveCustomFields}
+                        disabled={savingCustom}
+                        className="bg-primary text-primary-foreground w-full"
+                        size="sm"
+                      >
+                        {savingCustom ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <Save className="size-3.5" />
+                        )}
+                        {t('saveCustomFieldsBtn')}
+                      </Button>
+                    </div>
+                  )}
+                </TabsContent>
+
+                {/* Deals Tab */}
+                <TabsContent
+                  value="deals"
+                  className="flex-1 overflow-y-auto px-4 py-3"
+                >
+                  {loadingDeals ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="text-primary size-5 animate-spin" />
+                    </div>
+                  ) : failed.deals ? (
+                    <LoadError
+                      message={t('loadFailed')}
+                      retry={t('retry')}
+                      onRetry={fetchDeals}
+                    />
+                  ) : deals.length === 0 ? (
+                    <p className="text-muted-foreground text-xs">
+                      {t('dealsTab.noDeals')}
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {deals.map((deal) => (
+                        <div
+                          key={deal.id}
+                          className="border-border bg-muted/50 rounded-lg border p-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-foreground min-w-0 text-sm font-medium wrap-anywhere">
+                              {deal.title}
+                            </p>
+                            {deal.stage && (
+                              <span
+                                className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                                style={tagStyle(deal.stage.color)}
+                              >
+                                {deal.stage.name}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-muted-foreground mt-1.5 flex items-center justify-between text-xs">
+                            <span>
+                              {formatCurrency(
+                                deal.value ?? 0,
+                                deal.currency || defaultCurrency
+                              )}
+                            </span>
+                            {deal.status && deal.status !== 'open' && (
+                              <span
+                                className={
+                                  deal.status === 'won'
+                                    ? 'text-primary'
+                                    : 'text-destructive'
+                                }
+                              >
+                                {deal.status === 'won'
+                                  ? t('dealsTab.won')
+                                  : t('dealsTab.lost')}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+              </Tabs>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+      <TemplatePicker
+        open={templatePickerOpen}
+        onOpenChange={setTemplatePickerOpen}
+        onSelect={handleSendTemplate}
+      />
     </>
   );
 }

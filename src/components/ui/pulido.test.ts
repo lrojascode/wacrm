@@ -1,0 +1,66 @@
+// Reglas de acabado que se comprueban leyendo el código de las pantallas.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { buttonVariants } from './button';
+
+const root = join(process.cwd(), 'src');
+const read = (file: string) => readFileSync(join(root, file), 'utf8');
+const screens = readdirSync(root, { recursive: true, encoding: 'utf8' })
+  .filter((file) => file.endsWith('.tsx') && !file.includes('.test.'))
+  .map((file) => ({ file, source: read(file) }));
+
+/** Etiquetas de apertura de estos componentes, con el sitio donde están. */
+function tags(names: string) {
+  const pattern = new RegExp(`<(?:${names})\\b[\\s\\S]*?(?<!=)>`, 'g');
+  return screens.flatMap(({ file, source }) =>
+    [...source.matchAll(pattern)].map((match) => ({
+      at: `${file}:${source.slice(0, match.index).split('\n').length}`,
+      tag: match[0],
+    }))
+  );
+}
+
+describe('los campos', () => {
+  const fields = tags('Input|Textarea|SelectTrigger|input|textarea|select');
+
+  it('usan el borde de los campos, no el de las tarjetas', () => {
+    const wrong = fields.filter(({ tag }) =>
+      /(?<![\w:-])border-border(?![\w/-])/.test(tag)
+    );
+    expect(wrong.map(({ at }) => at)).toEqual([]);
+  });
+
+  it('que quitan el contorno del navegador ponen su propio foco', () => {
+    const wrong = fields.filter(
+      ({ tag }) =>
+        /outline-none/.test(tag) &&
+        !/focus(?:-visible)?:(?:ring|border)-/.test(tag)
+    );
+    expect(wrong.map(({ at }) => at)).toEqual([]);
+  });
+});
+
+it('el botón principal responde al ratón, y con un solo color', () => {
+  expect(buttonVariants().split(' ')).toContain('hover:bg-primary-hover');
+  const wrong = tags('Button|GatedButton').filter(({ tag }) =>
+    tag.includes('hover:bg-primary/90')
+  );
+  expect(wrong.map(({ at }) => at)).toEqual([]);
+});
+
+it('la fuente de códigos que usa el tema es una que se carga', () => {
+  const css = read('app/globals.css');
+  const variable = /--font-mono: var\((--[\w-]+)\)/.exec(css)?.[1];
+  expect(read('app/layout.tsx')).toMatch(
+    new RegExp(`variable: ['"]${variable}['"]`)
+  );
+});
+
+it('la cabecera centrada de una tarjeta centra también su icono', () => {
+  // CardHeader es una rejilla: `items-center` solo centra en vertical.
+  const wrong = tags('CardHeader').filter(
+    ({ tag }) => /text-center/.test(tag) && !/justify-items-center/.test(tag)
+  );
+  expect(wrong.map(({ at }) => at)).toEqual([]);
+});

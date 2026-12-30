@@ -171,7 +171,11 @@ export function InviteMemberDialog({
     // for users in multi-team contexts where "our CRM account"
     // wouldn't be enough to disambiguate.
     const accountName = result?.accountName ?? 'our CRM account';
-    const message = t('whatsappMessage', { accountName, expiresInDays: result?.expiresInDays ?? 0, url });
+    const message = t('whatsappMessage', {
+      accountName,
+      expiresInDays: result?.expiresInDays ?? 0,
+      url,
+    });
     return `https://wa.me/?text=${encodeURIComponent(message)}`;
   }
 
@@ -190,39 +194,43 @@ export function InviteMemberDialog({
         {result ? (
           <>
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-popover-foreground">
-                <Sparkles className="size-4 text-primary" />
+              <DialogTitle className="text-popover-foreground flex items-center gap-2">
+                <Sparkles className="text-primary size-4" />
                 {t('inviteCreated')}
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
                 {t.rich('inviteCreatedDesc', {
                   role: tRoles(result.role),
                   days: result.expiresInDays,
-                  bold: (chunks: React.ReactNode) => <strong>{chunks}</strong>
+                  bold: (chunks: React.ReactNode) => <strong>{chunks}</strong>,
                 })}
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3 py-2">
-              <Field label={t('inviteLink')} labelClassName="text-muted-foreground" className="gap-2">
+              <Field
+                label={t('inviteLink')}
+                labelClassName="text-muted-foreground"
+                className="gap-2"
+              >
                 {(control) => (
-              <div className="flex gap-2">
-                <Input
-                  {...control}
-                  readOnly
-                  value={result.url}
-                  className="bg-muted border-border text-foreground font-mono text-xs"
-                  onFocus={(e) => e.currentTarget.select()}
-                />
-                <Button
-                  type="button"
-                  onClick={copyToClipboard}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground shrink-0"
-                >
-                  <Copy className="size-4" />
-                  {t('copy')}
-                </Button>
-              </div>
+                  <div className="flex gap-2">
+                    <Input
+                      {...control}
+                      readOnly
+                      value={result.url}
+                      className="bg-muted border-input text-foreground font-mono text-xs"
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                    <Button
+                      type="button"
+                      onClick={copyToClipboard}
+                      className="bg-primary text-primary-foreground shrink-0"
+                    >
+                      <Copy className="size-4" />
+                      {t('copy')}
+                    </Button>
+                  </div>
                 )}
               </Field>
 
@@ -231,8 +239,8 @@ export function InviteMemberDialog({
                   text (target ratio 7:1). Border bumped to /50, bg to
                   /15, foreground promoted to amber-100 for the strong
                   intro, amber-200 for the body. */}
-              <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
-                <strong className="font-semibold text-warning">
+              <div className="border-warning/40 bg-warning/10 text-warning rounded-md border px-3 py-2 text-xs">
+                <strong className="text-warning font-semibold">
                   {t('saveLinkNow')}
                 </strong>{' '}
                 {t('saveLinkHint')}
@@ -250,7 +258,7 @@ export function InviteMemberDialog({
                 className={buttonVariants({
                   variant: 'outline',
                   className:
-                    'w-full border-border text-muted-foreground hover:bg-muted',
+                    'border-border text-muted-foreground hover:bg-muted w-full',
                 })}
               >
                 <MessageCircle className="size-4" />
@@ -261,7 +269,7 @@ export function InviteMemberDialog({
             <DialogFooter className="bg-popover border-border">
               <Button
                 onClick={() => onOpenChange(false)}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                className="bg-primary text-primary-foreground"
               >
                 {t('done')}
               </Button>
@@ -270,7 +278,9 @@ export function InviteMemberDialog({
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle className="text-popover-foreground">{t('dialogTitle')}</DialogTitle>
+              <DialogTitle className="text-popover-foreground">
+                {t('dialogTitle')}
+              </DialogTitle>
               <DialogDescription className="text-muted-foreground">
                 {t('dialogDesc')}
               </DialogDescription>
@@ -279,7 +289,10 @@ export function InviteMemberDialog({
             <div className="space-y-4 py-2">
               <Field
                 label={t('roleLabel')}
-                hint={tRoles(`${role}Hint` as 'adminHint' | 'supervisorHint' | 'agentHint' | 'viewerHint')}
+                hint={tRoles(
+                  `${role}Hint` as
+                    'adminHint' | 'supervisorHint' | 'agentHint' | 'viewerHint'
+                )}
                 labelClassName="text-muted-foreground"
               >
                 {(control) => (
@@ -287,11 +300,17 @@ export function InviteMemberDialog({
                     value={role}
                     onValueChange={(v) => v && setRole(v as InviteRole)}
                   >
-                    <SelectTrigger {...control} className="w-full bg-muted border-border text-foreground">
+                    <SelectTrigger
+                      {...control}
+                      className="bg-muted border-input text-foreground w-full"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {ASSIGNABLE_ROLES.filter((r) => accountRole && roleRank(r) < roleRank(accountRole)).map((r) => (
+                      {ASSIGNABLE_ROLES.filter(
+                        (r) =>
+                          accountRole && roleRank(r) < roleRank(accountRole)
+                      ).map((r) => (
                         <SelectItem key={r} value={r}>
                           {tRoles(r)}
                         </SelectItem>
@@ -301,13 +320,19 @@ export function InviteMemberDialog({
                 )}
               </Field>
 
-              <Field label={t('validForLabel')} labelClassName="text-muted-foreground">
+              <Field
+                label={t('validForLabel')}
+                labelClassName="text-muted-foreground"
+              >
                 {(control) => (
                   <Select
                     value={expiry}
                     onValueChange={(v) => v && setExpiry(v)}
                   >
-                    <SelectTrigger {...control} className="w-full bg-muted border-border text-foreground">
+                    <SelectTrigger
+                      {...control}
+                      className="bg-muted border-input text-foreground w-full"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -322,7 +347,14 @@ export function InviteMemberDialog({
               </Field>
 
               <Field
-                label={<>{t('labelTitle')}{' '}<span className="text-xs text-muted-foreground">{t('optional')}</span></>}
+                label={
+                  <>
+                    {t('labelTitle')}{' '}
+                    <span className="text-muted-foreground text-xs">
+                      {t('optional')}
+                    </span>
+                  </>
+                }
                 hint={t('labelHint')}
                 labelClassName="text-muted-foreground"
               >
@@ -333,7 +365,7 @@ export function InviteMemberDialog({
                     value={label}
                     onChange={(e) => setLabel(e.target.value)}
                     maxLength={MAX_LABEL_LEN}
-                    className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
+                    className="bg-muted border-input text-foreground placeholder:text-muted-foreground"
                   />
                 )}
               </Field>
@@ -350,7 +382,7 @@ export function InviteMemberDialog({
               <Button
                 onClick={handleCreate}
                 disabled={submitting}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                className="bg-primary text-primary-foreground"
               >
                 {submitting ? (
                   <>

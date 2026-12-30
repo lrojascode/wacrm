@@ -64,7 +64,7 @@ function SetupStep({
     <AccordionItem className="border-border">
       <AccordionTrigger className="text-muted-foreground hover:text-foreground hover:no-underline">
         <span className="flex items-center gap-2 text-left">
-          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+          <span className="bg-primary text-primary-foreground flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold">
             {number}
           </span>
           {title}
@@ -173,7 +173,9 @@ export function AdsSettings() {
       toast.error(t('syncFailed'));
       return;
     }
-    const failed = (data.results ?? []).filter((r: { error: string | null }) => r.error);
+    const failed = (data.results ?? []).filter(
+      (r: { error: string | null }) => r.error
+    );
     if (failed.length > 0) {
       toast.error(t('syncPartial', { count: failed.length }));
     } else {
@@ -199,13 +201,13 @@ export function AdsSettings() {
   const localZone = useTimeZone() ?? '';
 
   return (
-    <section className="max-w-2xl animate-in fade-in-50 duration-200 space-y-6">
+    <section className="animate-in fade-in-50 max-w-2xl space-y-6 duration-200">
       <SettingsPanelHead title={t('title')} description={t('description')} />
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-foreground">
-            <Megaphone className="size-4 text-primary" />
+          <CardTitle className="text-foreground flex items-center gap-2">
+            <Megaphone className="text-primary size-4" />
             {t('connectedAccounts')}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
@@ -214,40 +216,44 @@ export function AdsSettings() {
         </CardHeader>
         <CardContent className="space-y-4">
           {loading ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <div className="text-muted-foreground flex items-center gap-2 text-sm">
               <Loader2 className="size-4 animate-spin" />
               {t('loading')}
             </div>
           ) : accounts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('noAccounts')}</p>
+            <p className="text-muted-foreground text-sm">{t('noAccounts')}</p>
           ) : (
             <div className="space-y-3">
               {accounts.map((a) => (
                 <div
                   key={a.id}
-                  className="space-y-3 rounded-lg border border-border bg-muted/40 p-3"
+                  className="border-border bg-muted/40 space-y-3 rounded-lg border p-3"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium text-foreground">
+                        <span className="text-foreground truncate text-sm font-medium">
                           {a.name}
                         </span>
                         <Badge
-                          variant={a.status === 'connected' ? 'default' : 'destructive'}
+                          variant={
+                            a.status === 'connected' ? 'default' : 'destructive'
+                          }
                           className="shrink-0 text-[10px]"
                         >
                           {t(`status.${a.status}`)}
                         </Badge>
                       </div>
-                      <p className="truncate text-xs text-muted-foreground">
+                      <p className="text-muted-foreground truncate text-xs">
                         {a.external_id} · {a.currency}
                         {a.timezone && ` · ${a.timezone}`}
                         {a.last_synced_at &&
                           ` · ${t('lastSynced', { time: format.dateTime(new Date(a.last_synced_at), { dateStyle: 'medium', timeStyle: 'short' }) })}`}
                       </p>
                       {a.status === 'error' && a.last_error && (
-                        <p className="mt-0.5 text-xs text-destructive">{t('lastSyncError')}</p>
+                        <p className="text-destructive mt-0.5 text-xs">
+                          {t('lastSyncError')}
+                        </p>
                       )}
                       {/* Meta reports each day's spend in the ad account's
                           timezone, but this page's date range is computed in
@@ -255,9 +261,12 @@ export function AdsSettings() {
                           look shifted — say so rather than leaving the
                           operator to wonder why the numbers seem off by one. */}
                       {a.timezone && localZone && a.timezone !== localZone && (
-                        <p className="mt-0.5 flex items-start gap-1 text-xs text-warning">
+                        <p className="text-warning mt-0.5 flex items-start gap-1 text-xs">
                           <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                          {t('timezoneMismatch', { adTimezone: a.timezone, localTimezone: localZone })}
+                          {t('timezoneMismatch', {
+                            adTimezone: a.timezone,
+                            localTimezone: localZone,
+                          })}
                         </p>
                       )}
                     </div>
@@ -265,7 +274,7 @@ export function AdsSettings() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="shrink-0 text-muted-foreground hover:text-destructive"
+                        className="text-muted-foreground hover:text-destructive shrink-0"
                         disabled={removingId === a.id}
                         onClick={() => handleDisconnect(a.id)}
                         aria-label={t('disconnectNamed', { name: a.name })}
@@ -289,8 +298,8 @@ export function AdsSettings() {
                           current.map((account) =>
                             account.id === a.id
                               ? { ...account, campaign_name_prefix: prefix }
-                              : account,
-                          ),
+                              : account
+                          )
                         )
                       }
                     />
@@ -321,13 +330,19 @@ export function AdsSettings() {
       {isOwner && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-foreground">{t('connectMeta')}</CardTitle>
+            <CardTitle className="text-foreground">
+              {t('connectMeta')}
+            </CardTitle>
             <CardDescription className="text-muted-foreground">
               {t('connectMetaDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Field label={t('adAccountIdLabel')} hint={t('adAccountIdHint')} labelClassName="text-muted-foreground">
+            <Field
+              label={t('adAccountIdLabel')}
+              hint={t('adAccountIdHint')}
+              labelClassName="text-muted-foreground"
+            >
               {(control) => (
                 <Input
                   {...control}
@@ -335,11 +350,15 @@ export function AdsSettings() {
                   onChange={(e) => setExternalId(e.target.value)}
                   placeholder="act_1234567890"
                   autoComplete="off"
-                  className="bg-muted border-border text-foreground"
+                  className="bg-muted border-input text-foreground"
                 />
               )}
             </Field>
-            <Field label={t('accessTokenLabel')} hint={t('accessTokenHint')} labelClassName="text-muted-foreground">
+            <Field
+              label={t('accessTokenLabel')}
+              hint={t('accessTokenHint')}
+              labelClassName="text-muted-foreground"
+            >
               {(control) => (
                 <Input
                   {...control}
@@ -348,14 +367,14 @@ export function AdsSettings() {
                   onChange={(e) => setAccessToken(e.target.value)}
                   placeholder="EAAG..."
                   autoComplete="off"
-                  className="bg-muted border-border text-foreground"
+                  className="bg-muted border-input text-foreground"
                 />
               )}
             </Field>
             <Button
               onClick={handleConnect}
               disabled={connecting || !externalId.trim() || !accessToken.trim()}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
+              className="bg-primary text-primary-foreground"
             >
               {connecting ? <Loader2 className="size-4 animate-spin" /> : null}
               {t('connect')}
@@ -367,14 +386,18 @@ export function AdsSettings() {
       {isOwner && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-foreground">{t('connectGoogle')}</CardTitle>
+            <CardTitle className="text-foreground">
+              {t('connectGoogle')}
+            </CardTitle>
             <CardDescription className="text-muted-foreground">
               {t('connectGoogleDesc')}
             </CardDescription>
           </CardHeader>
           <CardContent>
             {hasGoogle ? (
-              <p className="text-sm text-muted-foreground">{t('googleAlreadyActive')}</p>
+              <p className="text-muted-foreground text-sm">
+                {t('googleAlreadyActive')}
+              </p>
             ) : (
               <Button
                 variant="outline"
@@ -382,7 +405,9 @@ export function AdsSettings() {
                 disabled={activatingGoogle}
                 className="border-border text-foreground"
               >
-                {activatingGoogle ? <Loader2 className="size-4 animate-spin" /> : null}
+                {activatingGoogle ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : null}
                 {t('activateGoogle')}
               </Button>
             )}
@@ -396,12 +421,18 @@ export function AdsSettings() {
           this is the screen you are on when you need it. */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base text-foreground">{t('setupTitle')}</CardTitle>
-          <CardDescription className="text-muted-foreground">{t('setupDesc')}</CardDescription>
+          <CardTitle className="text-foreground text-base">
+            {t('setupTitle')}
+          </CardTitle>
+          <CardDescription className="text-muted-foreground">
+            {t('setupDesc')}
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div>
-            <p className="mb-2 text-sm font-medium text-foreground">{t('metaGuideTitle')}</p>
+            <p className="text-foreground mb-2 text-sm font-medium">
+              {t('metaGuideTitle')}
+            </p>
             <Accordion>
               <SetupStep
                 number={1}
@@ -429,7 +460,7 @@ export function AdsSettings() {
                 href="https://developers.facebook.com/docs/marketing-api/get-started"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm text-primary transition-colors hover:underline"
+                className="text-primary inline-flex items-center gap-1.5 text-sm transition-colors hover:underline"
               >
                 <ExternalLink className="size-3.5" />
                 {t('metaDocs')}
@@ -437,11 +468,19 @@ export function AdsSettings() {
             </div>
           </div>
 
-          <div className="border-t border-border pt-6">
-            <p className="mb-1 text-sm font-medium text-foreground">{t('googleGuideTitle')}</p>
-            <p className="mb-2 text-xs text-muted-foreground">{t('googleGuideWhyManual')}</p>
+          <div className="border-border border-t pt-6">
+            <p className="text-foreground mb-1 text-sm font-medium">
+              {t('googleGuideTitle')}
+            </p>
+            <p className="text-muted-foreground mb-2 text-xs">
+              {t('googleGuideWhyManual')}
+            </p>
             <Accordion>
-              <SetupStep number={1} title={t('googleStep1')} lines={[t('googleStep1_1')]} />
+              <SetupStep
+                number={1}
+                title={t('googleStep1')}
+                lines={[t('googleStep1_1')]}
+              />
               <SetupStep
                 number={2}
                 title={t('googleStep2')}
@@ -450,7 +489,11 @@ export function AdsSettings() {
               <SetupStep
                 number={3}
                 title={t('googleStep3')}
-                lines={[t('googleStep3_1'), t('googleStep3_2'), t('googleStep3_3')]}
+                lines={[
+                  t('googleStep3_1'),
+                  t('googleStep3_2'),
+                  t('googleStep3_3'),
+                ]}
               />
               <SetupStep
                 number={4}

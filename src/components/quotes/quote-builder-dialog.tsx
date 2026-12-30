@@ -1120,7 +1120,7 @@ export function QuoteBuilderDialog({
                   edit();
                   setDiscountType(event.target.value as DiscountType);
                 }}
-                className="border-border bg-muted text-foreground focus:border-primary focus:ring-primary h-8 rounded-lg border px-2.5 text-sm outline-none focus:ring-1 pointer-coarse:h-11"
+                className="border-input bg-muted text-foreground focus:border-primary focus:ring-primary h-8 rounded-lg border px-2.5 text-sm outline-none focus:ring-1 pointer-coarse:h-11"
               >
                 <option value="none">{t('discountNone')}</option>
                 <option value="percent">{t('discountPercent')}</option>
@@ -1140,7 +1140,7 @@ export function QuoteBuilderDialog({
                     edit();
                     setDiscountValue(event.target.value);
                   }}
-                  className="border-input aria-invalid:border-destructive h-8 w-28 rounded-lg border bg-transparent px-2.5 text-base outline-none md:text-sm pointer-coarse:h-11"
+                  className="border-input aria-invalid:border-destructive focus-visible:border-ring focus-visible:ring-ring/50 h-8 w-28 rounded-lg border bg-transparent px-2.5 text-base outline-none focus-visible:ring-3 md:text-sm pointer-coarse:h-11"
                 />
               )}
             </div>

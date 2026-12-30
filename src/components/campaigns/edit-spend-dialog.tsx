@@ -129,7 +129,7 @@ export function EditSpendDialog({
           <Button
             variant="ghost"
             size="icon"
-            className="size-7 text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground size-7"
             aria-label={t('editSpend')}
           />
         }
@@ -138,8 +138,12 @@ export function EditSpendDialog({
       </DialogTrigger>
       <DialogContent className="bg-popover border-border sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-popover-foreground">{t('editSpend')}</DialogTitle>
-          <DialogDescription className="text-muted-foreground">{campaignName}</DialogDescription>
+          <DialogTitle className="text-popover-foreground">
+            {t('editSpend')}
+          </DialogTitle>
+          <DialogDescription className="text-muted-foreground">
+            {campaignName}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 py-2">
@@ -153,7 +157,7 @@ export function EditSpendDialog({
                 value={spend}
                 onChange={(e) => setSpend(e.target.value)}
                 placeholder="0"
-                className="bg-muted border-border text-foreground"
+                className="bg-muted border-input text-foreground"
               />
             </div>
             <div className="grid gap-2">
@@ -162,21 +166,25 @@ export function EditSpendDialog({
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="bg-muted border-border text-foreground"
+                className="bg-muted border-input text-foreground"
               />
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">{t('spendHint')}</p>
+          <p className="text-muted-foreground text-xs">{t('spendHint')}</p>
 
-          <div className="border-t border-border pt-3">
-            <p className="mb-2 text-xs font-medium text-foreground">{t('historyTitle')}</p>
+          <div className="border-border border-t pt-3">
+            <p className="text-foreground mb-2 text-xs font-medium">
+              {t('historyTitle')}
+            </p>
             {loading ? (
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <div className="text-muted-foreground flex items-center gap-2 text-xs">
                 <Loader2 className="size-3.5 animate-spin" />
                 {t('historyLoading')}
               </div>
             ) : entries.length === 0 ? (
-              <p className="text-xs text-muted-foreground">{t('historyEmpty')}</p>
+              <p className="text-muted-foreground text-xs">
+                {t('historyEmpty')}
+              </p>
             ) : (
               <>
                 <ul className="max-h-40 space-y-1 overflow-y-auto">
@@ -193,7 +201,7 @@ export function EditSpendDialog({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="size-6 text-muted-foreground hover:text-destructive"
+                          className="text-muted-foreground hover:text-destructive size-6"
                           aria-label={t('deleteEntry')}
                           disabled={deleting === e.date}
                           onClick={() => handleDelete(e.date)}
@@ -208,9 +216,11 @@ export function EditSpendDialog({
                     </li>
                   ))}
                 </ul>
-                <div className="mt-2 flex justify-between border-t border-border pt-2 text-xs">
-                  <span className="text-muted-foreground">{t('totalSpend')}</span>
-                  <span className="font-medium text-foreground tabular-nums">
+                <div className="border-border mt-2 flex justify-between border-t pt-2 text-xs">
+                  <span className="text-muted-foreground">
+                    {t('totalSpend')}
+                  </span>
+                  <span className="text-foreground font-medium tabular-nums">
                     {formatCurrency(total, currency)}
                   </span>
                 </div>
@@ -223,7 +233,7 @@ export function EditSpendDialog({
           <Button
             onClick={handleSubmit}
             disabled={saving || spend.trim() === ''}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground"
+            className="bg-primary text-primary-foreground"
           >
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}
             {t('save')}

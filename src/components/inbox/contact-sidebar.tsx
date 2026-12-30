@@ -590,13 +590,13 @@ function ContactSidebarContent({
                         placeholder={tSidebar('addNotePlaceholder')}
                         aria-label={tSidebar('addNotePlaceholder')}
                         rows={2}
-                        className="border-input bg-muted text-foreground placeholder-muted-foreground focus:border-primary/50 w-full resize-none rounded-lg border px-3 py-2 text-xs outline-none"
+                        className="border-input bg-muted text-foreground placeholder-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 w-full resize-none rounded-lg border px-3 py-2 text-xs outline-none focus-visible:ring-3"
                       />
                     </div>
                     <IconButton
                       label={tSidebar('saveNote')}
                       variant="default"
-                      className="hover:bg-primary/90 h-auto w-7"
+                      className="h-auto w-7"
                       onClick={handleAddNote}
                       disabled={!newNote.trim() || addingNote}
                     >
@@ -649,7 +649,7 @@ function ContactSidebarContent({
                         onChange={(e) => setNewTaskTitle(e.target.value)}
                         placeholder={tSidebar('addTaskPlaceholder')}
                         aria-label={tSidebar('addTaskPlaceholder')}
-                        className="border-input bg-muted text-foreground placeholder-muted-foreground focus:border-primary/50 w-full rounded-lg border px-3 py-1.5 text-xs outline-none"
+                        className="border-input bg-muted text-foreground placeholder-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-lg border px-3 py-1.5 text-xs outline-none focus-visible:ring-3"
                       />
                       <div className="flex gap-2">
                         <input
@@ -657,12 +657,12 @@ function ContactSidebarContent({
                           value={newTaskDueAt}
                           onChange={(e) => setNewTaskDueAt(e.target.value)}
                           aria-label={tSidebar('dueAt')}
-                          className="border-input bg-muted text-foreground focus:border-primary/50 min-w-0 flex-1 rounded-lg border px-2 py-1 text-[11px] outline-none"
+                          className="border-input bg-muted text-foreground focus-visible:border-ring focus-visible:ring-ring/50 min-w-0 flex-1 rounded-lg border px-2 py-1 text-[11px] outline-none focus-visible:ring-3"
                         />
                         <IconButton
                           label={tSidebar('saveTask')}
                           variant="default"
-                          className="hover:bg-primary/90 h-auto w-7"
+                          className="h-auto w-7"
                           onClick={handleAddTask}
                           disabled={
                             !newTaskTitle.trim() || !newTaskDueAt || addingTask

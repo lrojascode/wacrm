@@ -146,7 +146,7 @@ export function CatalogSettings() {
           aria-label={t('filterAll')}
           value={filter}
           onChange={(e) => setFilter(e.target.value as Filter)}
-          className="border-border bg-muted text-foreground h-9 rounded-lg border px-2.5 text-sm outline-none"
+          className="border-input bg-muted text-foreground focus-visible:border-ring focus-visible:ring-ring/50 h-9 rounded-lg border px-2.5 text-sm outline-none focus-visible:ring-3"
         >
           {filters.map((f) => (
             <option key={f.id} value={f.id}>

@@ -87,7 +87,7 @@ export function QuoteValidityField({
           disabled={disabled}
           value={unit}
           onChange={(event) => changeUnit(event.target.value as ValidityUnit)}
-          className="border-border bg-muted text-foreground focus:border-primary focus:ring-primary h-8 rounded-lg border px-2.5 text-sm outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:h-11"
+          className="border-input bg-muted text-foreground focus:border-primary focus:ring-primary h-8 rounded-lg border px-2.5 text-sm outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:h-11"
         >
           <option value="days">{t('validityDays')}</option>
           <option value="hours">{t('validityHours')}</option>

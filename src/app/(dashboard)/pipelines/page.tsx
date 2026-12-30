@@ -728,7 +728,7 @@ function PipelinesContent() {
             gateReason="create deals"
             disabled={!selectedPipelineId || stages.length === 0}
             onClick={() => handleAddDeal()}
-            className="bg-primary text-primary-foreground hover:bg-primary/90"
+            className="bg-primary text-primary-foreground"
           >
             <Plus className="mr-1 h-4 w-4" />
             {t('addDeal')}
@@ -791,7 +791,7 @@ function PipelinesContent() {
             canAct={canEditSettings}
             gateReason="create pipelines"
             onClick={() => setNewPipelineOpen(true)}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 mt-4"
+            className="bg-primary text-primary-foreground mt-4"
           >
             <Plus className="mr-1 h-4 w-4" />
             {t('createPipeline')}
@@ -876,7 +876,7 @@ function PipelinesContent() {
             <Button
               onClick={handleCreatePipeline}
               disabled={creating || !newPipelineName.trim()}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
+              className="bg-primary text-primary-foreground"
             >
               {creating ? t('creating') : t('createPipelineBtn')}
             </Button>

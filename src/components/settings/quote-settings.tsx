@@ -68,7 +68,7 @@ function Hint({ children, id }: { children: ReactNode; id?: string }) {
 }
 
 const SELECT =
-  'border-border bg-muted text-foreground focus:border-primary focus:ring-primary h-8 rounded-lg border px-2.5 text-sm outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:h-11';
+  'border-input bg-muted text-foreground focus:border-primary focus:ring-primary h-8 rounded-lg border px-2.5 text-sm outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:h-11';
 
 export function QuoteSettingsPanel() {
   const { settings, loading } = useQuoteSettings();
@@ -375,7 +375,7 @@ function QuoteSettingsForm({ initial }: { initial: QuoteSettings }) {
               disabled={readOnly}
               value={accentBad || !accent.trim() ? '#D4A537' : accent.trim()}
               onChange={(event) => setAccent(event.target.value.toUpperCase())}
-              className="border-border h-8 w-10 cursor-pointer rounded-md border bg-transparent p-0.5 disabled:cursor-not-allowed pointer-coarse:h-11"
+              className="border-input h-8 w-10 cursor-pointer rounded-md border bg-transparent p-0.5 disabled:cursor-not-allowed pointer-coarse:h-11"
             />
             <Input
               id="quote-accent"

@@ -60,7 +60,11 @@ const LINK_SOURCES = ['google_ads', 'web', 'organic', 'other'] as const;
  * webhook picks the code back out of the customer's message (see
  * src/lib/attribution/ref-token.ts).
  */
-export function TrackedLinksCard({ campaigns }: { campaigns: CampaignOption[] }) {
+export function TrackedLinksCard({
+  campaigns,
+}: {
+  campaigns: CampaignOption[];
+}) {
   const t = useTranslations('Campaigns.trackedLinks');
   const tErrors = useTranslations('Ui.errors');
   const { canEditSettings } = useAuth();
@@ -151,17 +155,23 @@ export function TrackedLinksCard({ campaigns }: { campaigns: CampaignOption[] })
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-3">
         <div>
-          <CardTitle className="flex items-center gap-2 text-foreground">
-            <Link2 className="size-4 text-primary" />
+          <CardTitle className="text-foreground flex items-center gap-2">
+            <Link2 className="text-primary size-4" />
             {t('title')}
           </CardTitle>
-          <CardDescription className="text-muted-foreground">{t('description')}</CardDescription>
+          <CardDescription className="text-muted-foreground">
+            {t('description')}
+          </CardDescription>
         </div>
         {canEditSettings && (
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger
               render={
-                <Button variant="outline" size="sm" className="border-border text-foreground shrink-0" />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="border-border text-foreground shrink-0"
+                />
               }
             >
               <Plus className="size-3.5" />
@@ -169,25 +179,36 @@ export function TrackedLinksCard({ campaigns }: { campaigns: CampaignOption[] })
             </DialogTrigger>
             <DialogContent className="bg-popover border-border sm:max-w-md">
               <DialogHeader>
-                <DialogTitle className="text-popover-foreground">{t('newLink')}</DialogTitle>
+                <DialogTitle className="text-popover-foreground">
+                  {t('newLink')}
+                </DialogTitle>
                 <DialogDescription className="text-muted-foreground">
                   {t('newLinkDesc')}
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-3 py-2">
                 <div className="grid gap-2">
-                  <Label className="text-muted-foreground">{t('nameLabel')}</Label>
+                  <Label className="text-muted-foreground">
+                    {t('nameLabel')}
+                  </Label>
                   <Input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={t('namePlaceholder')}
-                    className="bg-muted border-border text-foreground"
+                    className="bg-muted border-input text-foreground"
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label className="text-muted-foreground">{t('sourceLabel')}</Label>
-                  <Select value={source} onValueChange={(v) => v && setSource(v as TrackedLink['source'])}>
-                    <SelectTrigger className="bg-muted border-border text-foreground">
+                  <Label className="text-muted-foreground">
+                    {t('sourceLabel')}
+                  </Label>
+                  <Select
+                    value={source}
+                    onValueChange={(v) =>
+                      v && setSource(v as TrackedLink['source'])
+                    }
+                  >
+                    <SelectTrigger className="bg-muted border-input text-foreground">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -200,30 +221,41 @@ export function TrackedLinksCard({ campaigns }: { campaigns: CampaignOption[] })
                   </Select>
                 </div>
                 <div className="grid gap-2">
-                  <Label className="text-muted-foreground">{t('phoneLabel')}</Label>
+                  <Label className="text-muted-foreground">
+                    {t('phoneLabel')}
+                  </Label>
                   <Input
                     value={whatsappNumber}
                     onChange={(e) => setWhatsappNumber(e.target.value)}
                     placeholder="+51987654321"
-                    className="bg-muted border-border text-foreground"
+                    className="bg-muted border-input text-foreground"
                   />
-                  <p className="text-xs text-muted-foreground">{t('phoneHint')}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {t('phoneHint')}
+                  </p>
                 </div>
                 <div className="grid gap-2">
-                  <Label className="text-muted-foreground">{t('messageLabel')}</Label>
+                  <Label className="text-muted-foreground">
+                    {t('messageLabel')}
+                  </Label>
                   <Textarea
                     value={messageTemplate}
                     onChange={(e) => setMessageTemplate(e.target.value)}
                     placeholder={t('messagePlaceholder')}
-                    className="bg-muted border-border text-foreground"
+                    className="bg-muted border-input text-foreground"
                     rows={2}
                   />
                 </div>
                 {campaigns.length > 0 && (
                   <div className="grid gap-2">
-                    <Label className="text-muted-foreground">{t('campaignLabel')}</Label>
-                    <Select value={campaignId} onValueChange={(v) => v && setCampaignId(v)}>
-                      <SelectTrigger className="bg-muted border-border text-foreground">
+                    <Label className="text-muted-foreground">
+                      {t('campaignLabel')}
+                    </Label>
+                    <Select
+                      value={campaignId}
+                      onValueChange={(v) => v && setCampaignId(v)}
+                    >
+                      <SelectTrigger className="bg-muted border-input text-foreground">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -242,7 +274,7 @@ export function TrackedLinksCard({ campaigns }: { campaigns: CampaignOption[] })
                 <Button
                   onClick={handleCreate}
                   disabled={saving || !name.trim() || !whatsappNumber.trim()}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                  className="bg-primary text-primary-foreground"
                 >
                   {saving ? <Loader2 className="size-4 animate-spin" /> : null}
                   {t('save')}
@@ -254,22 +286,24 @@ export function TrackedLinksCard({ campaigns }: { campaigns: CampaignOption[] })
       </CardHeader>
       <CardContent>
         {loading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <div className="text-muted-foreground flex items-center gap-2 text-sm">
             <Loader2 className="size-4 animate-spin" />
             {t('loading')}
           </div>
         ) : links.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('noLinks')}</p>
+          <p className="text-muted-foreground text-sm">{t('noLinks')}</p>
         ) : (
           <div className="space-y-2">
             {links.map((link) => (
               <div
                 key={link.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3"
+                className="border-border bg-muted/40 flex items-center justify-between gap-3 rounded-lg border p-3"
               >
                 <div className="min-w-0">
-                  <div className="text-sm font-medium text-foreground">{link.name}</div>
-                  <div className="truncate text-xs text-muted-foreground">
+                  <div className="text-foreground text-sm font-medium">
+                    {link.name}
+                  </div>
+                  <div className="text-muted-foreground truncate text-xs">
                     {t(`source.${link.source}`)} · {linkUrl(link.slug)} ·{' '}
                     {t('clicks', { count: link.clicks })}
                   </div>
@@ -278,7 +312,7 @@ export function TrackedLinksCard({ campaigns }: { campaigns: CampaignOption[] })
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 text-muted-foreground hover:text-foreground"
+                    className="text-muted-foreground hover:text-foreground size-7"
                     onClick={() => copyLink(link.slug)}
                     aria-label={t('copyLink')}
                   >
@@ -288,7 +322,7 @@ export function TrackedLinksCard({ campaigns }: { campaigns: CampaignOption[] })
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-7 text-muted-foreground hover:text-destructive"
+                      className="text-muted-foreground hover:text-destructive size-7"
                       disabled={removingId === link.id}
                       onClick={() => handleDelete(link.id)}
                       aria-label={t('deleteLink')}

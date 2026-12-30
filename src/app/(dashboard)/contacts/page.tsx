@@ -91,7 +91,10 @@ function ContactsContent() {
   const canEdit = can('contacts.write');
   const canEditSettings = useCan('edit-settings') && canEdit;
 
-  const [contacts, setContacts, known] = useRememberedState<ContactRow[]>('contacts.rows', []);
+  const [contacts, setContacts, known] = useRememberedState<ContactRow[]>(
+    'contacts.rows',
+    []
+  );
   // Nothing to show yet. Later fetches replace the rows when they arrive.
   const [loading, setLoading] = useState(!known);
   const [failed, setFailed] = useState(false);
@@ -101,8 +104,14 @@ function ContactsContent() {
   const [page, setPage] = useRememberedState('contacts.page', 0);
   const [totalCount, setTotalCount] = useRememberedState('contacts.total', 0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
-  const [selectedTagIds, setSelectedTagIds] = useRememberedState<string[]>('contacts.tagFilter', []);
-  const [sourceFilter, setSourceFilter] = useRememberedState('contacts.source', '');
+  const [selectedTagIds, setSelectedTagIds] = useRememberedState<string[]>(
+    'contacts.tagFilter',
+    []
+  );
+  const [sourceFilter, setSourceFilter] = useRememberedState(
+    'contacts.source',
+    ''
+  );
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
@@ -118,14 +127,22 @@ function ContactsContent() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const deletion = useMemo(() => {
-    const ids = deleteTarget ? [deleteTarget.id] : bulkDeleteOpen ? [...selected] : [];
+    const ids = deleteTarget
+      ? [deleteTarget.id]
+      : bulkDeleteOpen
+        ? [...selected]
+        : [];
     if (ids.length === 0) return null;
-    const first = deleteTarget ?? contacts.find((contact) => contact.id === ids[0]);
+    const first =
+      deleteTarget ?? contacts.find((contact) => contact.id === ids[0]);
     return { ids, name: first?.name || first?.phone || t('unnamed') };
   }, [deleteTarget, bulkDeleteOpen, selected, contacts, t]);
 
   // All tags for display
-  const [tagsMap, setTagsMap] = useRememberedState<Record<string, Tag>>('contacts.tags', {});
+  const [tagsMap, setTagsMap] = useRememberedState<Record<string, Tag>>(
+    'contacts.tags',
+    {}
+  );
 
   // Each fetchContacts run cancels the one before, so a slower earlier
   // request can neither keep working nor render stale rows.
@@ -178,16 +195,18 @@ function ContactsContent() {
       // windowed total count + pagination) so a tag covering many
       // contacts can't silently truncate the result or overflow an IN
       // clause. See migration 025_filter_contacts_by_tags.
-      const { data, error } = await supabase.rpc('filter_contacts_by_tags', {
-        p_tag_ids: selectedTagIds,
-        p_search: term ? escapeLike(term) : null,
-        p_limit: PAGE_SIZE,
-        p_offset: from,
-        // Narrowed inside the RPC, not here: filtering the returned
-        // page client-side would drop rows from the current page while
-        // still reporting the unfiltered total (migration 037).
-        p_source: sourceFilter || null,
-      }).abortSignal(signal);
+      const { data, error } = await supabase
+        .rpc('filter_contacts_by_tags', {
+          p_tag_ids: selectedTagIds,
+          p_search: term ? escapeLike(term) : null,
+          p_limit: PAGE_SIZE,
+          p_offset: from,
+          // Narrowed inside the RPC, not here: filtering the returned
+          // page client-side would drop rows from the current page while
+          // still reporting the unfiltered total (migration 037).
+          p_source: sourceFilter || null,
+        })
+        .abortSignal(signal);
       if (signal.aborted) return; // superseded by a newer fetch
       if (error) return fail(error);
       const rows = (data ?? []) as { contact: Contact; total_count: number }[];
@@ -216,7 +235,10 @@ function ContactsContent() {
       const { data: contactTags, error } = await supabase
         .from('contact_tags')
         .select('contact_id, tag_id')
-        .in('contact_id', contactRows.map((c) => c.id))
+        .in(
+          'contact_id',
+          contactRows.map((c) => c.id)
+        )
         .abortSignal(signal);
       if (signal.aborted) return; // superseded by a newer fetch
       if (error) return fail(error);
@@ -229,9 +251,19 @@ function ContactsContent() {
     setTotalCount(count);
     // The old rows stayed selectable while this loaded.
     setSelected(new Set());
-    setContacts(contactRows.map((c) => ({ ...c, tagIds: tagsByContact[c.id] ?? [] })));
+    setContacts(
+      contactRows.map((c) => ({ ...c, tagIds: tagsByContact[c.id] ?? [] }))
+    );
     setLoading(false);
-  }, [supabase, page, term, selectedTagIds, sourceFilter, setContacts, setTotalCount]);
+  }, [
+    supabase,
+    page,
+    term,
+    selectedTagIds,
+    sourceFilter,
+    setContacts,
+    setTotalCount,
+  ]);
 
   useEffect(() => {
     const next = search.trim();
@@ -332,11 +364,15 @@ function ContactsContent() {
   return (
     <div className="space-y-6 max-lg:space-y-4">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground max-lg:hidden">{t('title')}</h1>
-          <p className="text-sm text-muted-foreground mt-1 max-lg:mt-0 max-lg:text-xs">
-            {totalCount > 0 ? t('subtitle', { count: totalCount }) : t('subtitleZero')}
+          <h1 className="text-foreground text-2xl font-bold max-lg:hidden">
+            {t('title')}
+          </h1>
+          <p className="text-muted-foreground mt-1 text-sm max-lg:mt-0 max-lg:text-xs">
+            {totalCount > 0
+              ? t('subtitle', { count: totalCount })
+              : t('subtitleZero')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 max-lg:flex-row-reverse max-lg:justify-end">
@@ -385,7 +421,7 @@ function ContactsContent() {
             canAct={canEdit}
             gateReason="add or import contacts"
             onClick={openAddForm}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground"
+            className="bg-primary text-primary-foreground"
           >
             <Plus className="size-4" />
             {t('addContactBtn')}
@@ -395,15 +431,15 @@ function ContactsContent() {
 
       {/* Search + tag filter */}
       <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative w-full max-w-sm">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+            <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('searchPlaceholder')}
               aria-label={t('searchPlaceholder')}
-              className="pl-8 bg-card text-foreground"
+              className="bg-card text-foreground pl-8"
             />
           </div>
 
@@ -419,28 +455,28 @@ function ContactsContent() {
               <Filter className="size-4" />
               {t('filterByTags')}
               {selectedTagIds.length > 0 && (
-                <span className="ml-1 inline-flex items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
+                <span className="bg-primary text-primary-foreground ml-1 inline-flex items-center justify-center rounded-full px-1.5 text-[10px] font-semibold">
                   {selectedTagIds.length}
                 </span>
               )}
             </PopoverTrigger>
             <PopoverContent align="start" className="w-64 p-0">
-              <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-                <span className="text-sm font-medium text-popover-foreground">
+              <div className="border-border flex items-center justify-between border-b px-3 py-2">
+                <span className="text-popover-foreground text-sm font-medium">
                   {t('filterByTags')}
                 </span>
                 {selectedTagIds.length > 0 && (
                   <button
                     type="button"
                     onClick={clearTagFilters}
-                    className="min-h-6 text-xs text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
+                    className="text-muted-foreground hover:text-foreground min-h-6 text-xs pointer-coarse:min-h-11"
                   >
                     {t('clearAll')}
                   </button>
                 )}
               </div>
               {allTags.length === 0 ? (
-                <p className="px-3 py-4 text-sm text-muted-foreground text-center">
+                <p className="text-muted-foreground px-3 py-4 text-center text-sm">
                   {t('noTagsYet')}
                 </p>
               ) : (
@@ -448,7 +484,7 @@ function ContactsContent() {
                   {allTags.map((tag) => (
                     <label
                       key={tag.id}
-                      className="flex items-center gap-2.5 px-3 py-1.5 cursor-pointer hover:bg-muted/50 pointer-coarse:min-h-11"
+                      className="hover:bg-muted/50 flex cursor-pointer items-center gap-2.5 px-3 py-1.5 pointer-coarse:min-h-11"
                     >
                       <Checkbox
                         checked={selectedTagIds.includes(tag.id)}
@@ -459,7 +495,7 @@ function ContactsContent() {
                         className="size-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: tag.color }}
                       />
-                      <span className="text-sm text-popover-foreground truncate">
+                      <span className="text-popover-foreground truncate text-sm">
                         {tag.name}
                       </span>
                     </label>
@@ -481,7 +517,7 @@ function ContactsContent() {
               setPage(0);
             }}
             aria-label={t('filterBySource')}
-            className="h-8 shrink-0 rounded-lg border border-input bg-card px-2.5 text-sm text-muted-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/50 pointer-coarse:min-h-11"
+            className="border-input bg-card text-muted-foreground focus:border-ring focus:ring-ring/50 h-8 shrink-0 rounded-lg border px-2.5 text-sm outline-none focus:ring-3 pointer-coarse:min-h-11"
           >
             <option value="">{t('allSources')}</option>
             {SOURCE_PICKER_ORDER.map((s) => (
@@ -519,7 +555,7 @@ function ContactsContent() {
             <button
               type="button"
               onClick={clearTagFilters}
-              className="min-h-6 text-xs text-muted-foreground hover:text-foreground px-1 pointer-coarse:min-h-11"
+              className="text-muted-foreground hover:text-foreground min-h-6 px-1 text-xs pointer-coarse:min-h-11"
             >
               {t('clearAll')}
             </button>
@@ -529,8 +565,8 @@ function ContactsContent() {
 
       {/* Bulk action bar */}
       {selected.size > 0 && (
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/40 px-4 py-2">
-          <p className="text-sm text-foreground">
+        <div className="border-border bg-muted/40 flex items-center justify-between gap-4 rounded-lg border px-4 py-2">
+          <p className="text-foreground text-sm">
             {t('selectedCount', { count: selected.size })}
           </p>
           <div className="flex items-center gap-2">
@@ -556,7 +592,13 @@ function ContactsContent() {
         </div>
       )}
 
-      {failed && <LoadError message={t('loadFailed')} retry={t('retry')} onRetry={fetchContacts} />}
+      {failed && (
+        <LoadError
+          message={t('loadFailed')}
+          retry={t('retry')}
+          onRetry={fetchContacts}
+        />
+      )}
 
       {!loading && contacts.length > 0 && (
         <div className="md:hidden">
@@ -575,188 +617,235 @@ function ContactsContent() {
 
       {/* Table. Phones use the list above; this still covers their loading
           and empty states. */}
-      {(!failed || contacts.length > 0) && <div className={cn('rounded-lg border border-border overflow-hidden', !loading && contacts.length > 0 && 'max-md:hidden')}>
-        <Table>
-          <TableHeader>
-            <TableRow className="border-border hover:bg-transparent">
-              <TableHead className="w-10">
-                <Checkbox
-                  checked={allOnPageSelected}
-                  indeterminate={!allOnPageSelected && someOnPageSelected}
-                  onCheckedChange={toggleSelectAll}
-                  disabled={contacts.length === 0}
-                  aria-label={t('selectAll')}
-                />
-              </TableHead>
-              <TableHead className="text-muted-foreground">{t('tableColumns.name')}</TableHead>
-              <TableHead className="text-muted-foreground">{t('tableColumns.phone')}</TableHead>
-              <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.email')}</TableHead>
-              <TableHead className="text-muted-foreground hidden lg:table-cell">{t('tableColumns.company')}</TableHead>
-              <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.tags')}</TableHead>
-              <TableHead className="text-muted-foreground hidden lg:table-cell">{t('tableColumns.createdAt')}</TableHead>
-              <TableHead className="text-muted-foreground w-12"><span className="sr-only">{t('actionsColumn')}</span></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              <TableRow className="border-border">
-                <TableCell colSpan={8} className="text-center py-12">
-                  <div className="motion-late flex flex-col items-center gap-2">
-                    <Loader2 className="size-6 animate-spin text-primary" />
-                    <p className="text-sm text-muted-foreground">{t('loading')}</p>
-                  </div>
-                </TableCell>
+      {(!failed || contacts.length > 0) && (
+        <div
+          className={cn(
+            'border-border overflow-hidden rounded-lg border',
+            !loading && contacts.length > 0 && 'max-md:hidden'
+          )}
+        >
+          <Table>
+            <TableHeader>
+              <TableRow className="border-border hover:bg-transparent">
+                <TableHead className="w-10">
+                  <Checkbox
+                    checked={allOnPageSelected}
+                    indeterminate={!allOnPageSelected && someOnPageSelected}
+                    onCheckedChange={toggleSelectAll}
+                    disabled={contacts.length === 0}
+                    aria-label={t('selectAll')}
+                  />
+                </TableHead>
+                <TableHead className="text-muted-foreground">
+                  {t('tableColumns.name')}
+                </TableHead>
+                <TableHead className="text-muted-foreground">
+                  {t('tableColumns.phone')}
+                </TableHead>
+                <TableHead className="text-muted-foreground hidden md:table-cell">
+                  {t('tableColumns.email')}
+                </TableHead>
+                <TableHead className="text-muted-foreground hidden lg:table-cell">
+                  {t('tableColumns.company')}
+                </TableHead>
+                <TableHead className="text-muted-foreground hidden md:table-cell">
+                  {t('tableColumns.tags')}
+                </TableHead>
+                <TableHead className="text-muted-foreground hidden lg:table-cell">
+                  {t('tableColumns.createdAt')}
+                </TableHead>
+                <TableHead className="text-muted-foreground w-12">
+                  <span className="sr-only">{t('actionsColumn')}</span>
+                </TableHead>
               </TableRow>
-            ) : contacts.length === 0 ? (
-              <TableRow className="border-border">
-                <TableCell colSpan={8} className="text-center py-12">
-                  <div className="flex flex-col items-center gap-2">
-                    <Users className="size-8 text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground">
-                      {hasActiveFilters
-                        ? t('noContactsMatch')
-                        : t('noContactsYet')}
-                    </p>
-                    {!hasActiveFilters && (
-                      <GatedButton
-                        canAct={canEdit}
-                        gateReason="add or import contacts"
-                        variant="outline"
-                        size="sm"
-                        onClick={openAddForm}
-                        className="mt-2 border-border text-muted-foreground hover:bg-muted"
-                      >
-                        <Plus className="size-3.5" />
-                        {t('addFirstContact')}
-                      </GatedButton>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              contacts.map((contact) => {
-                const name = contact.name || contact.phone || t('unnamed');
-                const tags = contact.tagIds.flatMap((id) => tagsMap[id] ?? []);
-                return (
-                <TableRow
-                  key={contact.id}
-                  className="border-border hover:bg-muted/50 cursor-pointer"
-                  onClick={() => openDetail(contact.id)}
-                >
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <Checkbox
-                      checked={selected.has(contact.id)}
-                      onCheckedChange={() => toggleSelect(contact.id)}
-                      aria-label={t('selectRow', { name })}
-                    />
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow className="border-border">
+                  <TableCell colSpan={8} className="py-12 text-center">
+                    <div className="motion-late flex flex-col items-center gap-2">
+                      <Loader2 className="text-primary size-6 animate-spin" />
+                      <p className="text-muted-foreground text-sm">
+                        {t('loading')}
+                      </p>
+                    </div>
                   </TableCell>
-                  <TableCell className="max-w-56 text-foreground font-medium">
-                    {/* The row opens the record by mouse; this is the way in
-                        for the keyboard, and where the focus comes back. */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openDetail(contact.id);
-                      }}
-                      title={contact.name || undefined}
-                      className="block min-h-6 max-w-full cursor-pointer truncate rounded-sm text-left outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11"
-                    >
-                      {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
-                    </button>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground font-mono text-xs">
-                    {contact.phone || <span className="font-sans italic">{t('noPhone')}</span>}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground hidden max-w-48 truncate md:table-cell text-sm" title={contact.email || undefined}>
-                    {contact.email || <span className="text-muted-foreground">-</span>}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground hidden max-w-40 truncate lg:table-cell text-sm" title={contact.company || undefined}>
-                    {contact.company || <span className="text-muted-foreground">-</span>}
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    <div className="flex flex-wrap gap-1">
-                      {tags.length > 0 ? (
-                        tags.slice(0, 3).map((tag) => (
-                          <span
-                            key={tag.id}
-                            className="inline-block max-w-32 truncate rounded-full px-2 py-0.5 text-[10px] font-medium"
-                            style={tagStyle(tag.color)}
-                          >
-                            {tag.name}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-muted-foreground text-xs">-</span>
-                      )}
-                      {tags.length > 3 && (
-                        <span className="text-[10px] text-muted-foreground">
-                          +{tags.length - 3}
-                        </span>
+                </TableRow>
+              ) : contacts.length === 0 ? (
+                <TableRow className="border-border">
+                  <TableCell colSpan={8} className="py-12 text-center">
+                    <div className="flex flex-col items-center gap-2">
+                      <Users className="text-muted-foreground size-8" />
+                      <p className="text-muted-foreground text-sm">
+                        {hasActiveFilters
+                          ? t('noContactsMatch')
+                          : t('noContactsYet')}
+                      </p>
+                      {!hasActiveFilters && (
+                        <GatedButton
+                          canAct={canEdit}
+                          gateReason="add or import contacts"
+                          variant="outline"
+                          size="sm"
+                          onClick={openAddForm}
+                          className="border-border text-muted-foreground hover:bg-muted mt-2"
+                        >
+                          <Plus className="size-3.5" />
+                          {t('addFirstContact')}
+                        </GatedButton>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-xs hidden lg:table-cell">
-                    {format.dateTime(new Date(contact.created_at), { dateStyle: 'medium' })}
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <IconButton
-                            label={t('rowActions', { name })}
-                            size="icon-sm"
-                            className="text-muted-foreground hover:text-foreground"
-                            onClick={(e) => e.stopPropagation()}
-                          />
-                        }
-                      >
-                        <MoreHorizontal className="size-4" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent
-                        align="end"
-                        className="bg-popover border-border"
-                      >
-                        <DropdownMenuItem
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditForm(contact);
-                          }}
-                          className="text-popover-foreground focus:bg-muted focus:text-foreground"
-                        >
-                          <Pencil className="size-4" />
-                          {t('editAction')}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator className="bg-border" />
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteTarget(contact);
-                          }}
-                        >
-                          <Trash2 className="size-4" />
-                          {t('deleteAction')}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
                 </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>}
+              ) : (
+                contacts.map((contact) => {
+                  const name = contact.name || contact.phone || t('unnamed');
+                  const tags = contact.tagIds.flatMap(
+                    (id) => tagsMap[id] ?? []
+                  );
+                  return (
+                    <TableRow
+                      key={contact.id}
+                      className="border-border hover:bg-muted/50 cursor-pointer"
+                      onClick={() => openDetail(contact.id)}
+                    >
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={selected.has(contact.id)}
+                          onCheckedChange={() => toggleSelect(contact.id)}
+                          aria-label={t('selectRow', { name })}
+                        />
+                      </TableCell>
+                      <TableCell className="text-foreground max-w-56 font-medium">
+                        {/* The row opens the record by mouse; this is the way in
+                        for the keyboard, and where the focus comes back. */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDetail(contact.id);
+                          }}
+                          title={contact.name || undefined}
+                          className="focus-visible:ring-ring/50 block min-h-6 max-w-full cursor-pointer truncate rounded-sm text-left outline-none hover:underline focus-visible:ring-3 pointer-coarse:min-h-11"
+                        >
+                          {contact.name || (
+                            <span className="text-muted-foreground italic">
+                              {t('unnamed')}
+                            </span>
+                          )}
+                        </button>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground font-mono text-xs">
+                        {contact.phone || (
+                          <span className="font-sans italic">
+                            {t('noPhone')}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell
+                        className="text-muted-foreground hidden max-w-48 truncate text-sm md:table-cell"
+                        title={contact.email || undefined}
+                      >
+                        {contact.email || (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell
+                        className="text-muted-foreground hidden max-w-40 truncate text-sm lg:table-cell"
+                        title={contact.company || undefined}
+                      >
+                        {contact.company || (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <div className="flex flex-wrap gap-1">
+                          {tags.length > 0 ? (
+                            tags.slice(0, 3).map((tag) => (
+                              <span
+                                key={tag.id}
+                                className="inline-block max-w-32 truncate rounded-full px-2 py-0.5 text-[10px] font-medium"
+                                style={tagStyle(tag.color)}
+                              >
+                                {tag.name}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-muted-foreground text-xs">
+                              -
+                            </span>
+                          )}
+                          {tags.length > 3 && (
+                            <span className="text-muted-foreground text-[10px]">
+                              +{tags.length - 3}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground hidden text-xs lg:table-cell">
+                        {format.dateTime(new Date(contact.created_at), {
+                          dateStyle: 'medium',
+                        })}
+                      </TableCell>
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <IconButton
+                                label={t('rowActions', { name })}
+                                size="icon-sm"
+                                className="text-muted-foreground hover:text-foreground"
+                                onClick={(e) => e.stopPropagation()}
+                              />
+                            }
+                          >
+                            <MoreHorizontal className="size-4" />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent
+                            align="end"
+                            className="bg-popover border-border"
+                          >
+                            <DropdownMenuItem
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditForm(contact);
+                              }}
+                              className="text-popover-foreground focus:bg-muted focus:text-foreground"
+                            >
+                              <Pencil className="size-4" />
+                              {t('editAction')}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator className="bg-border" />
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteTarget(contact);
+                              }}
+                            >
+                              <Trash2 className="size-4" />
+                              {t('deleteAction')}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             {t('showingPagination', {
               start: page * PAGE_SIZE + 1,
               end: Math.min((page + 1) * PAGE_SIZE, totalCount),
-              total: totalCount
+              total: totalCount,
             })}
           </p>
           <div className="flex items-center gap-1">
@@ -770,7 +859,7 @@ function ContactsContent() {
             >
               <ChevronLeft className="size-4" />
             </IconButton>
-            <span className="text-xs text-muted-foreground px-2">
+            <span className="text-muted-foreground px-2 text-xs">
               {t('pageCount', { page: page + 1, total: totalPages })}
             </span>
             <IconButton

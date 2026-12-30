@@ -133,7 +133,7 @@ export function ExportSettings() {
           <Button
             onClick={handleDownloadJsonl}
             disabled={!isOwner || exportingJsonl}
-            className="bg-primary text-primary-foreground hover:bg-primary/90"
+            className="bg-primary text-primary-foreground"
           >
             {exportingJsonl ? (
               <Loader2 className="size-4 animate-spin" />

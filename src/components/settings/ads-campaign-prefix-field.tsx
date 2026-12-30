@@ -81,7 +81,7 @@ export function AdsCampaignPrefixField({
               maxLength={60}
               placeholder={t('prefixPlaceholder')}
               autoComplete="off"
-              className="border-border bg-muted text-foreground"
+              className="border-input bg-muted text-foreground"
             />
             <Button
               type="submit"
