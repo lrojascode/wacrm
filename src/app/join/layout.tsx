@@ -36,11 +36,14 @@ const access: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const generateMetadata = async () => ({ ...access, ...(await pageTitle('Ui.titles.join')()) });
+export const generateMetadata = async () => ({
+  ...access,
+  ...(await pageTitle('Ui.titles.join')()),
+});
 
 export default function JoinLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+    <main className="bg-background flex min-h-screen items-center justify-center px-4">
       {children}
     </main>
   );
