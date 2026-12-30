@@ -27,6 +27,9 @@
 
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { DEFAULT_BRAND_TITLE } from '@/lib/branding/brand';
+import { pageOrigin } from '@/lib/http/page-origin';
+import { PREVIEW_IMAGE } from '@/lib/branding/preview';
 import { pageTitle } from '@/components/layout/route-messages';
 
 const access: Metadata = {
@@ -36,10 +39,20 @@ const access: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const generateMetadata = async () => ({
-  ...access,
-  ...(await pageTitle('Ui.titles.join')()),
-});
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...access,
+    // Invitations are sent by chat: their preview has to work whatever the
+    // address of this installation is.
+    metadataBase: await pageOrigin(),
+    openGraph: {
+      type: 'website',
+      siteName: DEFAULT_BRAND_TITLE,
+      images: [PREVIEW_IMAGE],
+    },
+    ...(await pageTitle('Ui.titles.join')()),
+  };
+}
 
 export default function JoinLayout({ children }: { children: ReactNode }) {
   return (

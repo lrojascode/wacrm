@@ -12,6 +12,10 @@
       "addContacts": "Read-only: your role can't add or import contacts",
       "deleteContacts": "Read-only: your role can't delete contacts"
     },
+    "share": {
+      "tagline": "Conversations, sales and your team in one place.",
+      "description": "The CRM for running WhatsApp as a team: conversations, sales and campaigns in one place."
+    },
     "titles": {
       "mfa": "Two-step verification",
       "resetPassword": "New password",

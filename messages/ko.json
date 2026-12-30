@@ -3821,6 +3821,10 @@
       "addContacts": "읽기 전용: 이 역할은 연락처를 추가하거나 가져올 수 없습니다",
       "deleteContacts": "읽기 전용: 이 역할은 연락처를 삭제할 수 없습니다"
     },
+    "share": {
+      "tagline": "대화, 영업, 팀을 한곳에서.",
+      "description": "팀으로 WhatsApp을 운영하는 CRM: 대화, 영업, 캠페인을 한곳에서."
+    },
     "titles": {
       "mfa": "2단계 인증",
       "resetPassword": "새 비밀번호",
