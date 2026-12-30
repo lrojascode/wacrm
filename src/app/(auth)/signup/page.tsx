@@ -154,7 +154,7 @@ function SignupPageInner() {
   if (!inviteToken) {
     return (
       <Shell>
-        <CardHeader className="items-center text-center">
+        <CardHeader className="justify-items-center text-center">
           <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
             <ShieldCheck className="text-primary h-6 w-6" />
           </div>
@@ -193,7 +193,7 @@ function SignupPageInner() {
   if (peek && !peek.ok) {
     return (
       <Shell>
-        <CardHeader className="items-center text-center">
+        <CardHeader className="justify-items-center text-center">
           <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
             <ShieldCheck className="text-primary h-6 w-6" />
           </div>
@@ -222,7 +222,7 @@ function SignupPageInner() {
   if (created) {
     return (
       <Shell>
-        <CardHeader className="items-center text-center">
+        <CardHeader className="justify-items-center text-center">
           <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
             <CheckCircle className="text-primary h-6 w-6" />
           </div>
@@ -237,7 +237,7 @@ function SignupPageInner() {
           <Link href={`/login?invite=${encodeURIComponent(inviteToken)}`}>
             <Button
               data-testid="signup-go-to-login"
-              className="bg-primary text-primary-foreground hover:bg-primary/90 w-full"
+              className="bg-primary text-primary-foreground w-full"
             >
               {t('goToSignIn')}
             </Button>
@@ -250,7 +250,7 @@ function SignupPageInner() {
   // ── The form, only for a valid invitation ─────────────────
   return (
     <Shell>
-      <CardHeader className="items-center text-center">
+      <CardHeader className="justify-items-center text-center">
         <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
           <UsersRound className="text-primary h-6 w-6" />
         </div>
@@ -286,7 +286,7 @@ function SignupPageInner() {
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               required
-              className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+              className="border-input bg-muted text-foreground placeholder:text-muted-foreground"
             />
           </div>
 
@@ -302,7 +302,7 @@ function SignupPageInner() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+              className="border-input bg-muted text-foreground placeholder:text-muted-foreground"
             />
           </div>
 
@@ -320,7 +320,7 @@ function SignupPageInner() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+              className="border-input bg-muted text-foreground placeholder:text-muted-foreground"
             />
           </div>
 
@@ -338,14 +338,14 @@ function SignupPageInner() {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
-              className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+              className="border-input bg-muted text-foreground placeholder:text-muted-foreground"
             />
           </div>
 
           <Button
             type="submit"
             disabled={loading}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 mt-2 h-10 w-full disabled:opacity-50"
+            className="bg-primary text-primary-foreground mt-2 h-10 w-full disabled:opacity-50"
           >
             {loading ? t('creatingAccount') : t('createAccount')}
           </Button>

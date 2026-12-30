@@ -265,7 +265,7 @@ function ProductForm({
               id="product-currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              className="border-border bg-muted text-foreground focus:border-primary focus:ring-primary h-9 w-full rounded-lg border px-2.5 text-sm outline-none focus:ring-1"
+              className="border-input bg-muted text-foreground focus:border-primary focus:ring-primary h-9 w-full rounded-lg border px-2.5 text-sm outline-none focus:ring-1"
             >
               {CURRENCIES.some((c) => c.code === currency) ? null : (
                 <option value={currency}>{currency}</option>

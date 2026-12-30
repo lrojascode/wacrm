@@ -219,13 +219,13 @@ export function InviteMemberDialog({
                       {...control}
                       readOnly
                       value={result.url}
-                      className="bg-muted border-border text-foreground font-mono text-xs"
+                      className="bg-muted border-input text-foreground font-mono text-xs"
                       onFocus={(e) => e.currentTarget.select()}
                     />
                     <Button
                       type="button"
                       onClick={copyToClipboard}
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground shrink-0"
+                      className="bg-primary text-primary-foreground shrink-0"
                     >
                       <Copy className="size-4" />
                       {t('copy')}
@@ -269,7 +269,7 @@ export function InviteMemberDialog({
             <DialogFooter className="bg-popover border-border">
               <Button
                 onClick={() => onOpenChange(false)}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                className="bg-primary text-primary-foreground"
               >
                 {t('done')}
               </Button>
@@ -302,7 +302,7 @@ export function InviteMemberDialog({
                   >
                     <SelectTrigger
                       {...control}
-                      className="bg-muted border-border text-foreground w-full"
+                      className="bg-muted border-input text-foreground w-full"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -331,7 +331,7 @@ export function InviteMemberDialog({
                   >
                     <SelectTrigger
                       {...control}
-                      className="bg-muted border-border text-foreground w-full"
+                      className="bg-muted border-input text-foreground w-full"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -365,7 +365,7 @@ export function InviteMemberDialog({
                     value={label}
                     onChange={(e) => setLabel(e.target.value)}
                     maxLength={MAX_LABEL_LEN}
-                    className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
+                    className="bg-muted border-input text-foreground placeholder:text-muted-foreground"
                   />
                 )}
               </Field>
@@ -382,7 +382,7 @@ export function InviteMemberDialog({
               <Button
                 onClick={handleCreate}
                 disabled={submitting}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                className="bg-primary text-primary-foreground"
               >
                 {submitting ? (
                   <>

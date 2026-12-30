@@ -627,7 +627,7 @@ export function WhatsAppConfig() {
                     value={phoneNumberId}
                     onChange={(e) => setPhoneNumberId(e.target.value)}
                     disabled={!isOwner}
-                    className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
+                    className="bg-muted border-input text-foreground placeholder:text-muted-foreground"
                   />
                 )}
               </Field>
@@ -640,7 +640,7 @@ export function WhatsAppConfig() {
                     value={wabaId}
                     onChange={(e) => setWabaId(e.target.value)}
                     disabled={!isOwner}
-                    className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
+                    className="bg-muted border-input text-foreground placeholder:text-muted-foreground"
                   />
                 )}
               </Field>
@@ -668,7 +668,7 @@ export function WhatsAppConfig() {
                         }
                       }}
                       disabled={!isOwner}
-                      className="bg-muted border-border text-foreground placeholder:text-muted-foreground pr-10"
+                      className="bg-muted border-input text-foreground placeholder:text-muted-foreground pr-10"
                     />
                     <button
                       type="button"
@@ -699,7 +699,7 @@ export function WhatsAppConfig() {
                     value={verifyToken}
                     onChange={(e) => setVerifyToken(e.target.value)}
                     disabled={!isOwner}
-                    className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
+                    className="bg-muted border-input text-foreground placeholder:text-muted-foreground"
                   />
                 )}
               </Field>
@@ -731,7 +731,7 @@ export function WhatsAppConfig() {
                       setPin(e.target.value.replace(/\D/g, '').slice(0, 6))
                     }
                     disabled={!isOwner}
-                    className="bg-muted border-border text-foreground placeholder:text-muted-foreground tracking-widest"
+                    className="bg-muted border-input text-foreground placeholder:text-muted-foreground tracking-widest"
                   />
                 )}
               </Field>
@@ -759,7 +759,7 @@ export function WhatsAppConfig() {
                       {...control}
                       readOnly
                       value={webhookUrl}
-                      className="bg-muted border-border text-muted-foreground font-mono text-sm"
+                      className="bg-muted border-input text-muted-foreground font-mono text-sm"
                     />
                     <IconButton
                       label={t('copyWebhookUrl')}
@@ -789,7 +789,7 @@ export function WhatsAppConfig() {
             <Button
               onClick={handleSave}
               disabled={saving || !isOwner}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground"
+              className="bg-primary text-primary-foreground"
             >
               {saving ? (
                 <>

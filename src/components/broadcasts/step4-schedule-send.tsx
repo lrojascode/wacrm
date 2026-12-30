@@ -204,7 +204,7 @@ export function Step4ScheduleSend({
               render={
                 <Button
                   disabled={!canSend}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                  className="bg-primary text-primary-foreground disabled:opacity-50"
                 />
               }
             >
@@ -242,7 +242,7 @@ export function Step4ScheduleSend({
                     setShowConfirm(false);
                     if (reach.count) onSend(reach.count);
                   }}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90"
+                  className="bg-primary text-primary-foreground"
                 >
                   <Send className="h-4 w-4" />
                   {t('scheduleSend.sendNow')}

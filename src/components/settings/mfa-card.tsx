@@ -115,7 +115,7 @@ export function MfaCard() {
             <Link href="/mfa?next=%2Fsettings%3Ftab%3Dsecurity">
               <Button
                 data-testid="mfa-enable"
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
+                className="bg-primary text-primary-foreground"
               >
                 {t('enable')}
               </Button>

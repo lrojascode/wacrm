@@ -284,7 +284,7 @@ export function BrandSettings() {
                   setDisplayMode(e.target.value as BrandDisplayMode)
                 }
                 disabled={!isOwner || profileLoading || saving}
-                className="border-border bg-muted text-foreground focus:border-primary focus:ring-primary h-9 w-full rounded-lg border px-2.5 text-sm outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60"
+                className="border-input bg-muted text-foreground focus:border-primary focus:ring-primary h-9 w-full rounded-lg border px-2.5 text-sm outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <option value="both">{t('displayModeBoth')}</option>
                 <option value="logo">{t('displayModeLogo')}</option>
@@ -304,7 +304,7 @@ export function BrandSettings() {
                 value={logoSize}
                 onChange={(e) => setLogoSize(e.target.value as BrandLogoSize)}
                 disabled={!isOwner || profileLoading || saving}
-                className="border-border bg-muted text-foreground focus:border-primary focus:ring-primary h-9 w-full rounded-lg border px-2.5 text-sm outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60"
+                className="border-input bg-muted text-foreground focus:border-primary focus:ring-primary h-9 w-full rounded-lg border px-2.5 text-sm outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <option value="sm">{t('logoSizeSm')}</option>
                 <option value="md">{t('logoSizeMd')}</option>
@@ -363,7 +363,7 @@ export function BrandSettings() {
             <Button
               onClick={handleSave}
               disabled={saving || !dirty}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
+              className="bg-primary text-primary-foreground"
             >
               {saving ? (
                 <>

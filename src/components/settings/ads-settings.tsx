@@ -350,7 +350,7 @@ export function AdsSettings() {
                   onChange={(e) => setExternalId(e.target.value)}
                   placeholder="act_1234567890"
                   autoComplete="off"
-                  className="bg-muted border-border text-foreground"
+                  className="bg-muted border-input text-foreground"
                 />
               )}
             </Field>
@@ -367,14 +367,14 @@ export function AdsSettings() {
                   onChange={(e) => setAccessToken(e.target.value)}
                   placeholder="EAAG..."
                   autoComplete="off"
-                  className="bg-muted border-border text-foreground"
+                  className="bg-muted border-input text-foreground"
                 />
               )}
             </Field>
             <Button
               onClick={handleConnect}
               disabled={connecting || !externalId.trim() || !accessToken.trim()}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
+              className="bg-primary text-primary-foreground"
             >
               {connecting ? <Loader2 className="size-4 animate-spin" /> : null}
               {t('connect')}

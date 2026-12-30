@@ -215,7 +215,7 @@ export default function JoinPage() {
     };
     return (
       <Card className="border-border bg-card w-full max-w-md">
-        <CardHeader className="items-center text-center">
+        <CardHeader className="justify-items-center text-center">
           <div className="bg-destructive/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
             <MailX className="text-destructive h-6 w-6" />
           </div>
@@ -237,7 +237,7 @@ export default function JoinPage() {
             <>
               <Button
                 onClick={loadPeekAndAuth}
-                className="bg-primary text-primary-foreground hover:bg-primary/90 w-full"
+                className="bg-primary text-primary-foreground w-full"
               >
                 {t('tryAgain')}
               </Button>
@@ -252,7 +252,7 @@ export default function JoinPage() {
             </>
           ) : (
             <Link href="/login">
-              <Button className="bg-primary text-primary-foreground hover:bg-primary/90 w-full">
+              <Button className="bg-primary text-primary-foreground w-full">
                 {t('signIn')}
               </Button>
             </Link>
@@ -264,7 +264,7 @@ export default function JoinPage() {
 
   // ----- Peek OK -----
   const inviteHeader = (
-    <CardHeader className="items-center text-center">
+    <CardHeader className="justify-items-center text-center">
       <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
         <UsersRound className="text-primary h-6 w-6" />
       </div>
@@ -306,7 +306,7 @@ export default function JoinPage() {
             <Button
               onClick={handleAccept}
               disabled={accepting}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 w-full"
+              className="bg-primary text-primary-foreground w-full"
             >
               {accepting ? (
                 <>
@@ -372,7 +372,7 @@ export default function JoinPage() {
               <Button
                 onClick={handleSignOutAndRetry}
                 disabled={signingOut}
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
+                className="bg-primary text-primary-foreground"
               >
                 {signingOut ? (
                   <>
@@ -396,7 +396,7 @@ export default function JoinPage() {
       {inviteHeader}
       <CardContent className="flex flex-col gap-2">
         <Link href={`/signup?invite=${encodeURIComponent(token!)}`}>
-          <Button className="bg-primary text-primary-foreground hover:bg-primary/90 w-full">
+          <Button className="bg-primary text-primary-foreground w-full">
             {t('createAccountJoin')}
           </Button>
         </Link>

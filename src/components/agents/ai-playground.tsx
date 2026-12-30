@@ -199,7 +199,7 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
           placeholder={t('placeholder')}
           aria-label={t('placeholder')}
           rows={1}
-          className="border-border bg-muted text-foreground placeholder-muted-foreground focus:border-primary/50 flex-1 resize-none rounded-xl border px-4 py-2.5 text-sm outline-none"
+          className="border-input bg-muted text-foreground placeholder-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex-1 resize-none rounded-xl border px-4 py-2.5 text-sm outline-none focus-visible:ring-3"
         />
         <IconButton
           label={t('send')}

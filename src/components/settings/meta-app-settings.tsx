@@ -192,7 +192,7 @@ export function MetaAppSettings() {
               placeholder={t('appIdPlaceholder')}
               value={appId}
               onChange={(e) => setAppId(e.target.value.replace(/\D/g, ''))}
-              className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
+              className="bg-muted border-input text-foreground placeholder:text-muted-foreground"
             />
           )}
         </Field>
@@ -217,7 +217,7 @@ export function MetaAppSettings() {
                   setAppSecret(e.target.value);
                   setSecretEdited(true);
                 }}
-                className="bg-muted border-border text-foreground placeholder:text-muted-foreground pr-10"
+                className="bg-muted border-input text-foreground placeholder:text-muted-foreground pr-10"
               />
               <button
                 type="button"
@@ -248,7 +248,7 @@ export function MetaAppSettings() {
                   {...control}
                   readOnly
                   value={webhookUrl}
-                  className="bg-muted border-border text-muted-foreground font-mono text-sm"
+                  className="bg-muted border-input text-muted-foreground font-mono text-sm"
                 />
                 <IconButton
                   label={t('copyWebhookUrl')}
@@ -268,7 +268,7 @@ export function MetaAppSettings() {
           <Button
             onClick={handleSave}
             disabled={saving}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground"
+            className="bg-primary text-primary-foreground"
           >
             {saving ? (
               <>

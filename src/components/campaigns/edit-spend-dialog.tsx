@@ -157,7 +157,7 @@ export function EditSpendDialog({
                 value={spend}
                 onChange={(e) => setSpend(e.target.value)}
                 placeholder="0"
-                className="bg-muted border-border text-foreground"
+                className="bg-muted border-input text-foreground"
               />
             </div>
             <div className="grid gap-2">
@@ -166,7 +166,7 @@ export function EditSpendDialog({
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="bg-muted border-border text-foreground"
+                className="bg-muted border-input text-foreground"
               />
             </div>
           </div>
@@ -233,7 +233,7 @@ export function EditSpendDialog({
           <Button
             onClick={handleSubmit}
             disabled={saving || spend.trim() === ''}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground"
+            className="bg-primary text-primary-foreground"
           >
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}
             {t('save')}

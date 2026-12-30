@@ -574,7 +574,7 @@ export function ContactDetailView({
                     size="sm"
                     onClick={() => setTemplatePickerOpen(true)}
                     disabled={sendingTemplate || !sendTarget(contact)}
-                    className="bg-primary text-primary-foreground hover:bg-primary/90"
+                    className="bg-primary text-primary-foreground"
                   >
                     {sendingTemplate ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -722,7 +722,7 @@ export function ContactDetailView({
                     <Button
                       onClick={saveDetails}
                       disabled={savingDetails}
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground w-full"
+                      className="bg-primary text-primary-foreground w-full"
                       size="sm"
                     >
                       {savingDetails ? (
@@ -798,7 +798,7 @@ export function ContactDetailView({
                     <Button
                       onClick={addNote}
                       disabled={!newNote.trim() || savingNote}
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                      className="bg-primary text-primary-foreground"
                       size="sm"
                     >
                       {savingNote ? (
@@ -915,7 +915,7 @@ export function ContactDetailView({
                       <Button
                         onClick={saveCustomFields}
                         disabled={savingCustom}
-                        className="bg-primary hover:bg-primary/90 text-primary-foreground w-full"
+                        className="bg-primary text-primary-foreground w-full"
                         size="sm"
                       >
                         {savingCustom ? (

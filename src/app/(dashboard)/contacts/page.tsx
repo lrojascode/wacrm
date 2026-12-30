@@ -421,7 +421,7 @@ function ContactsContent() {
             canAct={canEdit}
             gateReason="add or import contacts"
             onClick={openAddForm}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground"
+            className="bg-primary text-primary-foreground"
           >
             <Plus className="size-4" />
             {t('addContactBtn')}

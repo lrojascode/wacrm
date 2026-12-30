@@ -84,7 +84,7 @@ function LoginPageInner() {
   return (
     <div className="bg-background flex min-h-screen items-center justify-center px-4">
       <Card className="border-border bg-card w-full max-w-md">
-        <CardHeader className="items-center text-center">
+        <CardHeader className="justify-items-center text-center">
           <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
             {inviteToken ? (
               <UsersRound className="text-primary h-6 w-6" />
@@ -137,7 +137,7 @@ function LoginPageInner() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+                className="border-input bg-muted text-foreground placeholder:text-muted-foreground"
               />
             </div>
 
@@ -163,14 +163,14 @@ function LoginPageInner() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+                className="border-input bg-muted text-foreground placeholder:text-muted-foreground"
               />
             </div>
 
             <Button
               type="submit"
               disabled={loading}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 mt-2 h-10 w-full disabled:opacity-50"
+              className="bg-primary text-primary-foreground mt-2 h-10 w-full disabled:opacity-50"
             >
               {loading ? t('signingIn') : t('signIn')}
             </Button>

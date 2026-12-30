@@ -195,7 +195,7 @@ export function TrackedLinksCard({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={t('namePlaceholder')}
-                    className="bg-muted border-border text-foreground"
+                    className="bg-muted border-input text-foreground"
                   />
                 </div>
                 <div className="grid gap-2">
@@ -208,7 +208,7 @@ export function TrackedLinksCard({
                       v && setSource(v as TrackedLink['source'])
                     }
                   >
-                    <SelectTrigger className="bg-muted border-border text-foreground">
+                    <SelectTrigger className="bg-muted border-input text-foreground">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -228,7 +228,7 @@ export function TrackedLinksCard({
                     value={whatsappNumber}
                     onChange={(e) => setWhatsappNumber(e.target.value)}
                     placeholder="+51987654321"
-                    className="bg-muted border-border text-foreground"
+                    className="bg-muted border-input text-foreground"
                   />
                   <p className="text-muted-foreground text-xs">
                     {t('phoneHint')}
@@ -242,7 +242,7 @@ export function TrackedLinksCard({
                     value={messageTemplate}
                     onChange={(e) => setMessageTemplate(e.target.value)}
                     placeholder={t('messagePlaceholder')}
-                    className="bg-muted border-border text-foreground"
+                    className="bg-muted border-input text-foreground"
                     rows={2}
                   />
                 </div>
@@ -255,7 +255,7 @@ export function TrackedLinksCard({
                       value={campaignId}
                       onValueChange={(v) => v && setCampaignId(v)}
                     >
-                      <SelectTrigger className="bg-muted border-border text-foreground">
+                      <SelectTrigger className="bg-muted border-input text-foreground">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -274,7 +274,7 @@ export function TrackedLinksCard({
                 <Button
                   onClick={handleCreate}
                   disabled={saving || !name.trim() || !whatsappNumber.trim()}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                  className="bg-primary text-primary-foreground"
                 >
                   {saving ? <Loader2 className="size-4 animate-spin" /> : null}
                   {t('save')}

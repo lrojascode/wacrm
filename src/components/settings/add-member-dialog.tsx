@@ -211,7 +211,7 @@ export function AddMemberDialog({
                     {...control}
                     readOnly
                     value={result.email}
-                    className="bg-muted border-border text-foreground font-mono text-xs"
+                    className="bg-muted border-input text-foreground font-mono text-xs"
                     onFocus={(e) => e.currentTarget.select()}
                   />
                 )}
@@ -226,7 +226,7 @@ export function AddMemberDialog({
                     {...control}
                     readOnly
                     value={result.password}
-                    className="bg-muted border-border text-foreground font-mono text-xs"
+                    className="bg-muted border-input text-foreground font-mono text-xs"
                     onFocus={(e) => e.currentTarget.select()}
                   />
                 )}
@@ -235,7 +235,7 @@ export function AddMemberDialog({
               <Button
                 type="button"
                 onClick={copyCredentials}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground w-full"
+                className="bg-primary text-primary-foreground w-full"
               >
                 <Copy className="size-4" />
                 {t('copyCredentials')}
@@ -266,7 +266,7 @@ export function AddMemberDialog({
             <DialogFooter className="bg-popover border-border">
               <Button
                 onClick={() => onOpenChange(false)}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                className="bg-primary text-primary-foreground"
               >
                 {t('done')}
               </Button>
@@ -303,7 +303,7 @@ export function AddMemberDialog({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     maxLength={MAX_NAME_LEN}
-                    className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
+                    className="bg-muted border-input text-foreground placeholder:text-muted-foreground"
                   />
                 )}
               </Field>
@@ -320,7 +320,7 @@ export function AddMemberDialog({
                     placeholder={t('emailPlaceholder')}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
+                    className="bg-muted border-input text-foreground placeholder:text-muted-foreground"
                   />
                 )}
               </Field>
@@ -340,7 +340,7 @@ export function AddMemberDialog({
                         placeholder={t('passwordPlaceholder')}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="bg-muted border-border text-foreground placeholder:text-muted-foreground pr-9"
+                        className="bg-muted border-input text-foreground placeholder:text-muted-foreground pr-9"
                       />
                       <button
                         type="button"
@@ -388,7 +388,7 @@ export function AddMemberDialog({
                   >
                     <SelectTrigger
                       {...control}
-                      className="bg-muted border-border text-foreground w-full"
+                      className="bg-muted border-input text-foreground w-full"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -419,7 +419,7 @@ export function AddMemberDialog({
                   !email.trim() ||
                   password.length < MIN_PASSWORD_LEN
                 }
-                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                className="bg-primary text-primary-foreground"
               >
                 {submitting ? (
                   <>

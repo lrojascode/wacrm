@@ -396,7 +396,7 @@ function ResourcesProvider({ children }: { children: ReactNode }) {
 }
 
 const SELECT_CLASS =
-  'w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none pointer-coarse:min-h-11';
+  'w-full rounded-md border border-input bg-muted px-2 py-1.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11';
 
 /** What `Field` hands the control it labels. */
 type Control = Partial<FieldControl>;
@@ -1065,7 +1065,7 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
           onChange={(e) => patchTop('name', e.target.value)}
           placeholder={t('untitled')}
           aria-label={t('nameLabel')}
-          className="text-foreground placeholder:text-muted-foreground focus:bg-muted order-last min-w-0 basis-full rounded-md bg-transparent px-2 py-1 text-sm font-semibold focus:outline-none sm:order-none sm:flex-1 sm:basis-auto sm:text-base"
+          className="text-foreground placeholder:text-muted-foreground focus:bg-muted focus-visible:ring-ring/50 order-last min-w-0 basis-full rounded-md bg-transparent px-2 py-1 text-sm font-semibold outline-none focus-visible:ring-3 sm:order-none sm:flex-1 sm:basis-auto sm:text-base"
         />
         {dirty && (
           <span className="text-warning hidden shrink-0 items-center gap-1.5 text-xs font-medium sm:inline-flex">
@@ -1084,7 +1084,7 @@ export function AutomationBuilder({ initial }: { initial: BuilderInitial }) {
         <Button
           onClick={() => void save()}
           disabled={saving}
-          className="bg-primary text-primary-foreground hover:bg-primary/90"
+          className="bg-primary text-primary-foreground"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {state.is_active && !savedActive

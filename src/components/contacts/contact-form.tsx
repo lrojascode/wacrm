@@ -409,7 +409,7 @@ export function ContactForm({
             <Button
               type="submit"
               disabled={saving || !!dupMatch?.exact}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground"
+              className="bg-primary text-primary-foreground"
             >
               {saving && <Loader2 className="size-4 animate-spin" />}
               {isEdit ? t('update') : t('create')}

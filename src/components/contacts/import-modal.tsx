@@ -730,7 +730,7 @@ export function ImportModal({
               type="button"
               disabled={parsedRows.length === 0 || importing}
               onClick={handleImport}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground"
+              className="bg-primary text-primary-foreground"
             >
               {importing && <Loader2 className="size-4 animate-spin" />}
               {t('importBtn', { count: parsedRows.length })}

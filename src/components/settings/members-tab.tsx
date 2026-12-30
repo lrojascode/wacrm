@@ -462,7 +462,7 @@ export function MembersTab() {
                           aria-label={t('roleOf', {
                             name: member.full_name || t('unnamed'),
                           })}
-                          className="bg-muted border-border text-foreground w-auto min-w-32"
+                          className="bg-muted border-input text-foreground w-auto min-w-32"
                           disabled={isBusy}
                         >
                           <SelectValue />

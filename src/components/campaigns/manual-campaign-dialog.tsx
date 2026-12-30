@@ -122,7 +122,7 @@ export function ManualCampaignDialog({
               value={platform}
               onValueChange={(v) => setPlatform(v as 'google' | 'other')}
             >
-              <SelectTrigger className="bg-muted border-border text-foreground">
+              <SelectTrigger className="bg-muted border-input text-foreground">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -137,7 +137,7 @@ export function ManualCampaignDialog({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('namePlaceholder')}
-              className="bg-muted border-border text-foreground"
+              className="bg-muted border-input text-foreground"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -150,7 +150,7 @@ export function ManualCampaignDialog({
                 onChange={(e) =>
                   setCurrency(e.target.value.toUpperCase().slice(0, 3))
                 }
-                className="bg-muted border-border text-foreground uppercase"
+                className="bg-muted border-input text-foreground uppercase"
               />
             </div>
             <div className="grid gap-2">
@@ -162,7 +162,7 @@ export function ManualCampaignDialog({
                 value={spend}
                 onChange={(e) => setSpend(e.target.value)}
                 placeholder="0"
-                className="bg-muted border-border text-foreground"
+                className="bg-muted border-input text-foreground"
               />
             </div>
           </div>
@@ -172,7 +172,7 @@ export function ManualCampaignDialog({
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="bg-muted border-border text-foreground"
+              className="bg-muted border-input text-foreground"
             />
           </div>
           <p className="text-muted-foreground text-xs">{t('spendHint')}</p>
@@ -182,7 +182,7 @@ export function ManualCampaignDialog({
           <Button
             onClick={handleSubmit}
             disabled={saving || !name.trim()}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground"
+            className="bg-primary text-primary-foreground"
           >
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}
             {t('save')}

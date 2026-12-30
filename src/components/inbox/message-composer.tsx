@@ -1214,7 +1214,7 @@ export function MessageComposer({
           <Button
             size="sm"
             onClick={stopRecording}
-            className="bg-primary hover:bg-primary/90 h-9 w-9 shrink-0 p-0"
+            className="bg-primary h-9 w-9 shrink-0 p-0"
             title={t('stopAndAttach')}
             aria-label={t('stopAndAttach')}
           >
@@ -1665,7 +1665,7 @@ export function MessageComposer({
                   disabled={!text.trim() || inputsDisabled || sending}
                   aria-label={t('send')}
                   onClick={handleSend}
-                  className="bg-primary hover:bg-primary/90 h-11 w-11 shrink-0 p-0 disabled:opacity-40 sm:h-9 sm:w-9"
+                  className="bg-primary h-11 w-11 shrink-0 p-0 disabled:opacity-40 sm:h-9 sm:w-9"
                 >
                   <Send className="h-4 w-4" />
                 </GatedButton>
@@ -1876,7 +1876,7 @@ function MediaDraftPreview({
           onClick={onSend}
           aria-label={t('send')}
           className={cn(
-            'bg-primary hover:bg-primary/90 h-11 w-11 shrink-0 p-0 disabled:opacity-40 sm:h-9 sm:w-9',
+            'bg-primary h-11 w-11 shrink-0 p-0 disabled:opacity-40 sm:h-9 sm:w-9',
             draft.kind === 'audio' && 'ml-auto'
           )}
         >

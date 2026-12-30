@@ -434,7 +434,7 @@ export function PipelineSettings({
               <Button
                 onClick={handleSave}
                 disabled={saving || !name.trim()}
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
+                className="bg-primary text-primary-foreground"
               >
                 {saving ? t('saving') : t('saveChanges')}
               </Button>
@@ -509,7 +509,7 @@ function SortableStageRow({
       />
       <select
         aria-label={t('stageRole', { name: stage.name })}
-        className="border-border bg-background h-7 min-w-0 rounded-md border px-1 text-xs"
+        className="border-input bg-background h-7 min-w-0 rounded-md border px-1 text-xs"
         value={stage.role ?? ''}
         onChange={(event) =>
           onRoleChange((event.target.value || null) as StageRole | null)

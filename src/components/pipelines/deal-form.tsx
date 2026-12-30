@@ -652,7 +652,7 @@ export function DealForm({
                     <Button
                       onClick={handleSave}
                       disabled={saving || !currentStageId}
-                      className="bg-primary text-primary-foreground hover:bg-primary/90 flex-1"
+                      className="bg-primary text-primary-foreground flex-1"
                     >
                       {saving
                         ? t('saving')

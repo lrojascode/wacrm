@@ -283,7 +283,7 @@ export function Step2SelectAudience({
                     onChange={(e) =>
                       updateCustomField({ fieldId: e.target.value })
                     }
-                    className="border-border bg-muted text-foreground focus:border-primary focus:ring-primary h-9 rounded-lg border px-2.5 text-sm outline-none focus:ring-1"
+                    className="border-input bg-muted text-foreground focus:border-primary focus:ring-primary h-9 rounded-lg border px-2.5 text-sm outline-none focus:ring-1"
                   >
                     <option value="">{t('selectAudience.selectField')}</option>
                     {customFields.map((f) => (
@@ -307,7 +307,7 @@ export function Step2SelectAudience({
                         operator: e.target.value as CustomFieldOperator,
                       })
                     }
-                    className="border-border bg-muted text-foreground focus:border-primary focus:ring-primary h-9 rounded-lg border px-2.5 text-sm outline-none focus:ring-1"
+                    className="border-input bg-muted text-foreground focus:border-primary focus:ring-primary h-9 rounded-lg border px-2.5 text-sm outline-none focus:ring-1"
                   >
                     {OPERATOR_OPTIONS.map(
                       (op: { value: CustomFieldOperator; label: string }) => (
@@ -332,7 +332,7 @@ export function Step2SelectAudience({
                       updateCustomField({ value: e.target.value })
                     }
                     placeholder={t('selectAudience.valuePlaceholder')}
-                    className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-primary h-9 rounded-lg border px-2.5 text-sm outline-none focus:ring-1"
+                    className="border-input bg-muted text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-primary h-9 rounded-lg border px-2.5 text-sm outline-none focus:ring-1"
                   />
                 )}
               </Field>
@@ -421,7 +421,7 @@ export function Step2SelectAudience({
         <Button
           onClick={onNext}
           disabled={!isValid}
-          className="bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+          className="bg-primary text-primary-foreground disabled:opacity-50"
         >
           {t('next')}
           <ArrowRight className="h-4 w-4" />

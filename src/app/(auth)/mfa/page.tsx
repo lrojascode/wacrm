@@ -198,7 +198,7 @@ function MfaPageInner() {
 
   return (
     <Shell>
-      <CardHeader className="items-center text-center">
+      <CardHeader className="justify-items-center text-center">
         <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
           {enrolling ? (
             <ShieldAlert className="text-primary h-6 w-6" />
@@ -274,7 +274,7 @@ function MfaPageInner() {
                 setCode(e.target.value.replace(/\D/g, '').slice(0, 6))
               }
               required
-              className="border-border bg-muted text-foreground text-center font-mono text-lg tracking-widest"
+              className="border-input bg-muted text-foreground text-center font-mono text-lg tracking-widest"
             />
           </div>
 
@@ -282,7 +282,7 @@ function MfaPageInner() {
             type="submit"
             disabled={busy || code.length < 6}
             data-testid="mfa-submit"
-            className="bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-full disabled:opacity-50"
+            className="bg-primary text-primary-foreground h-10 w-full disabled:opacity-50"
           >
             {busy ? t('checking') : enrolling ? t('activate') : t('continue')}
           </Button>
