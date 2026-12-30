@@ -69,9 +69,10 @@ export function ContactForm({
   // hard-blocks the save; a fuzzy trunk-variant match only warns. The
   // DB unique index (migration 022) is the real backstop — this is the
   // friendly heads-up before we get there.
-  const [dupMatch, setDupMatch] = useState<
-    { contact: ExistingContact; exact: boolean } | null
-  >(null);
+  const [dupMatch, setDupMatch] = useState<{
+    contact: ExistingContact;
+    exact: boolean;
+  } | null>(null);
 
   const [tags, setTags] = useState<Tag[]>([]);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
@@ -103,16 +104,13 @@ export function ContactForm({
     setDupMatch(
       existing
         ? { contact: existing, exact: isExactMatch(existing, value) }
-        : null,
+        : null
     );
   }
 
   async function fetchTags() {
     setLoadingTags(true);
-    const { data } = await supabase
-      .from('tags')
-      .select('*')
-      .order('name');
+    const { data } = await supabase.from('tags').select('*').order('name');
     if (data) setTags(data);
     setLoadingTags(false);
   }
@@ -132,8 +130,9 @@ export function ContactForm({
     const focusField = (field: 'phone' | 'email') =>
       (form.elements.namedItem(field) as HTMLElement | null)?.focus();
     const phoneError = phoneProblem(phone, contact?.phone);
-    const emailError = form.querySelector<HTMLInputElement>('input[type=email]')?.validity.typeMismatch
-      ? 'emailInvalid' as const
+    const emailError = form.querySelector<HTMLInputElement>('input[type=email]')
+      ?.validity.typeMismatch
+      ? ('emailInvalid' as const)
       : null;
     setErrors({ phone: phoneError, email: emailError });
     // Hard-block an exact duplicate (the DB unique index is the real
@@ -158,7 +157,9 @@ export function ContactForm({
           .from('contacts')
           .update({
             name: name.trim() || null,
-            ...(newPhone === cleanPhone(contact.phone) ? {} : { phone: newPhone }),
+            ...(newPhone === cleanPhone(contact.phone)
+              ? {}
+              : { phone: newPhone }),
             email: email.trim() || null,
             company: company.trim() || null,
             updated_at: new Date().toISOString(),
@@ -186,8 +187,12 @@ export function ContactForm({
       if (contactId) {
         const existingTagIds = new Set(contactTags.map((tag) => tag.tag_id));
         const desiredTagIds = new Set(selectedTagIds);
-        const toRemove = [...existingTagIds].filter((id) => !desiredTagIds.has(id));
-        const toAdd = [...desiredTagIds].filter((id) => !existingTagIds.has(id));
+        const toRemove = [...existingTagIds].filter(
+          (id) => !desiredTagIds.has(id)
+        );
+        const toAdd = [...desiredTagIds].filter(
+          (id) => !existingTagIds.has(id)
+        );
 
         for (const tagId of toRemove) {
           await deleteContactTag(contactId, tagId);
@@ -208,8 +213,13 @@ export function ContactForm({
       if (isUniqueViolation(err)) {
         toast.error(t('toastConflict'));
         if (accountId) {
-          const existing = await findExistingContact(supabase, accountId, phone);
-          if (existing && existing.id !== contact?.id) setDupMatch({ contact: existing, exact: true });
+          const existing = await findExistingContact(
+            supabase,
+            accountId,
+            phone
+          );
+          if (existing && existing.id !== contact?.id)
+            setDupMatch({ contact: existing, exact: true });
         }
         return;
       }
@@ -228,9 +238,7 @@ export function ContactForm({
             {isEdit ? t('editTitle') : t('addTitle')}
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
-            {isEdit
-              ? t('editDesc')
-              : t('addDesc')}
+            {isEdit ? t('editDesc') : t('addDesc')}
           </DialogDescription>
         </DialogHeader>
 
@@ -249,10 +257,25 @@ export function ContactForm({
 
           <div className="space-y-2">
             <Field
-              label={<>{t('phoneLabel')} {!phoneOptional && <span aria-hidden className="text-destructive">*</span>}</>}
+              label={
+                <>
+                  {t('phoneLabel')}{' '}
+                  {!phoneOptional && (
+                    <span aria-hidden className="text-destructive">
+                      *
+                    </span>
+                  )}
+                </>
+              }
               labelClassName="text-muted-foreground"
               hint={phoneOptional ? t('phoneMissingHint') : t('phoneHint')}
-              error={errors.phone ? t(errors.phone) : dupMatch?.exact ? t('dupExact') : undefined}
+              error={
+                errors.phone
+                  ? t(errors.phone)
+                  : dupMatch?.exact
+                    ? t('dupExact')
+                    : undefined
+              }
               required={!phoneOptional}
             >
               {(control) => (
@@ -264,7 +287,8 @@ export function ContactForm({
                   onChange={(e) => {
                     setPhone(e.target.value);
                     if (dupMatch) setDupMatch(null);
-                    if (errors.phone) setErrors((prev) => ({ ...prev, phone: null }));
+                    if (errors.phone)
+                      setErrors((prev) => ({ ...prev, phone: null }));
                   }}
                   onBlur={checkDuplicate}
                   placeholder={t('phonePlaceholder')}
@@ -275,7 +299,10 @@ export function ContactForm({
             {dupMatch && (
               <div className="flex flex-wrap items-center gap-x-2 text-xs">
                 {!dupMatch.exact && (
-                  <p role="status" className="flex items-center gap-1.5 text-warning">
+                  <p
+                    role="status"
+                    className="text-warning flex items-center gap-1.5"
+                  >
                     <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
                     {t('dupSimilar')}
                   </p>
@@ -286,7 +313,9 @@ export function ContactForm({
                     onClick={() => onViewExisting(dupMatch.contact.id)}
                     className="min-h-6 font-medium wrap-anywhere underline underline-offset-2 hover:no-underline pointer-coarse:min-h-11"
                   >
-                    {t('viewExisting', { name: dupMatch.contact.name || dupMatch.contact.phone })}
+                    {t('viewExisting', {
+                      name: dupMatch.contact.name || dupMatch.contact.phone,
+                    })}
                   </button>
                 )}
               </div>
@@ -306,7 +335,8 @@ export function ContactForm({
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
-                  if (errors.email) setErrors((prev) => ({ ...prev, email: null }));
+                  if (errors.email)
+                    setErrors((prev) => ({ ...prev, email: null }));
                 }}
                 placeholder={t('emailPlaceholder')}
                 className="bg-muted text-foreground"
@@ -314,7 +344,10 @@ export function ContactForm({
             )}
           </Field>
 
-          <Field label={t('companyLabel')} labelClassName="text-muted-foreground">
+          <Field
+            label={t('companyLabel')}
+            labelClassName="text-muted-foreground"
+          >
             {(control) => (
               <Input
                 {...control}
@@ -327,14 +360,16 @@ export function ContactForm({
           </Field>
 
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-muted-foreground">{t('tagsLabel')}</legend>
+            <legend className="text-muted-foreground text-sm font-medium">
+              {t('tagsLabel')}
+            </legend>
             {loadingTags ? (
-              <div className="flex items-center gap-2 text-muted-foreground text-sm">
+              <div className="text-muted-foreground flex items-center gap-2 text-sm">
                 <Loader2 className="size-3 animate-spin" />
                 {t('loadingTags')}
               </div>
             ) : tags.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-muted-foreground text-xs">
                 {t('noTagsAvailable')}
               </p>
             ) : (
@@ -347,10 +382,10 @@ export function ContactForm({
                       type="button"
                       aria-pressed={selected}
                       onClick={() => toggleTag(tag.id)}
-                      className={`inline-flex min-h-6 pointer-coarse:min-h-11 items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors cursor-pointer ${
+                      className={`inline-flex min-h-6 cursor-pointer items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors pointer-coarse:min-h-11 ${
                         selected
-                          ? 'ring-2 ring-primary ring-offset-1 ring-offset-border'
-                          : 'hover:ring-1 hover:ring-border'
+                          ? 'ring-primary ring-offset-border ring-2 ring-offset-1'
+                          : 'hover:ring-border hover:ring-1'
                       }`}
                       style={tagStyle(tag.color)}
                     >

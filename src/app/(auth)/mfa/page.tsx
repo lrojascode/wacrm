@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 // ============================================================
 // /mfa — inscribir el segundo factor, o superar el reto (P0-SEC-09).
@@ -22,26 +22,26 @@
 // sería un bucle.
 // ============================================================
 
-import { Suspense, useCallback, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, ShieldCheck, ShieldAlert } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Loader2, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { createClient } from "@/lib/supabase/client";
-import { DEFAULT_SIGNED_IN_PATH, sanitizeNextPath } from "@/lib/auth/next-path";
-import { authErrorKey } from "@/lib/i18n/errors";
+} from '@/components/ui/card';
+import { createClient } from '@/lib/supabase/client';
+import { DEFAULT_SIGNED_IN_PATH, sanitizeNextPath } from '@/lib/auth/next-path';
+import { authErrorKey } from '@/lib/i18n/errors';
 
-type Phase = "loading" | "enroll" | "challenge" | "done";
+type Phase = 'loading' | 'enroll' | 'challenge' | 'done';
 
 interface EnrollData {
   factorId: string;
@@ -61,20 +61,20 @@ export default function MfaPage() {
 }
 
 function MfaPageInner() {
-  const t = useTranslations("LoginPage.mfa");
-  const tErrors = useTranslations("Ui.errors");
+  const t = useTranslations('LoginPage.mfa');
+  const tErrors = useTranslations('Ui.errors');
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = createClient();
 
-  const [phase, setPhase] = useState<Phase>("loading");
+  const [phase, setPhase] = useState<Phase>('loading');
   const [enroll, setEnroll] = useState<EnrollData | null>(null);
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const destination =
-    sanitizeNextPath(searchParams.get("next")) ?? DEFAULT_SIGNED_IN_PATH;
+    sanitizeNextPath(searchParams.get('next')) ?? DEFAULT_SIGNED_IN_PATH;
 
   // Decide en qué mitad estamos y, si toca inscribir, prepara el QR.
   //
@@ -87,17 +87,20 @@ function MfaPageInner() {
     let cancelled = false;
 
     (async () => {
-      const { data: factors, error: listErr } = await supabase.auth.mfa.listFactors();
+      const { data: factors, error: listErr } =
+        await supabase.auth.mfa.listFactors();
       if (cancelled) return;
       if (listErr) {
         setError(tErrors(authErrorKey(listErr)));
-        setPhase("enroll");
+        setPhase('enroll');
         return;
       }
 
-      const verified = (factors?.totp ?? []).filter((f) => f.status === "verified");
+      const verified = (factors?.totp ?? []).filter(
+        (f) => f.status === 'verified'
+      );
       if (verified.length > 0) {
-        setPhase("challenge");
+        setPhase('challenge');
         return;
       }
 
@@ -106,22 +109,30 @@ function MfaPageInner() {
       // llegar a él deja a la persona sin poder inscribir nada. Se
       // limpian antes de crear el siguiente.
       for (const stale of factors?.totp ?? []) {
-        await supabase.auth.mfa.unenroll({ factorId: stale.id }).catch(() => {});
+        await supabase.auth.mfa
+          .unenroll({ factorId: stale.id })
+          .catch(() => {});
       }
       if (cancelled) return;
 
       const { data, error: enrollErr } = await supabase.auth.mfa.enroll({
-        factorType: "totp",
+        factorType: 'totp',
         friendlyName: `app-${Date.now()}`,
       });
       if (cancelled) return;
       if (enrollErr || !data) {
-        setError(enrollErr ? tErrors(authErrorKey(enrollErr)) : t("enrollFailed"));
-        setPhase("enroll");
+        setError(
+          enrollErr ? tErrors(authErrorKey(enrollErr)) : t('enrollFailed')
+        );
+        setPhase('enroll');
         return;
       }
-      setEnroll({ factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
-      setPhase("enroll");
+      setEnroll({
+        factorId: data.id,
+        qr: data.totp.qr_code,
+        secret: data.totp.secret,
+      });
+      setPhase('enroll');
     })();
 
     return () => {
@@ -144,10 +155,12 @@ function MfaPageInner() {
       let factorId = enroll?.factorId;
       if (!factorId) {
         const { data: factors } = await supabase.auth.mfa.listFactors();
-        factorId = (factors?.totp ?? []).find((f) => f.status === "verified")?.id;
+        factorId = (factors?.totp ?? []).find(
+          (f) => f.status === 'verified'
+        )?.id;
       }
       if (!factorId) {
-        setError(t("noFactor"));
+        setError(t('noFactor'));
         setBusy(false);
         return;
       }
@@ -162,42 +175,42 @@ function MfaPageInner() {
         return;
       }
 
-      setPhase("done");
+      setPhase('done');
       // Recarga entera y no router.push: la sesión acaba de subir a
       // aal2 y el token nuevo tiene que llegar al servidor en la
       // siguiente petición, o el shell rebotaría aquí otra vez.
       window.location.href = destination;
     },
-    [code, destination, enroll?.factorId, supabase, t, tErrors],
+    [code, destination, enroll?.factorId, supabase, t, tErrors]
   );
 
-  if (phase === "loading" || phase === "done") {
+  if (phase === 'loading' || phase === 'done') {
     return (
       <Shell>
-        <CardContent className="flex items-center justify-center py-12 text-muted-foreground">
+        <CardContent className="text-muted-foreground flex items-center justify-center py-12">
           <Loader2 className="h-5 w-5 animate-spin" />
         </CardContent>
       </Shell>
     );
   }
 
-  const enrolling = phase === "enroll";
+  const enrolling = phase === 'enroll';
 
   return (
     <Shell>
       <CardHeader className="items-center text-center">
-        <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+        <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
           {enrolling ? (
-            <ShieldAlert className="h-6 w-6 text-primary" />
+            <ShieldAlert className="text-primary h-6 w-6" />
           ) : (
-            <ShieldCheck className="h-6 w-6 text-primary" />
+            <ShieldCheck className="text-primary h-6 w-6" />
           )}
         </div>
-        <CardTitle level={1} className="text-xl text-foreground">
-          {enrolling ? t("enrollTitle") : t("challengeTitle")}
+        <CardTitle level={1} className="text-foreground text-xl">
+          {enrolling ? t('enrollTitle') : t('challengeTitle')}
         </CardTitle>
         <CardDescription className="text-muted-foreground">
-          {enrolling ? t("enrollDesc") : t("challengeDesc")}
+          {enrolling ? t('enrollDesc') : t('challengeDesc')}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -207,7 +220,7 @@ function MfaPageInner() {
               data-testid="mfa-error"
               id="mfa-error"
               role="alert"
-              className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border px-4 py-3 text-sm"
             >
               {error}
             </div>
@@ -225,20 +238,18 @@ function MfaPageInner() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={enroll.qr}
-                alt={t("qrAlt")}
+                alt={t('qrAlt')}
                 width={180}
                 height={180}
                 className="rounded-lg bg-white p-2"
               />
-              <details className="w-full text-center text-xs text-muted-foreground">
+              <details className="text-muted-foreground w-full text-center text-xs">
                 {/* Para quien no pueda escanear: teclado, lector de
                     pantalla, o un escritorio sin cámara. */}
-                <summary className="cursor-pointer">
-                  {t("noScan")}
-                </summary>
+                <summary className="cursor-pointer">{t('noScan')}</summary>
                 <code
                   data-testid="mfa-secret"
-                  className="mt-2 block break-all rounded bg-muted px-2 py-1 font-mono"
+                  className="bg-muted mt-2 block rounded px-2 py-1 font-mono break-all"
                 >
                   {enroll.secret}
                 </code>
@@ -248,7 +259,7 @@ function MfaPageInner() {
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="code" className="text-muted-foreground">
-              {t("codeLabel")}
+              {t('codeLabel')}
             </Label>
             <Input
               id="code"
@@ -256,12 +267,14 @@ function MfaPageInner() {
               inputMode="numeric"
               autoComplete="one-time-code"
               aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "mfa-error" : undefined}
+              aria-describedby={error ? 'mfa-error' : undefined}
               placeholder="000000"
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              onChange={(e) =>
+                setCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+              }
               required
-              className="border-border bg-muted text-center font-mono text-lg tracking-widest text-foreground"
+              className="border-border bg-muted text-foreground text-center font-mono text-lg tracking-widest"
             />
           </div>
 
@@ -269,9 +282,9 @@ function MfaPageInner() {
             type="submit"
             disabled={busy || code.length < 6}
             data-testid="mfa-submit"
-            className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-full disabled:opacity-50"
           >
-            {busy ? t("checking") : enrolling ? t("activate") : t("continue")}
+            {busy ? t('checking') : enrolling ? t('activate') : t('continue')}
           </Button>
         </form>
 
@@ -283,9 +296,9 @@ function MfaPageInner() {
           <button
             type="button"
             onClick={() => router.push(destination)}
-            className="mt-6 w-full text-center text-sm text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground mt-6 w-full text-center text-sm"
           >
-            {t("notNow")}
+            {t('notNow')}
           </button>
         )}
 
@@ -293,11 +306,11 @@ function MfaPageInner() {
           type="button"
           onClick={async () => {
             await supabase.auth.signOut();
-            router.push("/login");
+            router.push('/login');
           }}
-          className="mt-3 w-full text-center text-sm text-muted-foreground hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground mt-3 w-full text-center text-sm"
         >
-          {t("signOut")}
+          {t('signOut')}
         </button>
       </CardContent>
     </Shell>
@@ -306,8 +319,8 @@ function MfaPageInner() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-md border-border bg-card">{children}</Card>
+    <div className="bg-background flex min-h-screen items-center justify-center px-4">
+      <Card className="border-border bg-card w-full max-w-md">{children}</Card>
     </div>
   );
 }

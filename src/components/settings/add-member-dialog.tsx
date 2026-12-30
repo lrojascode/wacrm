@@ -14,7 +14,15 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, Eye, EyeOff, Loader2, MessageCircle, Sparkles, RefreshCw } from 'lucide-react';
+import {
+  Copy,
+  Eye,
+  EyeOff,
+  Loader2,
+  MessageCircle,
+  Sparkles,
+  RefreshCw,
+} from 'lucide-react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -68,7 +76,11 @@ function generatePassword(): string {
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
 }
 
-export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDialogProps) {
+export function AddMemberDialog({
+  open,
+  onOpenChange,
+  onCreated,
+}: AddMemberDialogProps) {
   const t = useTranslations('Settings.addMember');
   const tRoles = useTranslations('Settings.roles');
   const tErrors = useTranslations('Ui.errors');
@@ -117,7 +129,11 @@ export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDial
       });
 
       if (!res.ok) {
-        toast.error(tErrors(res.status === 409 ? 'userExists' : statusErrorKey(res.status)));
+        toast.error(
+          tErrors(
+            res.status === 409 ? 'userExists' : statusErrorKey(res.status)
+          )
+        );
         return;
       }
 
@@ -138,7 +154,10 @@ export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDial
 
   async function copyCredentials() {
     if (!result) return;
-    const text = t('credentialsText', { email: result.email, password: result.password });
+    const text = t('credentialsText', {
+      email: result.email,
+      password: result.password,
+    });
     try {
       await navigator.clipboard.writeText(text);
       toast.success(t('copied'));
@@ -169,8 +188,8 @@ export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDial
         {result ? (
           <>
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-popover-foreground">
-                <Sparkles className="size-4 text-primary" />
+              <DialogTitle className="text-popover-foreground flex items-center gap-2">
+                <Sparkles className="text-primary size-4" />
                 {t('memberCreated')}
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
@@ -182,7 +201,11 @@ export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDial
             </DialogHeader>
 
             <div className="space-y-3 py-2">
-              <Field label={t('emailLabel')} labelClassName="text-muted-foreground" className="gap-1.5">
+              <Field
+                label={t('emailLabel')}
+                labelClassName="text-muted-foreground"
+                className="gap-1.5"
+              >
                 {(control) => (
                   <Input
                     {...control}
@@ -193,7 +216,11 @@ export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDial
                   />
                 )}
               </Field>
-              <Field label={t('passwordLabel')} labelClassName="text-muted-foreground" className="gap-1.5">
+              <Field
+                label={t('passwordLabel')}
+                labelClassName="text-muted-foreground"
+                className="gap-1.5"
+              >
                 {(control) => (
                   <Input
                     {...control}
@@ -208,14 +235,14 @@ export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDial
               <Button
                 type="button"
                 onClick={copyCredentials}
-                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground w-full"
               >
                 <Copy className="size-4" />
                 {t('copyCredentials')}
               </Button>
 
-              <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
-                <strong className="font-semibold text-warning">
+              <div className="border-warning/40 bg-warning/10 text-warning rounded-md border px-3 py-2 text-xs">
+                <strong className="text-warning font-semibold">
                   {t('saveNow')}
                 </strong>{' '}
                 {t('saveNowHint')}
@@ -227,7 +254,8 @@ export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDial
                 rel="noreferrer noopener"
                 className={buttonVariants({
                   variant: 'outline',
-                  className: 'w-full border-border text-muted-foreground hover:bg-muted',
+                  className:
+                    'border-border text-muted-foreground hover:bg-muted w-full',
                 })}
               >
                 <MessageCircle className="size-4" />
@@ -247,7 +275,9 @@ export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDial
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle className="text-popover-foreground">{t('dialogTitle')}</DialogTitle>
+              <DialogTitle className="text-popover-foreground">
+                {t('dialogTitle')}
+              </DialogTitle>
               <DialogDescription className="text-muted-foreground">
                 {t('dialogDesc')}
               </DialogDescription>
@@ -255,7 +285,14 @@ export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDial
 
             <div className="space-y-4 py-2">
               <Field
-                label={<>{t('nameLabel')}{' '}<span className="text-xs text-muted-foreground">{t('optional')}</span></>}
+                label={
+                  <>
+                    {t('nameLabel')}{' '}
+                    <span className="text-muted-foreground text-xs">
+                      {t('optional')}
+                    </span>
+                  </>
+                }
                 labelClassName="text-muted-foreground"
               >
                 {(control) => (
@@ -271,7 +308,10 @@ export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDial
                 )}
               </Field>
 
-              <Field label={t('emailLabel')} labelClassName="text-muted-foreground">
+              <Field
+                label={t('emailLabel')}
+                labelClassName="text-muted-foreground"
+              >
                 {(control) => (
                   <Input
                     {...control}
@@ -291,51 +331,65 @@ export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDial
                 labelClassName="text-muted-foreground"
               >
                 {(control) => (
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Input
-                      {...control}
-                      autoComplete="new-password"
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder={t('passwordPlaceholder')}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="bg-muted border-border text-foreground placeholder:text-muted-foreground pr-9"
-                    />
-                    <button
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Input
+                        {...control}
+                        autoComplete="new-password"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder={t('passwordPlaceholder')}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="bg-muted border-border text-foreground placeholder:text-muted-foreground pr-9"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="text-muted-foreground hover:text-foreground absolute top-1/2 right-1 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                        aria-label={
+                          showPassword ? t('hidePassword') : t('showPassword')
+                        }
+                        aria-pressed={showPassword}
+                      >
+                        {showPassword ? (
+                          <EyeOff className="size-4" />
+                        ) : (
+                          <Eye className="size-4" />
+                        )}
+                      </button>
+                    </div>
+                    <Button
                       type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      className="absolute right-1 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                      aria-label={showPassword ? t('hidePassword') : t('showPassword')}
-                      aria-pressed={showPassword}
+                      variant="outline"
+                      onClick={() => {
+                        setPassword(generatePassword());
+                        setShowPassword(true);
+                      }}
+                      className="border-border text-muted-foreground hover:bg-muted shrink-0"
                     >
-                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                    </button>
+                      <RefreshCw className="size-4" />
+                      {t('generate')}
+                    </Button>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setPassword(generatePassword());
-                      setShowPassword(true);
-                    }}
-                    className="border-border text-muted-foreground hover:bg-muted shrink-0"
-                  >
-                    <RefreshCw className="size-4" />
-                    {t('generate')}
-                  </Button>
-                </div>
                 )}
               </Field>
 
               <Field
                 label={t('roleLabel')}
-                hint={tRoles(`${role}Hint` as 'adminHint' | 'supervisorHint' | 'agentHint')}
+                hint={tRoles(
+                  `${role}Hint` as 'adminHint' | 'supervisorHint' | 'agentHint'
+                )}
                 labelClassName="text-muted-foreground"
               >
                 {(control) => (
-                  <Select value={role} onValueChange={(v) => v && setRole(v as MemberRole)}>
-                    <SelectTrigger {...control} className="w-full bg-muted border-border text-foreground">
+                  <Select
+                    value={role}
+                    onValueChange={(v) => v && setRole(v as MemberRole)}
+                  >
+                    <SelectTrigger
+                      {...control}
+                      className="bg-muted border-border text-foreground w-full"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -360,7 +414,11 @@ export function AddMemberDialog({ open, onOpenChange, onCreated }: AddMemberDial
               </Button>
               <Button
                 onClick={handleCreate}
-                disabled={submitting || !email.trim() || password.length < MIN_PASSWORD_LEN}
+                disabled={
+                  submitting ||
+                  !email.trim() ||
+                  password.length < MIN_PASSWORD_LEN
+                }
                 className="bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 {submitting ? (

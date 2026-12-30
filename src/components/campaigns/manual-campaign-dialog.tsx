@@ -39,7 +39,10 @@ interface ManualCampaignDialogProps {
  * (POST /api/ads/campaigns/manual). More entries are added later from
  * the row's spend dialog; that route documents the dated-entry model.
  */
-export function ManualCampaignDialog({ defaultCurrency, onCreated }: ManualCampaignDialogProps) {
+export function ManualCampaignDialog({
+  defaultCurrency,
+  onCreated,
+}: ManualCampaignDialogProps) {
   const t = useTranslations('Campaigns.manual');
   const tErrors = useTranslations('Ui.errors');
 
@@ -90,7 +93,11 @@ export function ManualCampaignDialog({ defaultCurrency, onCreated }: ManualCampa
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button variant="outline" size="sm" className="border-border text-foreground" />
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-border text-foreground"
+          />
         }
       >
         <Plus className="size-3.5" />
@@ -98,7 +105,9 @@ export function ManualCampaignDialog({ defaultCurrency, onCreated }: ManualCampa
       </DialogTrigger>
       <DialogContent className="bg-popover border-border sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-popover-foreground">{t('title')}</DialogTitle>
+          <DialogTitle className="text-popover-foreground">
+            {t('title')}
+          </DialogTitle>
           <DialogDescription className="text-muted-foreground">
             {t('description')}
           </DialogDescription>
@@ -106,8 +115,13 @@ export function ManualCampaignDialog({ defaultCurrency, onCreated }: ManualCampa
 
         <div className="space-y-3 py-2">
           <div className="grid gap-2">
-            <Label className="text-muted-foreground">{t('platformLabel')}</Label>
-            <Select value={platform} onValueChange={(v) => setPlatform(v as 'google' | 'other')}>
+            <Label className="text-muted-foreground">
+              {t('platformLabel')}
+            </Label>
+            <Select
+              value={platform}
+              onValueChange={(v) => setPlatform(v as 'google' | 'other')}
+            >
               <SelectTrigger className="bg-muted border-border text-foreground">
                 <SelectValue />
               </SelectTrigger>
@@ -128,10 +142,14 @@ export function ManualCampaignDialog({ defaultCurrency, onCreated }: ManualCampa
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">
-              <Label className="text-muted-foreground">{t('currencyLabel')}</Label>
+              <Label className="text-muted-foreground">
+                {t('currencyLabel')}
+              </Label>
               <Input
                 value={currency}
-                onChange={(e) => setCurrency(e.target.value.toUpperCase().slice(0, 3))}
+                onChange={(e) =>
+                  setCurrency(e.target.value.toUpperCase().slice(0, 3))
+                }
                 className="bg-muted border-border text-foreground uppercase"
               />
             </div>
@@ -157,7 +175,7 @@ export function ManualCampaignDialog({ defaultCurrency, onCreated }: ManualCampa
               className="bg-muted border-border text-foreground"
             />
           </div>
-          <p className="text-xs text-muted-foreground">{t('spendHint')}</p>
+          <p className="text-muted-foreground text-xs">{t('spendHint')}</p>
         </div>
 
         <DialogFooter className="bg-popover border-border">

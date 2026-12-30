@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 // ============================================================
 // /signup — invitation only (P0-SEC-08).
@@ -19,22 +19,22 @@
 // says so plainly instead of showing a form that would fail at submit.
 // ============================================================
 
-import { Suspense, useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { statusErrorKey } from "@/lib/i18n/errors";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { statusErrorKey } from '@/lib/i18n/errors';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { CheckCircle, Loader2, ShieldCheck, UsersRound } from "lucide-react";
+} from '@/components/ui/card';
+import { CheckCircle, Loader2, ShieldCheck, UsersRound } from 'lucide-react';
 
 const MIN_PASSWORD_LEN = 8;
 
@@ -60,28 +60,28 @@ interface PeekFail {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-md border-border bg-card">{children}</Card>
+    <div className="bg-background flex min-h-screen items-center justify-center px-4">
+      <Card className="border-border bg-card w-full max-w-md">{children}</Card>
     </div>
   );
 }
 
 function SignupPageInner() {
-  const t = useTranslations("SignupPage");
-  const tErrors = useTranslations("Ui.errors");
+  const t = useTranslations('SignupPage');
+  const tErrors = useTranslations('Ui.errors');
   const searchParams = useSearchParams();
-  const inviteToken = searchParams.get("invite");
+  const inviteToken = searchParams.get('invite');
 
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [created, setCreated] = useState(false);
   // undefined = still checking; null = no token to check.
   const [peek, setPeek] = useState<PeekOk | PeekFail | null | undefined>(
-    inviteToken ? undefined : null,
+    inviteToken ? undefined : null
   );
 
   // Check the invitation before rendering a form. Without this a dead
@@ -94,12 +94,12 @@ function SignupPageInner() {
       try {
         const res = await fetch(
           `/api/invitations/${encodeURIComponent(inviteToken)}/peek`,
-          { cache: "no-store" },
+          { cache: 'no-store' }
         );
         const body = (await res.json()) as PeekOk | PeekFail;
         if (!cancelled) setPeek(body);
       } catch {
-        if (!cancelled) setPeek({ ok: false, reason: "server_error" });
+        if (!cancelled) setPeek({ ok: false, reason: 'server_error' });
       }
     })();
     return () => {
@@ -113,11 +113,11 @@ function SignupPageInner() {
       setError(null);
 
       if (password !== confirmPassword) {
-        setError(t("errorPasswordMismatch"));
+        setError(t('errorPasswordMismatch'));
         return;
       }
       if (password.length < MIN_PASSWORD_LEN) {
-        setError(t("errorPasswordShort8"));
+        setError(t('errorPasswordShort8'));
         return;
       }
 
@@ -126,24 +126,28 @@ function SignupPageInner() {
         const res = await fetch(
           `/api/invitations/${encodeURIComponent(inviteToken!)}/claim`,
           {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, password, fullName }),
-          },
+          }
         );
         if (!res.ok) {
           // 409: ese correo ya tiene cuenta; el resto, por su estado.
-          setError(tErrors(res.status === 409 ? "userExists" : statusErrorKey(res.status)));
+          setError(
+            tErrors(
+              res.status === 409 ? 'userExists' : statusErrorKey(res.status)
+            )
+          );
           setLoading(false);
           return;
         }
         setCreated(true);
       } catch {
-        setError(tErrors("network"));
+        setError(tErrors('network'));
       }
       setLoading(false);
     },
-    [confirmPassword, email, fullName, inviteToken, password, t, tErrors],
+    [confirmPassword, email, fullName, inviteToken, password, t, tErrors]
   );
 
   // ── No invitation: say so, don't show a form ──────────────
@@ -151,23 +155,23 @@ function SignupPageInner() {
     return (
       <Shell>
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <ShieldCheck className="h-6 w-6 text-primary" />
+          <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
+            <ShieldCheck className="text-primary h-6 w-6" />
           </div>
-          <CardTitle level={1} className="text-xl text-foreground">
-            {t("inviteOnlyTitle")}
+          <CardTitle level={1} className="text-foreground text-xl">
+            {t('inviteOnlyTitle')}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
-            {t("inviteOnlyDesc")}
+            {t('inviteOnlyDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Link href="/login">
             <Button
               variant="outline"
-              className="w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="border-border text-muted-foreground hover:bg-muted hover:text-foreground w-full"
             >
-              {t("backToSignIn")}
+              {t('backToSignIn')}
             </Button>
           </Link>
         </CardContent>
@@ -178,7 +182,7 @@ function SignupPageInner() {
   if (peek === undefined) {
     return (
       <Shell>
-        <CardContent className="flex items-center justify-center gap-2 py-12 text-muted-foreground">
+        <CardContent className="text-muted-foreground flex items-center justify-center gap-2 py-12">
           <Loader2 className="h-4 w-4 animate-spin" />
         </CardContent>
       </Shell>
@@ -190,23 +194,23 @@ function SignupPageInner() {
     return (
       <Shell>
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <ShieldCheck className="h-6 w-6 text-primary" />
+          <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
+            <ShieldCheck className="text-primary h-6 w-6" />
           </div>
-          <CardTitle level={1} className="text-xl text-foreground">
-            {t("inviteOnlyTitle")}
+          <CardTitle level={1} className="text-foreground text-xl">
+            {t('inviteOnlyTitle')}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
-            {t("inviteOnlyDesc")}
+            {t('inviteOnlyDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Link href="/login">
             <Button
               variant="outline"
-              className="w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="border-border text-muted-foreground hover:bg-muted hover:text-foreground w-full"
             >
-              {t("backToSignIn")}
+              {t('backToSignIn')}
             </Button>
           </Link>
         </CardContent>
@@ -219,23 +223,23 @@ function SignupPageInner() {
     return (
       <Shell>
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <CheckCircle className="h-6 w-6 text-primary" />
+          <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
+            <CheckCircle className="text-primary h-6 w-6" />
           </div>
-          <CardTitle level={1} className="text-xl text-foreground">
-            {t("createdTitle")}
+          <CardTitle level={1} className="text-foreground text-xl">
+            {t('createdTitle')}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
-            {t("createdDesc")}
+            {t('createdDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Link href={`/login?invite=${encodeURIComponent(inviteToken)}`}>
             <Button
               data-testid="signup-go-to-login"
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 w-full"
             >
-              {t("goToSignIn")}
+              {t('goToSignIn')}
             </Button>
           </Link>
         </CardContent>
@@ -247,12 +251,14 @@ function SignupPageInner() {
   return (
     <Shell>
       <CardHeader className="items-center text-center">
-        <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-          <UsersRound className="h-6 w-6 text-primary" />
+        <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
+          <UsersRound className="text-primary h-6 w-6" />
         </div>
-        <CardTitle level={1} className="text-xl text-foreground">{t("titleJoin")}</CardTitle>
+        <CardTitle level={1} className="text-foreground text-xl">
+          {t('titleJoin')}
+        </CardTitle>
         <CardDescription className="text-muted-foreground">
-          {t("descriptionJoin")}
+          {t('descriptionJoin')}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -262,7 +268,7 @@ function SignupPageInner() {
               data-testid="signup-error"
               id="signup-error"
               role="alert"
-              className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border px-4 py-3 text-sm"
             >
               {error}
             </div>
@@ -270,13 +276,13 @@ function SignupPageInner() {
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="fullName" className="text-muted-foreground">
-              {t("fullNameLabel")}
+              {t('fullNameLabel')}
             </Label>
             <Input
               id="fullName"
               type="text"
               autoComplete="name"
-              placeholder={t("fullNamePlaceholder")}
+              placeholder={t('fullNamePlaceholder')}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               required
@@ -286,13 +292,13 @@ function SignupPageInner() {
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="email" className="text-muted-foreground">
-              {t("emailLabel")}
+              {t('emailLabel')}
             </Label>
             <Input
               id="email"
               type="email"
               autoComplete="email"
-              placeholder={t("emailPlaceholder")}
+              placeholder={t('emailPlaceholder')}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -302,15 +308,15 @@ function SignupPageInner() {
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="password" className="text-muted-foreground">
-              {t("passwordLabel")}
+              {t('passwordLabel')}
             </Label>
             <Input
               id="password"
               type="password"
               autoComplete="new-password"
               aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "signup-error" : undefined}
-              placeholder={t("passwordPlaceholder")}
+              aria-describedby={error ? 'signup-error' : undefined}
+              placeholder={t('passwordPlaceholder')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -320,15 +326,15 @@ function SignupPageInner() {
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="confirmPassword" className="text-muted-foreground">
-              {t("confirmPasswordLabel")}
+              {t('confirmPasswordLabel')}
             </Label>
             <Input
               id="confirmPassword"
               type="password"
               autoComplete="new-password"
               aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "signup-error" : undefined}
-              placeholder={t("confirmPasswordPlaceholder")}
+              aria-describedby={error ? 'signup-error' : undefined}
+              placeholder={t('confirmPasswordPlaceholder')}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
@@ -339,19 +345,19 @@ function SignupPageInner() {
           <Button
             type="submit"
             disabled={loading}
-            className="mt-2 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 mt-2 h-10 w-full disabled:opacity-50"
           >
-            {loading ? t("creatingAccount") : t("createAccount")}
+            {loading ? t('creatingAccount') : t('createAccount')}
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          {t("haveAccount")}{" "}
+        <p className="text-muted-foreground mt-6 text-center text-sm">
+          {t('haveAccount')}{' '}
           <Link
             href={`/login?invite=${encodeURIComponent(inviteToken)}`}
             className="text-primary hover:underline"
           >
-            {t("signIn")}
+            {t('signIn')}
           </Link>
         </p>
       </CardContent>

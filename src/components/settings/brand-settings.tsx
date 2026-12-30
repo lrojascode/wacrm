@@ -1,11 +1,17 @@
-"use client";
+'use client';
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { ImagePlus, Loader2, MessageSquare, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import {
+  ImagePlus,
+  Loader2,
+  MessageSquare,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth } from '@/hooks/use-auth';
 import {
   BRAND_BUCKET,
   BRAND_LOGO_SIZES,
@@ -18,59 +24,54 @@ import {
   parseBrandAssetPath,
   type BrandDisplayMode,
   type BrandLogoSize,
-} from "@/lib/branding/brand";
+} from '@/lib/branding/brand';
 import {
   deleteAccountMedia,
   uploadAccountMedia,
-} from "@/lib/storage/upload-media";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from '@/lib/storage/upload-media';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
   CardDescription,
-} from "@/components/ui/card";
-import { useTranslations } from "next-intl";
-import { SettingsPanelHead } from "./settings-panel-head";
-import { cn } from "@/lib/utils";
+} from '@/components/ui/card';
+import { useTranslations } from 'next-intl';
+import { SettingsPanelHead } from './settings-panel-head';
+import { cn } from '@/lib/utils';
 
 /**
  * Brand settings — the account's own name, logo, display mode, and logo size.
  */
 export function BrandSettings() {
   const router = useRouter();
-  const {
-    accountId,
-    account,
-    isOwner,
-    profileLoading,
-    refreshProfile,
-  } = useAuth();
-  const t = useTranslations("Settings.brand");
+  const { accountId, account, isOwner, profileLoading, refreshProfile } =
+    useAuth();
+  const t = useTranslations('Settings.brand');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const savedName = account?.brand_name ?? account?.name ?? "";
+  const savedName = account?.brand_name ?? account?.name ?? '';
   const savedLogo = account?.logo_url ?? null;
   const savedDisplayMode: BrandDisplayMode =
-    account?.brand_display_mode === "logo" ||
-    account?.brand_display_mode === "text" ||
-    account?.brand_display_mode === "both"
+    account?.brand_display_mode === 'logo' ||
+    account?.brand_display_mode === 'text' ||
+    account?.brand_display_mode === 'both'
       ? account.brand_display_mode
-      : "both";
+      : 'both';
   const savedLogoSize: BrandLogoSize =
-    account?.brand_logo_size === "sm" ||
-    account?.brand_logo_size === "md" ||
-    account?.brand_logo_size === "lg"
+    account?.brand_logo_size === 'sm' ||
+    account?.brand_logo_size === 'md' ||
+    account?.brand_logo_size === 'lg'
       ? account.brand_logo_size
-      : "sm";
+      : 'sm';
 
-  const [name, setName] = useState("");
-  const [displayMode, setDisplayMode] = useState<BrandDisplayMode>("both");
-  const [logoSize, setLogoSize] = useState<BrandLogoSize>("sm");
+  const [name, setName] = useState('');
+  const [displayMode, setDisplayMode] = useState<BrandDisplayMode>('both');
+  const [logoSize, setLogoSize] = useState<BrandLogoSize>('sm');
   const [pendingLogo, setPendingLogo] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [removeLogo, setRemoveLogo] = useState(false);
@@ -103,15 +104,15 @@ export function BrandSettings() {
 
   function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    e.target.value = "";
+    e.target.value = '';
     if (!file) return;
 
     if (!(LOGO_MIME as readonly string[]).includes(file.type)) {
-      toast.error(t("unsupportedImage"));
+      toast.error(t('unsupportedImage'));
       return;
     }
     if (file.size > MAX_LOGO_BYTES) {
-      toast.error(t("imageTooLarge"));
+      toast.error(t('imageTooLarge'));
       return;
     }
 
@@ -137,7 +138,7 @@ export function BrandSettings() {
       if (pendingLogo) {
         const { publicUrl } = await uploadAccountMedia(
           BRAND_BUCKET,
-          pendingLogo,
+          pendingLogo
         );
         nextLogoUrl = publicUrl;
       } else if (removeLogo) {
@@ -146,11 +147,11 @@ export function BrandSettings() {
 
       const brandName = normalizeBrandName(name);
 
-      const res = await fetch("/api/account/brand", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/account/brand', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: brandName ?? savedName ?? "",
+          name: brandName ?? savedName ?? '',
           logo_url: nextLogoUrl,
           brand_display_mode: displayMode,
           brand_logo_size: logoSize,
@@ -158,7 +159,7 @@ export function BrandSettings() {
       });
 
       if (!res.ok) {
-        toast.error(t("saveFailed"));
+        toast.error(t('saveFailed'));
         setSaving(false);
         return;
       }
@@ -172,10 +173,10 @@ export function BrandSettings() {
 
       await refreshProfile();
       router.refresh();
-      toast.success(t("saveSuccess"));
+      toast.success(t('saveSuccess'));
     } catch (err) {
-      console.error("Brand save error:", err);
-      toast.error(t("saveFailed"));
+      console.error('Brand save error:', err);
+      toast.error(t('saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -183,36 +184,36 @@ export function BrandSettings() {
 
   const previewConfig = BRAND_LOGO_SIZES[logoSize] || BRAND_LOGO_SIZES.sm;
   const previewTitle = name.trim() || DEFAULT_BRAND_TITLE;
-  const showPreviewLogo = displayMode === "logo" || displayMode === "both";
-  const showPreviewText = displayMode === "text" || displayMode === "both";
+  const showPreviewLogo = displayMode === 'logo' || displayMode === 'both';
+  const showPreviewText = displayMode === 'text' || displayMode === 'both';
 
   return (
-    <section className="max-w-2xl animate-in fade-in-50 duration-200">
-      <SettingsPanelHead title={t("title")} description={t("description")} />
+    <section className="animate-in fade-in-50 max-w-2xl duration-200">
+      <SettingsPanelHead title={t('title')} description={t('description')} />
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-foreground">
-            <Sparkles className="size-4 text-primary" />
-            {t("identity")}
+          <CardTitle className="text-foreground flex items-center gap-2">
+            <Sparkles className="text-primary size-4" />
+            {t('identity')}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
-            {t("identityDesc")}
+            {t('identityDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Logo */}
           <div className="grid gap-2">
-            <Label className="text-muted-foreground">{t("logo")}</Label>
+            <Label className="text-muted-foreground">{t('logo')}</Label>
             <div className="flex items-center gap-4">
               {shownLogo ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={shownLogo}
                   alt=""
-                  className="size-12 shrink-0 rounded-lg border border-border object-contain"
+                  className="border-border size-12 shrink-0 rounded-lg border object-contain"
                 />
               ) : (
-                <div className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-dashed border-border text-muted-foreground">
+                <div className="border-border text-muted-foreground flex size-12 shrink-0 items-center justify-center rounded-lg border border-dashed">
                   <ImagePlus className="size-5" />
                 </div>
               )}
@@ -231,7 +232,7 @@ export function BrandSettings() {
                     onClick={() => fileInputRef.current?.click()}
                     disabled={saving}
                   >
-                    {shownLogo ? t("changeLogo") : t("uploadLogo")}
+                    {shownLogo ? t('changeLogo') : t('uploadLogo')}
                   </Button>
                   {shownLogo && (
                     <Button
@@ -242,19 +243,19 @@ export function BrandSettings() {
                       className="text-muted-foreground hover:text-foreground"
                     >
                       <Trash2 className="size-4" />
-                      {t("remove")}
+                      {t('remove')}
                     </Button>
                   )}
                 </div>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">{t("logoHint")}</p>
+            <p className="text-muted-foreground text-xs">{t('logoHint')}</p>
           </div>
 
           {/* Name */}
           <div className="grid gap-2 sm:max-w-sm">
             <Label className="text-muted-foreground" htmlFor="brand-name">
-              {t("nameLabel")}
+              {t('nameLabel')}
             </Label>
             <Input
               id="brand-name"
@@ -262,79 +263,89 @@ export function BrandSettings() {
               onChange={(e) => setName(e.target.value)}
               maxLength={MAX_BRAND_NAME_LEN}
               disabled={!isOwner || profileLoading || saving}
-              placeholder={t("namePlaceholder")}
+              placeholder={t('namePlaceholder')}
             />
-            <p className="text-xs text-muted-foreground">{t("nameDesc")}</p>
+            <p className="text-muted-foreground text-xs">{t('nameDesc')}</p>
           </div>
 
           {/* Display Mode & Logo Size */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
-              <Label className="text-muted-foreground" htmlFor="brand-display-mode">
-                {t("displayMode")}
+              <Label
+                className="text-muted-foreground"
+                htmlFor="brand-display-mode"
+              >
+                {t('displayMode')}
               </Label>
               <select
                 id="brand-display-mode"
                 value={displayMode}
-                onChange={(e) => setDisplayMode(e.target.value as BrandDisplayMode)}
+                onChange={(e) =>
+                  setDisplayMode(e.target.value as BrandDisplayMode)
+                }
                 disabled={!isOwner || profileLoading || saving}
-                className="h-9 w-full rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60"
+                className="border-border bg-muted text-foreground focus:border-primary focus:ring-primary h-9 w-full rounded-lg border px-2.5 text-sm outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <option value="both">{t("displayModeBoth")}</option>
-                <option value="logo">{t("displayModeLogo")}</option>
-                <option value="text">{t("displayModeText")}</option>
+                <option value="both">{t('displayModeBoth')}</option>
+                <option value="logo">{t('displayModeLogo')}</option>
+                <option value="text">{t('displayModeText')}</option>
               </select>
             </div>
 
             <div className="grid gap-2">
-              <Label className="text-muted-foreground" htmlFor="brand-logo-size">
-                {t("logoSize")}
+              <Label
+                className="text-muted-foreground"
+                htmlFor="brand-logo-size"
+              >
+                {t('logoSize')}
               </Label>
               <select
                 id="brand-logo-size"
                 value={logoSize}
                 onChange={(e) => setLogoSize(e.target.value as BrandLogoSize)}
                 disabled={!isOwner || profileLoading || saving}
-                className="h-9 w-full rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60"
+                className="border-border bg-muted text-foreground focus:border-primary focus:ring-primary h-9 w-full rounded-lg border px-2.5 text-sm outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <option value="sm">{t("logoSizeSm")}</option>
-                <option value="md">{t("logoSizeMd")}</option>
-                <option value="lg">{t("logoSizeLg")}</option>
+                <option value="sm">{t('logoSizeSm')}</option>
+                <option value="md">{t('logoSizeMd')}</option>
+                <option value="lg">{t('logoSizeLg')}</option>
               </select>
             </div>
           </div>
 
           {/* Live Preview */}
           <div className="grid gap-2">
-            <Label className="text-muted-foreground">{t("preview")}</Label>
-            <div className="w-60 rounded-xl border border-border bg-card p-2 shadow-sm">
+            <Label className="text-muted-foreground">{t('preview')}</Label>
+            <div className="border-border bg-card w-60 rounded-xl border p-2 shadow-sm">
               <div
                 className={cn(
-                  "flex shrink-0 items-center gap-2 rounded-lg border border-border/50 bg-background px-3 transition-all",
-                  previewConfig.container,
+                  'border-border/50 bg-background flex shrink-0 items-center gap-2 rounded-lg border px-3 transition-all',
+                  previewConfig.container
                 )}
               >
-                {showPreviewLogo && (
-                  shownLogo ? (
+                {showPreviewLogo &&
+                  (shownLogo ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={shownLogo}
                       alt=""
-                      className={cn("shrink-0 rounded-lg object-contain", previewConfig.logo)}
+                      className={cn(
+                        'shrink-0 rounded-lg object-contain',
+                        previewConfig.logo
+                      )}
                     />
                   ) : (
                     <div
                       className={cn(
-                        "flex shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground",
-                        previewConfig.logo,
+                        'bg-primary text-primary-foreground flex shrink-0 items-center justify-center rounded-lg',
+                        previewConfig.logo
                       )}
                     >
                       <MessageSquare className={previewConfig.icon} />
                     </div>
-                  )
-                )}
+                  ))}
                 {showPreviewText && (
-                  <span className="truncate text-sm font-semibold text-foreground">
+                  <span className="text-foreground truncate text-sm font-semibold">
                     {previewTitle}
                   </span>
                 )}
@@ -343,8 +354,8 @@ export function BrandSettings() {
           </div>
 
           {!isOwner && (
-            <p className="text-xs text-muted-foreground">
-              {t("adminOnlyHint")}
+            <p className="text-muted-foreground text-xs">
+              {t('adminOnlyHint')}
             </p>
           )}
 
@@ -357,10 +368,10 @@ export function BrandSettings() {
               {saving ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  {t("saving")}
+                  {t('saving')}
                 </>
               ) : (
-                t("save")
+                t('save')
               )}
             </Button>
           )}

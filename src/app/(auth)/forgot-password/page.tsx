@@ -1,22 +1,22 @@
-"use client";
+'use client';
 
-import { Suspense, useState } from "react";
-import Link from "next/link";
-import { useTranslations } from "next-intl";
-import { authErrorKey } from "@/lib/i18n/errors";
-import { useSearchParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Suspense, useState } from 'react';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { authErrorKey } from '@/lib/i18n/errors';
+import { useSearchParams } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { MessageSquare, CheckCircle, ArrowLeft } from "lucide-react";
+} from '@/components/ui/card';
+import { MessageSquare, CheckCircle, ArrowLeft } from 'lucide-react';
 
 // `useSearchParams` opts the component out of static prerendering
 // unless wrapped in Suspense — same pattern as /login and /signup.
@@ -29,10 +29,10 @@ export default function ForgotPasswordPage() {
 }
 
 function ForgotPasswordPageInner() {
-  const t = useTranslations("ForgotPasswordPage");
-  const tErrors = useTranslations("Ui.errors");
+  const t = useTranslations('ForgotPasswordPage');
+  const tErrors = useTranslations('Ui.errors');
   const searchParams = useSearchParams();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState('');
   // /auth/callback sends users back here with `?error=link_invalid`
   // when their recovery link was missing, expired, or already used —
   // read once via the lazy initializer (not an effect: the value is
@@ -40,9 +40,7 @@ function ForgotPasswordPageInner() {
   // extra render) and it flows through the same error banner the
   // submit handler below uses for a failed send.
   const [error, setError] = useState<string | null>(() =>
-    searchParams.get("error") === "link_invalid"
-      ? tErrors("linkExpired")
-      : null,
+    searchParams.get('error') === 'link_invalid' ? tErrors('linkExpired') : null
   );
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -69,17 +67,17 @@ function ForgotPasswordPageInner() {
 
   if (success) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <Card className="w-full max-w-md border-border bg-card">
+      <div className="bg-background flex min-h-screen items-center justify-center px-4">
+        <Card className="border-border bg-card w-full max-w-md">
           <CardHeader className="items-center text-center">
-            <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-              <CheckCircle className="h-6 w-6 text-primary" />
+            <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
+              <CheckCircle className="text-primary h-6 w-6" />
             </div>
-            <CardTitle level={1} className="text-xl text-foreground">
-              {t("sentTitle")}
+            <CardTitle level={1} className="text-foreground text-xl">
+              {t('sentTitle')}
             </CardTitle>
             <CardDescription className="text-muted-foreground">
-              {t.rich("sentDesc", {
+              {t.rich('sentDesc', {
                 email,
                 bold: (chunks) => (
                   <span className="text-foreground">{chunks}</span>
@@ -91,9 +89,9 @@ function ForgotPasswordPageInner() {
             <Link href="/login">
               <Button
                 variant="outline"
-                className="w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="border-border text-muted-foreground hover:bg-muted hover:text-foreground w-full"
               >
-                {t("backToSignIn")}
+                {t('backToSignIn')}
               </Button>
             </Link>
           </CardContent>
@@ -103,15 +101,17 @@ function ForgotPasswordPageInner() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-md border-border bg-card">
+    <div className="bg-background flex min-h-screen items-center justify-center px-4">
+      <Card className="border-border bg-card w-full max-w-md">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <MessageSquare className="h-6 w-6 text-primary" />
+          <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
+            <MessageSquare className="text-primary h-6 w-6" />
           </div>
-          <CardTitle level={1} className="text-xl text-foreground">{t("title")}</CardTitle>
+          <CardTitle level={1} className="text-foreground text-xl">
+            {t('title')}
+          </CardTitle>
           <CardDescription className="text-muted-foreground">
-            {t("description")}
+            {t('description')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -120,7 +120,7 @@ function ForgotPasswordPageInner() {
               <div
                 id="forgot-error"
                 role="alert"
-                className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+                className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border px-4 py-3 text-sm"
               >
                 {error}
               </div>
@@ -128,15 +128,15 @@ function ForgotPasswordPageInner() {
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="email" className="text-muted-foreground">
-                {t("emailLabel")}
+                {t('emailLabel')}
               </Label>
               <Input
                 id="email"
                 type="email"
                 autoComplete="email"
                 aria-invalid={error ? true : undefined}
-                aria-describedby={error ? "forgot-error" : undefined}
-                placeholder={t("emailPlaceholder")}
+                aria-describedby={error ? 'forgot-error' : undefined}
+                placeholder={t('emailPlaceholder')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -147,18 +147,18 @@ function ForgotPasswordPageInner() {
             <Button
               type="submit"
               disabled={loading}
-              className="mt-2 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 mt-2 h-10 w-full disabled:opacity-50"
             >
-              {loading ? t("sending") : t("sendLink")}
+              {loading ? t('sending') : t('sendLink')}
             </Button>
           </form>
 
           <Link
             href="/login"
-            className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground mt-6 flex items-center justify-center gap-2 text-sm"
           >
             <ArrowLeft className="h-4 w-4" />
-            {t("backToSignIn")}
+            {t('backToSignIn')}
           </Link>
         </CardContent>
       </Card>

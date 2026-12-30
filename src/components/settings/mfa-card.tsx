@@ -67,7 +67,9 @@ export function MfaCard() {
       if (listErr) throw listErr;
 
       for (const factor of data?.totp ?? []) {
-        const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+        const { error } = await supabase.auth.mfa.unenroll({
+          factorId: factor.id,
+        });
         // Desinscribir un factor verificado exige aal2. Quien está aquí
         // ya lo superó al entrar, así que un fallo es real y se dice.
         if (error) throw error;
@@ -85,23 +87,21 @@ export function MfaCard() {
     <>
       <Card className="border-border bg-card">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-foreground">
+          <CardTitle className="text-foreground flex items-center gap-2">
             {enabled ? (
-              <ShieldCheck className="h-4 w-4 text-primary" />
+              <ShieldCheck className="text-primary h-4 w-4" />
             ) : (
-              <ShieldOff className="h-4 w-4 text-muted-foreground" />
+              <ShieldOff className="text-muted-foreground h-4 w-4" />
             )}
             {t('title')}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
-            {enabled
-              ? t('enabledDesc')
-              : t('disabledDesc')}
+            {enabled ? t('enabledDesc') : t('disabledDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {enabled === null ? (
-            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+            <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
           ) : enabled ? (
             <Button
               variant="outline"

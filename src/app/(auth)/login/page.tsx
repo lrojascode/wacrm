@@ -1,26 +1,23 @@
-"use client";
+'use client';
 
-import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import Link from "next/link";
-import { useTranslations } from "next-intl";
-import { authErrorKey } from "@/lib/i18n/errors";
-import { createClient } from "@/lib/supabase/client";
-import {
-  DEFAULT_SIGNED_IN_PATH,
-  sanitizeNextPath,
-} from "@/lib/auth/next-path";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { authErrorKey } from '@/lib/i18n/errors';
+import { createClient } from '@/lib/supabase/client';
+import { DEFAULT_SIGNED_IN_PATH, sanitizeNextPath } from '@/lib/auth/next-path';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { MessageSquare, UsersRound } from "lucide-react";
+} from '@/components/ui/card';
+import { MessageSquare, UsersRound } from 'lucide-react';
 
 // `useSearchParams` opts the component out of static prerendering
 // unless it sits under a Suspense boundary. We split the form into
@@ -40,12 +37,12 @@ function LoginPageInner() {
   // Forwarded from `/join/<token>` when the visitor already has an
   // account. After a successful sign-in we send them to the join
   // page to accept rather than to /dashboard.
-  const inviteToken = searchParams.get("invite");
-  const t = useTranslations("LoginPage");
-  const tErrors = useTranslations("Ui.errors");
+  const inviteToken = searchParams.get('invite');
+  const t = useTranslations('LoginPage');
+  const tErrors = useTranslations('Ui.errors');
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const supabase = createClient();
@@ -80,28 +77,26 @@ function LoginPageInner() {
     // unsafe collapses to the dashboard (see sanitizeNextPath).
     const destination = inviteToken
       ? `/join/${encodeURIComponent(inviteToken)}`
-      : (sanitizeNextPath(searchParams.get("next")) ?? DEFAULT_SIGNED_IN_PATH);
+      : (sanitizeNextPath(searchParams.get('next')) ?? DEFAULT_SIGNED_IN_PATH);
     window.location.href = destination;
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-md border-border bg-card">
+    <div className="bg-background flex min-h-screen items-center justify-center px-4">
+      <Card className="border-border bg-card w-full max-w-md">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+          <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
             {inviteToken ? (
-              <UsersRound className="h-6 w-6 text-primary" />
+              <UsersRound className="text-primary h-6 w-6" />
             ) : (
-              <MessageSquare className="h-6 w-6 text-primary" />
+              <MessageSquare className="text-primary h-6 w-6" />
             )}
           </div>
-          <CardTitle level={1} className="text-xl text-foreground">
+          <CardTitle level={1} className="text-foreground text-xl">
             {inviteToken ? t('titleAccept') : t('titleWelcome')}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
-            {inviteToken
-              ? t('descAccept')
-              : t('descWelcome')}
+            {inviteToken ? t('descAccept') : t('descWelcome')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -110,19 +105,19 @@ function LoginPageInner() {
                 pero no ha verificado su correo (P0-SEC-08). Sin este
                 aviso aterrizaría en el login sin saber por qué le
                 echaron del dashboard. */}
-            {searchParams.get("verify") === "1" && !error && (
+            {searchParams.get('verify') === '1' && !error && (
               <div
                 data-testid="login-verify-notice"
-                className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning"
+                className="border-warning/40 bg-warning/10 text-warning rounded-lg border px-4 py-3 text-sm"
               >
-                {t("verifyEmailNotice")}
+                {t('verifyEmailNotice')}
               </div>
             )}
             {error && (
               <div
                 id="login-error"
                 role="alert"
-                className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+                className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border px-4 py-3 text-sm"
               >
                 {error}
               </div>
@@ -137,7 +132,7 @@ function LoginPageInner() {
                 type="email"
                 autoComplete="email"
                 aria-invalid={error ? true : undefined}
-                aria-describedby={error ? "login-error" : undefined}
+                aria-describedby={error ? 'login-error' : undefined}
                 placeholder={t('emailPlaceholder')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -153,7 +148,7 @@ function LoginPageInner() {
                 </Label>
                 <Link
                   href="/forgot-password"
-                  className="text-sm text-primary hover:underline"
+                  className="text-primary text-sm hover:underline"
                 >
                   {t('forgotPassword')}
                 </Link>
@@ -163,7 +158,7 @@ function LoginPageInner() {
                 type="password"
                 autoComplete="current-password"
                 aria-invalid={error ? true : undefined}
-                aria-describedby={error ? "login-error" : undefined}
+                aria-describedby={error ? 'login-error' : undefined}
                 placeholder={t('passwordPlaceholder')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -175,7 +170,7 @@ function LoginPageInner() {
             <Button
               type="submit"
               disabled={loading}
-              className="mt-2 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 mt-2 h-10 w-full disabled:opacity-50"
             >
               {loading ? t('signingIn') : t('signIn')}
             </Button>
@@ -185,8 +180,8 @@ function LoginPageInner() {
               que enlazar a /signup sería mandar a alguien a una puerta
               cerrada. Se dice la política en su lugar. */}
           {inviteToken ? (
-            <p className="mt-6 text-center text-sm text-muted-foreground">
-              {t('noAccount')}{" "}
+            <p className="text-muted-foreground mt-6 text-center text-sm">
+              {t('noAccount')}{' '}
               <Link
                 href={`/signup?invite=${encodeURIComponent(inviteToken)}`}
                 className="text-primary hover:underline"
@@ -195,7 +190,7 @@ function LoginPageInner() {
               </Link>
             </p>
           ) : (
-            <p className="mt-6 text-center text-sm text-muted-foreground">
+            <p className="text-muted-foreground mt-6 text-center text-sm">
               {t('inviteOnlyNote')}
             </p>
           )}

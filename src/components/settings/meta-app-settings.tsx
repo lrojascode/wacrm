@@ -9,7 +9,13 @@ import { Input } from '@/components/ui/input';
 import { Field } from '@/components/ui/field';
 import { IconButton } from '@/components/ui/icon-button';
 import { statusErrorKey } from '@/lib/i18n/errors';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/card';
 
 interface MetaAppState {
   configured: boolean;
@@ -142,7 +148,7 @@ export function MetaAppSettings() {
           <CardTitle className="text-foreground">{t('title')}</CardTitle>
         </CardHeader>
         <CardContent className="flex items-center justify-center py-8">
-          <Loader2 className="size-5 animate-spin text-primary" />
+          <Loader2 className="text-primary size-5 animate-spin" />
         </CardContent>
       </Card>
     );
@@ -153,10 +159,14 @@ export function MetaAppSettings() {
       <Card>
         <CardHeader>
           <CardTitle className="text-foreground">{t('title')}</CardTitle>
-          <CardDescription className="text-muted-foreground">{t('description')}</CardDescription>
+          <CardDescription className="text-muted-foreground">
+            {t('description')}
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">{t('needsWhatsAppFirst')}</p>
+          <p className="text-muted-foreground text-sm">
+            {t('needsWhatsAppFirst')}
+          </p>
         </CardContent>
       </Card>
     );
@@ -166,10 +176,16 @@ export function MetaAppSettings() {
     <Card>
       <CardHeader>
         <CardTitle className="text-foreground">{t('title')}</CardTitle>
-        <CardDescription className="text-muted-foreground">{t('description')}</CardDescription>
+        <CardDescription className="text-muted-foreground">
+          {t('description')}
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <Field label={t('appId')} hint={t('appIdHint')} labelClassName="text-muted-foreground">
+        <Field
+          label={t('appId')}
+          hint={t('appIdHint')}
+          labelClassName="text-muted-foreground"
+        >
           {(control) => (
             <Input
               {...control}
@@ -181,37 +197,51 @@ export function MetaAppSettings() {
           )}
         </Field>
 
-        <Field label={t('appSecret')} hint={t('appSecretHint')} labelClassName="text-muted-foreground">
+        <Field
+          label={t('appSecret')}
+          hint={t('appSecretHint')}
+          labelClassName="text-muted-foreground"
+        >
           {(control) => (
-          <div className="relative">
-            <Input
-              {...control}
-              type={showSecret ? 'text' : 'password'}
-              placeholder={
-                state.has_app_secret ? t('appSecretPlaceholderSet') : t('appSecretPlaceholderUnset')
-              }
-              value={appSecret}
-              onChange={(e) => {
-                setAppSecret(e.target.value);
-                setSecretEdited(true);
-              }}
-              className="bg-muted border-border text-foreground placeholder:text-muted-foreground pr-10"
-            />
-            <button
-              type="button"
-              onClick={() => setShowSecret(!showSecret)}
-              aria-label={showSecret ? t('hideSecret') : t('showSecret')}
-              aria-pressed={showSecret}
-              className="absolute right-1 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-            >
-              {showSecret ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
-          </div>
+            <div className="relative">
+              <Input
+                {...control}
+                type={showSecret ? 'text' : 'password'}
+                placeholder={
+                  state.has_app_secret
+                    ? t('appSecretPlaceholderSet')
+                    : t('appSecretPlaceholderUnset')
+                }
+                value={appSecret}
+                onChange={(e) => {
+                  setAppSecret(e.target.value);
+                  setSecretEdited(true);
+                }}
+                className="bg-muted border-border text-foreground placeholder:text-muted-foreground pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowSecret(!showSecret)}
+                aria-label={showSecret ? t('hideSecret') : t('showSecret')}
+                aria-pressed={showSecret}
+                className="text-muted-foreground hover:text-foreground absolute top-1/2 right-1 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              >
+                {showSecret ? (
+                  <EyeOff className="size-4" />
+                ) : (
+                  <Eye className="size-4" />
+                )}
+              </button>
+            </div>
           )}
         </Field>
 
         {state.webhook_token && (
-          <Field label={t('webhookUrl')} hint={t('webhookUrlHint')} labelClassName="text-muted-foreground">
+          <Field
+            label={t('webhookUrl')}
+            hint={t('webhookUrlHint')}
+            labelClassName="text-muted-foreground"
+          >
             {(control) => (
               <div className="flex gap-2">
                 <Input
@@ -225,7 +255,7 @@ export function MetaAppSettings() {
                   variant="outline"
                   size="icon"
                   onClick={handleCopyWebhookUrl}
-                  className="shrink-0 border-border text-muted-foreground hover:text-foreground hover:bg-muted"
+                  className="border-border text-muted-foreground hover:text-foreground hover:bg-muted shrink-0"
                 >
                   <Copy className="size-4" />
                 </IconButton>
