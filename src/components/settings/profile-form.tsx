@@ -223,7 +223,7 @@ export function ProfileForm() {
     : '—';
 
   return (
-    <section className="animate-in fade-in-50 max-w-2xl duration-200">
+    <section className="animate-in fade-in-50 max-w-3xl duration-200">
       <SettingsPanelHead title={t('title')} description={t('description')} />
       <form onSubmit={onSubmit} className="space-y-4">
         <Card>

@@ -1207,7 +1207,7 @@ export function MessageComposer({
           <button
             type="button"
             onClick={cancelRecording}
-            className="text-muted-foreground hover:bg-card hover:text-foreground rounded-md px-2 py-1 text-xs pointer-coarse:min-h-11"
+            className="text-muted-foreground hover:bg-card hover:text-foreground rounded-md px-2 py-1 text-xs whitespace-nowrap pointer-coarse:min-h-11"
           >
             {t('cancel')}
           </button>
@@ -1743,7 +1743,7 @@ export function MessageComposer({
           <DialogHeader>
             <DialogTitle>{t('interactiveMessage')}</DialogTitle>
           </DialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto">
+          <div className="max-h-[70svh] overflow-y-auto">
             <InteractiveBuilder
               value={interactivePayload}
               onChange={setInteractivePayload}

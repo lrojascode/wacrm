@@ -204,7 +204,7 @@ function NewBroadcast() {
             <div key={step.key} className="flex flex-1 items-center">
               <div className="flex items-center gap-2">
                 <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition-all ${
+                  className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition ${
                     isCompleted
                       ? 'bg-primary text-primary-foreground'
                       : isActive
@@ -241,7 +241,7 @@ function NewBroadcast() {
       {/* Step Content */}
       <div className="relative min-h-[400px]">
         <div
-          className="transition-all duration-300 ease-in-out"
+          className="transition-opacity duration-300 ease-in-out"
           style={{
             opacity: isProcessing ? 0.6 : 1,
             pointerEvents: isProcessing ? 'none' : 'auto',

@@ -256,7 +256,7 @@ export function PipelineSettings({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-popover border-border max-h-[85vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="bg-popover border-border max-h-[85svh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-popover-foreground">
             {t('managePipeline')}

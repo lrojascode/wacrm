@@ -225,7 +225,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         className={cn(
           // Mobile: fixed drawer that slides in from the left.
           'border-border bg-card fixed inset-y-0 left-0 z-40 flex h-full w-64 flex-col border-r pl-[env(safe-area-inset-left)]',
-          'transition-[transform,visibility] duration-200 ease-out will-change-transform',
+          'transition-[translate,visibility] duration-200 ease-out will-change-[translate] motion-reduce:transition-none',
           // A closed drawer must also leave the tab order and the
           // accessibility tree, not just slide off screen.
           open ? 'translate-x-0' : '-translate-x-full max-lg:invisible',

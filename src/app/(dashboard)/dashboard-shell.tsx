@@ -124,7 +124,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   if (!hasAuthenticated) {
     if (loading) {
       return (
-        <div className="bg-background flex h-screen items-center justify-center">
+        <div className="bg-background flex h-svh items-center justify-center">
           <div className="flex flex-col items-center gap-3">
             <div className="border-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />
             <p className="text-muted-foreground text-sm">{t('loading')}</p>
@@ -161,7 +161,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           'bg-background flex overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:pt-0',
           isInbox
             ? 'fixed inset-x-0 top-[var(--inbox-viewport-top,0px)] h-[var(--inbox-viewport-height,100dvh)] lg:relative lg:top-auto lg:h-dvh'
-            : 'relative h-dvh lg:h-screen'
+            : 'relative h-dvh'
         )}
       >
         {/* Reports this tab's online/away presence once we know a user is

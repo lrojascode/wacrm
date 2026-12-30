@@ -76,7 +76,7 @@ export function ConversationsChart({
               onClick={() => onRangeChange(r as RangeDays)}
               aria-pressed={range === r}
               className={cn(
-                'min-h-6 rounded-md px-2.5 py-1 text-xs font-medium transition-colors pointer-coarse:min-h-11',
+                'min-h-6 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-11',
                 range === r
                   ? 'bg-secondary text-secondary-foreground'
                   : 'text-muted-foreground hover:text-foreground'

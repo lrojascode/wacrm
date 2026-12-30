@@ -49,7 +49,7 @@ export function ActiveCallBar({
   };
 
   return (
-    <div className="bg-success text-success-foreground w-full shadow-md transition-all duration-200">
+    <div className="bg-success text-success-foreground shadow-success/25 w-full shadow-md">
       <div className="mx-auto flex min-h-11 items-center justify-between gap-2 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] text-xs sm:px-6 sm:text-sm">
         {/* Left: Avatar + Name (Click jumps to conversation) */}
         <button
@@ -123,7 +123,7 @@ export function ActiveCallBar({
           <Button
             size="sm"
             onClick={onHangup}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive-hover h-8 px-3 font-medium shadow-sm"
+            className="bg-destructive text-destructive-foreground hover:bg-destructive-hover h-8 px-3 font-medium"
           >
             <PhoneOff className="mr-1 h-3.5 w-3.5" />
             <span>{t('hangup')}</span>

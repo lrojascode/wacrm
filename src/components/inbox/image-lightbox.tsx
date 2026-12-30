@@ -56,7 +56,7 @@ export function ImageLightbox({
         <img
           src={url}
           alt={alt}
-          className="max-h-[85vh] max-w-full rounded-lg object-contain"
+          className="max-h-[85svh] max-w-full rounded-lg object-contain"
         />
         {/* The panel is transparent, so the Dialog's own ghost close
          *  button would sit invisibly over the image corner. These two

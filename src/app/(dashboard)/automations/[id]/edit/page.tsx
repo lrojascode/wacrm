@@ -57,7 +57,7 @@ export default function EditAutomationPage({
 
   if (error) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-3">
+      <div className="flex h-full flex-col items-center justify-center gap-3">
         <p className="text-destructive text-sm">{error}</p>
         <button
           onClick={() => router.push('/automations')}
@@ -71,7 +71,7 @@ export default function EditAutomationPage({
 
   if (!initial) {
     return (
-      <div className="flex h-screen items-center justify-center">
+      <div className="flex h-full items-center justify-center">
         <Loader2 className="text-primary h-6 w-6 animate-spin" />
       </div>
     );

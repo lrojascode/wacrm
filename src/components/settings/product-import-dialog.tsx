@@ -45,7 +45,7 @@ interface Props {
 export function ProductImportDialog({ open, onOpenChange, onDone }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         <ImportBody onClose={() => onOpenChange(false)} onDone={onDone} />
       </DialogContent>
     </Dialog>

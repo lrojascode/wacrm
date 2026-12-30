@@ -60,7 +60,7 @@ interface PeekFail {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-background flex min-h-screen items-center justify-center px-4">
+    <div className="bg-background flex min-h-svh items-center justify-center px-4">
       <Card className="border-border bg-card w-full max-w-md">{children}</Card>
     </div>
   );

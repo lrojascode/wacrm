@@ -21,7 +21,7 @@ export function MessageText({
           piece.match ? (
             <mark
               key={at}
-              className="bg-warning text-warning-foreground rounded-[2px]"
+              className="bg-warning text-warning-foreground -mx-0.5 rounded-[3px] box-decoration-clone px-0.5"
             >
               {piece.text}
             </mark>

@@ -638,7 +638,7 @@ export const ConversationList = memo(function ConversationList({
             )}
             <button
               onClick={clearContactFilters}
-              className="text-muted-foreground hover:text-foreground min-h-6 px-1 text-[11px] pointer-coarse:min-h-11"
+              className="text-muted-foreground hover:text-foreground min-h-6 px-1 text-[11px] whitespace-nowrap pointer-coarse:min-h-11"
             >
               {t('clearAll')}
             </button>

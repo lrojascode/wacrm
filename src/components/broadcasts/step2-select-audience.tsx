@@ -190,7 +190,7 @@ export function Step2SelectAudience({
                         : undefined,
                   })
                 }
-                className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-all ${
+                className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
                   isSelected
                     ? 'border-primary bg-primary/5 ring-primary/30 ring-1'
                     : 'border-border bg-card/50 hover:border-border'
@@ -240,7 +240,7 @@ export function Step2SelectAudience({
                     type="button"
                     aria-pressed={!!isSelected}
                     onClick={() => toggleTag(tag.id)}
-                    className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-all ${
+                    className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition ${
                       isSelected
                         ? 'border-primary/30 bg-primary/10 text-primary'
                         : 'border-border bg-muted text-muted-foreground hover:border-border'
@@ -363,7 +363,7 @@ export function Step2SelectAudience({
                   type="button"
                   aria-pressed={!!isExcluded}
                   onClick={() => toggleExcludeTag(tag.id)}
-                  className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-all ${
+                  className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition ${
                     isExcluded
                       ? 'border-destructive/30 bg-destructive/10 text-destructive'
                       : 'border-border bg-muted text-muted-foreground hover:border-border'

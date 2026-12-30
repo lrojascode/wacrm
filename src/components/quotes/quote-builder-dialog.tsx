@@ -1270,14 +1270,14 @@ export function QuoteBuilderDialog({
           <div
             data-pdf-frame
             className={cn(
-              'bg-muted/40 grid h-[60vh] min-h-72 overflow-hidden rounded-lg border',
+              'bg-muted/40 grid h-[60svh] min-h-72 overflow-hidden rounded-lg border',
               staleFile && 'opacity-50'
             )}
           >
             <PdfPages url={mediaSrc(fileUrl)} />
           </div>
         ) : (
-          <div className="bg-muted/40 max-h-[60vh] overflow-y-auto rounded-lg border">
+          <div className="bg-muted/40 max-h-[60svh] overflow-y-auto rounded-lg border">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={mediaSrc(fileUrl)}

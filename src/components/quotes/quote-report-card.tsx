@@ -88,7 +88,7 @@ export function QuoteReportCard() {
               aria-pressed={days === r.days}
               onClick={() => setDays(r.days)}
               className={cn(
-                'rounded-md border px-2.5 py-1 text-xs font-medium',
+                'rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap',
                 days === r.days
                   ? 'border-primary bg-primary/10 text-foreground'
                   : 'border-border text-muted-foreground hover:text-foreground'

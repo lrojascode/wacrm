@@ -44,7 +44,7 @@ export function IncomingCallOverlay({
   const strokeDashoffset = 125.6 * (1 - Math.min(secondsLeft, 60) / 60);
 
   return (
-    <div className="animate-in fade-in slide-in-from-top-4 fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-50 transition-all duration-300 sm:right-4 sm:left-auto sm:w-96">
+    <div className="animate-in fade-in slide-in-from-top-4 fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-50 duration-300 sm:right-4 sm:left-auto sm:w-96">
       <div className="border-border bg-card relative overflow-hidden rounded-2xl border p-5 shadow-2xl backdrop-blur-md">
         <div className="flex items-start gap-4">
           {/* Pulsing Ring & Circular Countdown Progress Arc */}
@@ -67,7 +67,7 @@ export function IncomingCallOverlay({
                   cx="24"
                   cy="24"
                   r="20"
-                  className="stroke-success transition-all duration-1000 ease-linear"
+                  className="stroke-success transition-[stroke-dashoffset] duration-1000 ease-linear"
                   strokeWidth="3"
                   strokeDasharray="125.6"
                   strokeDashoffset={strokeDashoffset}
@@ -144,7 +144,7 @@ export function IncomingCallOverlay({
             size="sm"
             onClick={() => onAnswer(skipTranscription)}
             disabled={secondsLeft === 0}
-            className="bg-success text-success-foreground hover:bg-success/90 min-h-11 flex-1 shadow-md"
+            className="bg-success text-success-foreground hover:bg-success/90 shadow-success/30 min-h-11 flex-1 shadow-md"
           >
             <Phone className="mr-1.5 h-4 w-4" />
             {t('answer')}

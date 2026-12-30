@@ -139,7 +139,7 @@ export function MobileContactProfile({
             <button
               type="button"
               onClick={onMessage}
-              className="bg-primary text-primary-foreground mt-3 min-h-11 rounded-lg px-4 text-[13px] font-semibold"
+              className="bg-primary text-primary-foreground mt-3 min-h-11 rounded-lg px-4 text-[13px] font-semibold whitespace-nowrap"
             >
               {t('sendMessage')}
             </button>

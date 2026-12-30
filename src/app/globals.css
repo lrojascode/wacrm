@@ -439,6 +439,17 @@ html[data-mode='light'][data-theme='rose'] {
   animation: motion-ping 1s cubic-bezier(0, 0, 0.2, 1) 4 forwards;
 }
 @media (prefers-reduced-motion: reduce) {
+  /* Dialogs, menus and panels still fade, but do not slide or grow. */
+  *,
+  ::before,
+  ::after {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+  }
   .motion-forward,
   .motion-back,
   .motion-message,
