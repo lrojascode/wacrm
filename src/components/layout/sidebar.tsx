@@ -332,7 +332,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                     <item.icon className="h-4 w-4" />
                     <span className="flex-1">{t(SECTIONS[item.id].label)}</span>
                     {item.beta && (
-                      <span className="border-warning/40 bg-warning/10 text-warning rounded-full border px-1.5 py-0.5 text-[9px] font-semibold tracking-wider uppercase">
+                      <span className="border-warning/40 bg-warning/10 text-warning rounded-full border px-1.5 py-0.5 text-[11px] font-semibold tracking-wider uppercase">
                         {t('beta')}
                       </span>
                     )}
@@ -354,7 +354,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                         aria-label={t('unreadNotifications', {
                           count: unreadNotifications,
                         })}
-                        className="bg-primary text-primary-foreground flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-semibold"
+                        className="bg-primary text-primary-foreground flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold"
                       >
                         {unreadNotifications > 9 ? '9+' : unreadNotifications}
                       </span>
@@ -423,7 +423,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                     return (
                       <span
                         className={cn(
-                          'inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium tracking-wider uppercase',
+                          'inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-medium tracking-wider uppercase',
                           // Push right only when there's a name to sit
                           // beside; alone it would float against the
                           // edge with an unexplained gap to its left.

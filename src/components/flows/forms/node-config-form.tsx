@@ -1035,12 +1035,12 @@ function SendMediaForm({
         </span>
         {cfg.media_url ? (
           <div className="border-border bg-muted flex items-center gap-2 rounded-md border px-3 py-2 text-xs">
-            <Paperclip className="h-3.5 w-3.5 shrink-0 text-cyan-700 dark:text-cyan-300" />
+            <Paperclip className="text-cat-cyan h-3.5 w-3.5 shrink-0" />
             <a
               href={mediaSrc(cfg.media_url)}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-foreground min-w-0 flex-1 truncate hover:text-cyan-700 dark:hover:text-cyan-300"
+              className="text-foreground hover:text-cat-cyan min-w-0 flex-1 truncate"
               title={displayName || cfg.media_url}
             >
               {displayName || cfg.media_url}

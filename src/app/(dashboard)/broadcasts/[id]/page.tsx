@@ -277,13 +277,13 @@ export default function BroadcastDetailPage() {
     {
       label: t('stats.delivered'),
       value: broadcast.delivered_count,
-      color: 'bg-teal-500',
+      color: 'bg-cat-teal',
     },
     { label: t('stats.read'), value: broadcast.read_count, color: 'bg-info' },
     {
       label: t('stats.replied'),
       value: broadcast.replied_count,
-      color: 'bg-indigo-500',
+      color: 'bg-cat-indigo',
     },
   ];
 
@@ -398,7 +398,7 @@ export default function BroadcastDetailPage() {
           value={broadcast.delivered_count}
           total={broadcast.total_recipients}
           icon={<CheckCheck className="h-4 w-4" />}
-          color="bg-teal-500/10 text-teal-700 dark:text-teal-300"
+          color="bg-cat-teal/10 text-cat-teal"
         />
         <StatCard
           label={t('stats.read')}
@@ -412,7 +412,7 @@ export default function BroadcastDetailPage() {
           value={broadcast.replied_count}
           total={broadcast.total_recipients}
           icon={<MessageCircle className="h-4 w-4" />}
-          color="bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+          color="bg-cat-indigo/10 text-cat-indigo"
         />
         <StatCard
           label={t('stats.failed')}

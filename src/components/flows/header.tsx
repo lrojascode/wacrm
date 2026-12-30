@@ -95,7 +95,7 @@ export function EditorHeader() {
         <StatusChip status={state.status} />
         {dirty && (
           <span
-            className="text-warning inline-flex shrink-0 items-center gap-1.5 text-[10px] font-medium tracking-wide uppercase"
+            className="text-warning inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium tracking-wide uppercase"
             title={t('editedHint')}
           >
             <span aria-hidden className="bg-warning h-1.5 w-1.5 rounded-full" />

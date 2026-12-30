@@ -7,10 +7,10 @@ import { compile } from 'tailwindcss';
 import { describe, expect, it } from 'vitest';
 import { THEMES, THEME_IDS, MODES } from '@/lib/themes';
 
-const css = readFileSync(
-  join(process.cwd(), 'src/app/globals.css'),
-  'utf8'
-).replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  // Prettier escribe comillas simples; aquí se buscan dobles.
+  .replaceAll("'", '"');
 
 type Tokens = Record<string, string>;
 type Rgb = [number, number, number];
@@ -162,6 +162,30 @@ describe.each(combinations)(
           );
         }
       }
+      // Clases de cosas: el mismo valor es el texto y su tinte.
+      for (const name of [
+        'purple',
+        'indigo',
+        'teal',
+        'cyan',
+        'fuchsia',
+        'pink',
+      ]) {
+        const cat = get(`--cat-${name}`);
+        for (const surface of [
+          '--background',
+          '--card',
+          '--popover',
+          '--muted',
+        ]) {
+          need(
+            4.5,
+            `cat-${name} sobre su tinte en ${surface}`,
+            cat,
+            over(cat, 0.1, get(surface))
+          );
+        }
+      }
       // Estados neutros: texto secundario sobre su propio tinte.
       for (const surface of ['--background', '--card', '--popover']) {
         need(
@@ -265,17 +289,20 @@ it('las clases de Tailwind usan el token que toca', async () => {
   );
 });
 
-it('los componentes base y la estructura no usan la paleta directa', () => {
+it('ninguna pantalla usa la paleta directa', () => {
   const palette =
-    /\b(?:bg|text|border|ring|fill|stroke)-(?:red|amber|yellow|orange|green|emerald|blue|sky|slate|gray|zinc)-\d{2,3}\b/;
-  const own = ['ui', 'layout'].flatMap((folder) => {
-    const path = join(process.cwd(), 'src/components', folder);
-    return readdirSync(path)
-      .filter((file) => /^[^.]+\.tsx$/.test(file))
-      .map((file) => join(path, file));
-  });
+    /\b(?:bg|text|border|ring|fill|stroke)-(?:red|amber|yellow|orange|lime|green|emerald|teal|cyan|blue|sky|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc)-\d{2,3}\b/;
+  const root = join(process.cwd(), 'src');
+  const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
+    // chart-colors.ts es de Tremor: se guarda como lo publican.
+    .filter(
+      (file) =>
+        /\.tsx?$/.test(file) &&
+        !file.includes('.test.') &&
+        !file.endsWith('chart-colors.ts')
+    );
   expect(
-    own.filter((file) => palette.test(readFileSync(file, 'utf8')))
+    files.filter((file) => palette.test(readFileSync(join(root, file), 'utf8')))
   ).toEqual([]);
 });
 

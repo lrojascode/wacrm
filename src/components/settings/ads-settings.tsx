@@ -239,7 +239,7 @@ export function AdsSettings() {
                           variant={
                             a.status === 'connected' ? 'default' : 'destructive'
                           }
-                          className="shrink-0 text-[10px]"
+                          className="shrink-0 text-[11px]"
                         >
                           {t(`status.${a.status}`)}
                         </Badge>

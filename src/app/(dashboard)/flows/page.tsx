@@ -219,7 +219,7 @@ export default function FlowsPage() {
             <h1 className="text-foreground text-2xl font-semibold">
               {t('title')}
             </h1>
-            <span className="border-warning/40 bg-warning/10 text-warning inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase">
+            <span className="border-warning/40 bg-warning/10 text-warning inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase">
               {t('beta')}
             </span>
           </div>
@@ -422,7 +422,7 @@ function FlowCard({
         <Badge
           variant="outline"
           className={cn(
-            'shrink-0 gap-1 text-[10px]',
+            'shrink-0 gap-1 text-[11px]',
             STATUS_COLORS[flow.status]
           )}
         >

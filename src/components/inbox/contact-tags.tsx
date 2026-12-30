@@ -78,7 +78,7 @@ export function ContactTags({
           shown.map((tag) => (
             <span
               key={tag.id}
-              className="max-w-full rounded-full px-2 py-0.5 text-[10px] font-medium wrap-anywhere"
+              className="max-w-full rounded-full px-2 py-0.5 text-[11px] font-medium wrap-anywhere"
               style={tagStyle(tag.color)}
             >
               {tag.name}

@@ -99,7 +99,7 @@ export function IssueLine({
       <CircleAlert className={cn('mt-0.5 h-3 w-3 shrink-0', iconTone)} />
       <span className="min-w-0 flex-1">
         {issue.node_key && (
-          <code className="bg-muted text-muted-foreground mr-1 rounded px-1 py-0.5 text-[10px]">
+          <code className="bg-muted text-muted-foreground mr-1 rounded px-1 py-0.5 text-[11px]">
             {issue.node_key}
           </code>
         )}

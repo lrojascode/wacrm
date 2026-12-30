@@ -420,7 +420,7 @@ export function MembersTab() {
                           {member.full_name || t('unnamed')}
                         </span>
                         {isSelf && (
-                          <Badge className="bg-muted text-muted-foreground border-border text-[10px] tracking-wide uppercase">
+                          <Badge className="bg-muted text-muted-foreground border-border text-[11px] tracking-wide uppercase">
                             {t('you')}
                           </Badge>
                         )}

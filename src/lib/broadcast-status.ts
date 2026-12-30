@@ -7,7 +7,7 @@
  *
  * Badge shape: bg-x/10 + text-x + border-x/20 with semantic tokens, so
  * each label reaches 4.5:1 in both modes and the five accents. «Replied»
- * has no token of its own: it names a shade per mode.
+ * uses one of the category colors.
  */
 
 import type { BroadcastStatus, RecipientStatus } from '@/types';
@@ -67,8 +67,7 @@ export const recipientStatusConfig: Record<RecipientStatus, StatusDisplay> = {
   },
   replied: {
     label: 'replied',
-    classes:
-      'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20',
+    classes: 'bg-cat-purple/10 text-cat-purple border-cat-purple/20',
   },
   failed: {
     label: 'failed',

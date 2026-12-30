@@ -158,6 +158,10 @@ it('the state and the open chat do not depend on colour (A11Y-006)', () => {
   expect(
     within(open).getByRole('img', { name: 'Abierta' })
   ).toBeInTheDocument();
+  const pending = document.querySelector<HTMLElement>(
+    'button[data-conversation-id="En espera"]'
+  )!;
+  expect(within(pending).getByText('Pendiente')).toBeVisible();
 });
 
 it('tells apart opening with the keyboard, to take the focus along', () => {

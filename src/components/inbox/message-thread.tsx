@@ -1285,7 +1285,7 @@ export function MessageThread({
       <div key={group.day} className={cn(group.notesOnly && 'lg:hidden')}>
         {/* Date separator */}
         <div className="mb-4 flex items-center justify-center">
-          <span className="bg-muted text-muted-foreground rounded-full px-3 py-1 text-[10px] font-medium">
+          <span className="bg-muted text-muted-foreground rounded-full px-3 py-1 text-[11px] font-medium">
             {formatDateSeparator(group.date, t, format)}
           </span>
         </div>
@@ -1467,7 +1467,7 @@ export function MessageThread({
                 <p className="text-muted-foreground truncate text-xs max-lg:hidden">
                   {noPhone ? t('noPhone') : (contact?.phone ?? '\u00a0')}
                 </p>
-                <p className="text-muted-foreground short:landscape:hidden flex items-center gap-1 text-[10px] lg:hidden">
+                <p className="text-muted-foreground short:landscape:hidden flex items-center gap-1 text-[11px] lg:hidden">
                   {noPhone ? (
                     t('noPhone')
                   ) : (
@@ -1871,7 +1871,7 @@ export function MessageThread({
               </div>
             ) : (
               conversation.created_at && (
-                <p className="text-muted-foreground text-center text-[10.5px] lg:hidden">
+                <p className="text-muted-foreground text-center text-[11px] lg:hidden">
                   {mobile('conversationStarted', {
                     date: format.dateTime(new Date(conversation.created_at), {
                       dateStyle: 'medium',
@@ -2170,12 +2170,12 @@ const MessageRow = memo(function MessageRow({
         contact={contact}
         name={author}
         channel={false}
-        className="size-6 text-[9px]"
+        className="size-6 text-[10px]"
       />
     ) : (
       <span
         aria-hidden
-        className="bg-primary-soft text-primary grid size-6 shrink-0 place-items-center rounded-full text-[9px] font-bold"
+        className="bg-primary-soft text-primary grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-bold"
       >
         {message.sender_type === 'bot' || message.ai_generated ? (
           <Bot className="size-4" />
@@ -2258,7 +2258,7 @@ function InlineNote({
       <p className="break-words whitespace-pre-wrap">
         <NoteText text={note.note_text} names={names} meId={meId} />
       </p>
-      <p className="text-muted-foreground mt-1 flex items-center justify-end gap-1 text-[10px]">
+      <p className="text-muted-foreground mt-1 flex items-center justify-end gap-1 text-[11px]">
         <StickyNote className="size-3" /> {t('internalNote')} ·{' '}
         {format.dateTime(new Date(note.created_at), CLOCK)}
       </p>

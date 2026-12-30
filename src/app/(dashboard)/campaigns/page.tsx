@@ -306,7 +306,7 @@ function CampaignsContent() {
                               ? 'default'
                               : 'secondary'
                           }
-                          className="text-[10px]"
+                          className="text-[11px]"
                         >
                           {t.has(`status.${c.effectiveStatus}`)
                             ? t(`status.${c.effectiveStatus}`)

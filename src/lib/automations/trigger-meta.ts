@@ -32,13 +32,11 @@ const TRIGGER_META: Record<AutomationTriggerType, TriggerMeta> = {
   },
   first_inbound_message: {
     labelKey: 'first_inbound_message',
-    pillClass:
-      'border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300',
+    pillClass: 'border-cat-teal/30 bg-cat-teal/10 text-cat-teal',
   },
   keyword_match: {
     labelKey: 'keyword_match',
-    pillClass:
-      'border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-300',
+    pillClass: 'border-cat-purple/30 bg-cat-purple/10 text-cat-purple',
   },
   new_contact_created: {
     labelKey: 'new_contact_created',
@@ -46,8 +44,7 @@ const TRIGGER_META: Record<AutomationTriggerType, TriggerMeta> = {
   },
   conversation_assigned: {
     labelKey: 'conversation_assigned',
-    pillClass:
-      'border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
+    pillClass: 'border-cat-cyan/30 bg-cat-cyan/10 text-cat-cyan',
   },
   tag_added: {
     labelKey: 'tag_added',
@@ -59,8 +56,7 @@ const TRIGGER_META: Record<AutomationTriggerType, TriggerMeta> = {
   },
   interactive_reply: {
     labelKey: 'interactive_reply',
-    pillClass:
-      'border-pink-500/30 bg-pink-500/10 text-pink-700 dark:text-pink-300',
+    pillClass: 'border-cat-pink/30 bg-cat-pink/10 text-cat-pink',
   },
 };
 

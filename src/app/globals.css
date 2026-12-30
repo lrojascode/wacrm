@@ -56,6 +56,12 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-cat-purple: var(--cat-purple);
+  --color-cat-indigo: var(--cat-indigo);
+  --color-cat-teal: var(--cat-teal);
+  --color-cat-cyan: var(--cat-cyan);
+  --color-cat-fuchsia: var(--cat-fuchsia);
+  --color-cat-pink: var(--cat-pink);
   /* Switches and checkboxes: `control` when off, `control-on` when on. */
   --color-control: var(--control-border);
   --color-control-on: var(--control-on);
@@ -144,6 +150,14 @@ html[data-mode='dark'] {
   --info: oklch(0.68 0.16 255);
   --info-foreground: oklch(0.18 0.03 255);
   --info-text: oklch(0.74 0.14 255);
+  /* Kinds of a thing (template categories, triggers, flow steps): they tell
+   * one from another and mean nothing else. Text, tint and fill in one value. */
+  --cat-purple: oklch(0.8 0.13 305);
+  --cat-indigo: oklch(0.8 0.12 277);
+  --cat-teal: oklch(0.8 0.1 185);
+  --cat-cyan: oklch(0.8 0.1 220);
+  --cat-fuchsia: oklch(0.8 0.14 325);
+  --cat-pink: oklch(0.8 0.13 355);
   --border: oklch(0.28 0.01 260);
   --input: oklch(0.28 0.01 260);
   --control-border: oklch(0.52 0.01 260);
@@ -187,6 +201,12 @@ html[data-mode='light'] {
   --info: oklch(0.53 0.2 260);
   --info-foreground: oklch(1 0 0);
   --info-text: oklch(0.465 0.155 255);
+  --cat-purple: oklch(0.46 0.15 305);
+  --cat-indigo: oklch(0.46 0.17 277);
+  --cat-teal: oklch(0.46 0.085 185);
+  --cat-cyan: oklch(0.46 0.09 220);
+  --cat-fuchsia: oklch(0.46 0.16 325);
+  --cat-pink: oklch(0.46 0.15 355);
   --border: oklch(0.922 0.004 260);
   --input: oklch(0.922 0.004 260);
   --control-border: oklch(0.635 0.01 260);

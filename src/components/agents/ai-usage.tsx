@@ -182,7 +182,7 @@ export function AiUsageCard() {
                 data={chartData}
                 index="day"
                 categories={[t('tokensSeries')]}
-                colors={['violet']}
+                colors={['primary']}
                 valueFormatter={(v) => formatCompactNumber(v)}
                 showLegend={false}
                 yAxisWidth={48}

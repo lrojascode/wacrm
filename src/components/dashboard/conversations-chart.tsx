@@ -9,6 +9,10 @@ import { cn } from '@/lib/utils';
 
 type RangeDays = 7 | 30 | 90;
 
+/** The accent of the account and a neutral: they differ with any accent. */
+const OUTGOING = 'var(--primary)';
+const INCOMING = 'var(--muted-foreground)';
+
 interface ConversationsChartProps {
   /** Per-range data, so switching tabs never re-fetches. */
   series: Record<RangeDays, ConversationsSeriesPoint[] | null>;
@@ -101,8 +105,8 @@ export function ConversationsChart({
       </div>
 
       <footer className="border-border text-muted-foreground flex items-center gap-4 border-t px-5 py-3 text-xs">
-        <LegendDot color="#3b82f6" label={t('incoming')} />
-        <LegendDot color="#7c3aed" label={t('outgoing')} />
+        <LegendDot color={INCOMING} label={t('incoming')} />
+        <LegendDot color={OUTGOING} label={t('outgoing')} />
       </footer>
     </section>
   );
@@ -245,7 +249,7 @@ function LineSvg({
                 y={y}
                 textAnchor="end"
                 dominantBaseline="middle"
-                className="fill-muted-foreground text-[10px]"
+                className="fill-muted-foreground text-[11px]"
               >
                 {t}
               </text>
@@ -261,27 +265,27 @@ function LineSvg({
               x={xFor(i)}
               y={VB_H - 8}
               textAnchor="middle"
-              className="fill-muted-foreground text-[10px]"
+              className="fill-muted-foreground text-[11px]"
             >
               {formatMonthDay(dayFromKey(p.day), locale)}
             </text>
           ) : null
         )}
 
-        {/* Outgoing polyline (violet) */}
+        {/* Outgoing polyline */}
         <path
           d={outgoingPath}
           fill="none"
-          stroke="#7c3aed"
+          stroke={OUTGOING}
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        {/* Incoming polyline (blue) */}
+        {/* Incoming polyline */}
         <path
           d={incomingPath}
           fill="none"
-          stroke="#3b82f6"
+          stroke={INCOMING}
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -302,13 +306,13 @@ function LineSvg({
               cx={hoverX}
               cy={yFor(data[hover.idx].incoming)}
               r={3.5}
-              fill="#3b82f6"
+              fill={INCOMING}
             />
             <circle
               cx={hoverX}
               cy={yFor(data[hover.idx].outgoing)}
               r={3.5}
-              fill="#7c3aed"
+              fill={OUTGOING}
             />
           </g>
         )}
@@ -327,8 +331,8 @@ function LineSvg({
             {longDayLabel(hovered.day, locale)}
           </div>
           <div className="mt-1 flex flex-col gap-0.5">
-            <span className="text-info flex items-center gap-1.5">
-              <span className="bg-info inline-block h-1.5 w-1.5 rounded-full" />
+            <span className="text-popover-foreground flex items-center gap-1.5">
+              <span className="bg-muted-foreground inline-block h-1.5 w-1.5 rounded-full" />
               {t('tooltipIncoming', { count: hovered.incoming })}
             </span>
             <span className="text-primary flex items-center gap-1.5">

@@ -283,7 +283,7 @@ function ButtonsEditor({
             />
             <span
               aria-hidden
-              className="text-muted-foreground w-10 shrink-0 text-right text-[10px]"
+              className="text-muted-foreground w-10 shrink-0 text-right text-[11px]"
             >
               {b.title.length}/{INTERACTIVE_LIMITS.buttonTitleMaxLength}
             </span>
@@ -464,7 +464,7 @@ function ListEditor({
                   />
                   <span
                     aria-hidden
-                    className="text-muted-foreground w-10 shrink-0 text-right text-[10px]"
+                    className="text-muted-foreground w-10 shrink-0 text-right text-[11px]"
                   >
                     {row.title.length}/
                     {INTERACTIVE_LIMITS.listRowTitleMaxLength}
@@ -566,7 +566,7 @@ function Field({
           {label}
         </label>
         {counter && (
-          <span aria-hidden className="text-muted-foreground text-[10px]">
+          <span aria-hidden className="text-muted-foreground text-[11px]">
             {counter}
           </span>
         )}

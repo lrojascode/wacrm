@@ -341,7 +341,7 @@ function MessageContent({
     case 'template':
       return (
         <div>
-          <span className="bg-primary/20 text-primary mb-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium">
+          <span className="bg-primary/20 text-primary mb-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium">
             <LayoutTemplate className="h-3 w-3" />
             {t('template')}
           </span>
@@ -383,7 +383,7 @@ function MessageContent({
       if (message.sender_type === 'customer') {
         return (
           <div className="flex flex-col gap-0.5">
-            <span className="text-muted-foreground inline-flex items-center gap-1 text-[10px] font-medium tracking-wide uppercase">
+            <span className="text-muted-foreground inline-flex items-center gap-1 text-[11px] font-medium tracking-wide uppercase">
               <CornerDownLeft className="h-3 w-3" />
               {t('buttonReply')}
             </span>
@@ -493,7 +493,7 @@ export function MessageBubble({
                   : t('callFailed')}
           </span>
 
-          <span className="text-[10px]">{time}</span>
+          <span className="text-[11px]">{time}</span>
 
           {isMissed && (
             <button
@@ -558,7 +558,7 @@ export function MessageBubble({
           {message.away_notice && (
             <span
               title={t('awayBadgeTitle')}
-              className="text-primary-foreground max-lg:text-primary inline-flex items-center gap-0.5 text-[9px] font-semibold"
+              className="text-primary-foreground max-lg:text-primary inline-flex items-center gap-0.5 text-[11px] font-semibold"
             >
               <Moon aria-hidden className="size-2.5" />
               {t('awayBadge')}
@@ -566,7 +566,7 @@ export function MessageBubble({
           )}
           {message.ai_generated && (
             <span
-              className="text-primary-foreground max-lg:text-primary inline-flex items-center gap-0.5 rounded-full border border-current px-1.5 py-px text-[9px] leading-none font-semibold tracking-wide uppercase max-lg:border-0 max-lg:px-0 max-lg:text-[10px]"
+              className="text-primary-foreground max-lg:text-primary inline-flex items-center gap-0.5 rounded-full border border-current px-1.5 py-px text-[11px] leading-none font-semibold tracking-wide uppercase max-lg:border-0 max-lg:px-0 max-lg:text-[11px]"
               title={t('aiBadgeTitle')}
             >
               <Sparkles className="h-2.5 w-2.5" />
@@ -575,7 +575,7 @@ export function MessageBubble({
           )}
           <span
             className={cn(
-              'text-[10px]',
+              'text-[11px]',
               // Outbound bubbles sit on the primary fill, so the
               // timestamp must read against that (not the neutral
               // foreground) — otherwise it goes low-contrast in light

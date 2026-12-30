@@ -47,7 +47,7 @@ function Card({
         className
       )}
     >
-      <div className="text-muted-foreground flex items-center gap-1.5 text-[10px] font-medium tracking-wider uppercase">
+      <div className="text-muted-foreground flex items-center gap-1.5 text-[11px] font-medium tracking-wider uppercase">
         <span>{label}</span>
         <Tooltip>
           <TooltipTrigger

@@ -455,7 +455,7 @@ function ContactsContent() {
               <Filter className="size-4" />
               {t('filterByTags')}
               {selectedTagIds.length > 0 && (
-                <span className="bg-primary text-primary-foreground ml-1 inline-flex items-center justify-center rounded-full px-1.5 text-[10px] font-semibold">
+                <span className="bg-primary text-primary-foreground ml-1 inline-flex items-center justify-center rounded-full px-1.5 text-[11px] font-semibold">
                   {selectedTagIds.length}
                 </span>
               )}
@@ -764,7 +764,7 @@ function ContactsContent() {
                             tags.slice(0, 3).map((tag) => (
                               <span
                                 key={tag.id}
-                                className="inline-block max-w-32 truncate rounded-full px-2 py-0.5 text-[10px] font-medium"
+                                className="inline-block max-w-32 truncate rounded-full px-2 py-0.5 text-[11px] font-medium"
                                 style={tagStyle(tag.color)}
                               >
                                 {tag.name}
@@ -776,7 +776,7 @@ function ContactsContent() {
                             </span>
                           )}
                           {tags.length > 3 && (
-                            <span className="text-muted-foreground text-[10px]">
+                            <span className="text-muted-foreground text-[11px]">
                               +{tags.length - 3}
                             </span>
                           )}

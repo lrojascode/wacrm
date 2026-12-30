@@ -5,7 +5,10 @@ import type { Deal, PipelineStage } from '@/types';
 import { Calendar, Check, X } from 'lucide-react';
 import { formatCurrency } from '@/lib/currency';
 import { initials } from '@/lib/initials';
-import { useLocale, useTranslations } from 'next-intl';
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/time-zone';
+import { todayIn } from '@/lib/quotes/status';
+import { cn } from '@/lib/utils';
+import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 
 interface DealCardProps {
   deal: Deal;
@@ -33,6 +36,11 @@ export function DealCard({
 }: DealCardProps) {
   const t = useTranslations('Pipelines.card');
   const locale = useLocale();
+  const today = todayIn(useTimeZone() ?? DEFAULT_TIME_ZONE);
+  const overdue =
+    (deal.status ?? 'open') === 'open' &&
+    !!deal.expected_close_date &&
+    deal.expected_close_date.slice(0, 10) < today;
   const contactLabel =
     deal.contact?.name ||
     deal.contact?.phone ||
@@ -70,13 +78,13 @@ export function DealCard({
           </button>
         </h4>
         {deal.status === 'won' && (
-          <span className="bg-primary/15 text-primary inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold">
+          <span className="bg-primary/15 text-primary inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold">
             <Check className="h-3 w-3" />
             {t('won')}
           </span>
         )}
         {deal.status === 'lost' && (
-          <span className="bg-destructive/15 text-destructive inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold">
+          <span className="bg-destructive/15 text-destructive inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold">
             <X className="h-3 w-3" />
             {t('lost')}
           </span>
@@ -102,9 +110,18 @@ export function DealCard({
           {formatCurrency(deal.value, deal.currency)}
         </span>
         {deal.expected_close_date && (
-          <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
-            <Calendar className="h-3 w-3" />
-            {formatDay(deal.expected_close_date, locale)}
+          <span
+            className={cn(
+              'flex items-center gap-1 text-[11px]',
+              overdue ? 'text-destructive font-medium' : 'text-muted-foreground'
+            )}
+          >
+            <Calendar aria-hidden className="h-3 w-3" />
+            {overdue
+              ? t('overdue', {
+                  date: formatDay(deal.expected_close_date, locale),
+                })
+              : formatDay(deal.expected_close_date, locale)}
           </span>
         )}
       </div>

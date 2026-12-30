@@ -273,7 +273,7 @@ function RunCard({
               )}
             </Badge>
             {run.status === 'active' && run.current_node_key && (
-              <code className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[10px]">
+              <code className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[11px]">
                 {t('atNode', { node: run.current_node_key })}
               </code>
             )}
@@ -343,22 +343,22 @@ function EventLine({ ev, label }: { ev: EventRow; label: string }) {
   const cls = EVENT_COLOR[ev.event_type] ?? 'text-muted-foreground';
   return (
     <div className="flex items-start gap-2 rounded-md px-2 py-1 text-xs">
-      <span className="text-muted-foreground w-32 shrink-0 text-[10px]">
+      <span className="text-muted-foreground w-32 shrink-0 text-[11px]">
         {format.dateTime(new Date(ev.created_at), {
           ...CLOCK,
           second: '2-digit',
         })}
       </span>
-      <span className={cn('w-32 shrink-0 font-mono text-[10px]', cls)}>
+      <span className={cn('w-32 shrink-0 font-mono text-[11px]', cls)}>
         {label}
       </span>
       {ev.node_key && (
-        <code className="bg-muted text-muted-foreground shrink-0 rounded px-1 py-0.5 text-[10px]">
+        <code className="bg-muted text-muted-foreground shrink-0 rounded px-1 py-0.5 text-[11px]">
           {ev.node_key}
         </code>
       )}
       {Object.keys(ev.payload).length > 0 && (
-        <span className="text-muted-foreground min-w-0 truncate text-[10px]">
+        <span className="text-muted-foreground min-w-0 truncate text-[11px]">
           {summarizePayload(ev.payload)}
         </span>
       )}

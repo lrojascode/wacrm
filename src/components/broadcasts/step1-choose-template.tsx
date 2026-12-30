@@ -8,8 +8,7 @@ import { Loader2, FileText, ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 const categoryColors: Record<string, string> = {
-  Marketing:
-    'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20',
+  Marketing: 'bg-cat-purple/10 text-cat-purple border-cat-purple/20',
   Utility: 'bg-info/10 text-info border-info/20',
   Authentication: 'bg-warning/10 text-warning border-warning/20',
 };
@@ -121,7 +120,7 @@ export function Step1ChooseTemplate({
                     {template.name}
                   </h3>
                   <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${catColor}`}
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${catColor}`}
                   >
                     {template.category}
                   </span>
@@ -129,7 +128,7 @@ export function Step1ChooseTemplate({
                 <p className="text-muted-foreground line-clamp-3 text-xs">
                   {template.body_text}
                 </p>
-                <div className="text-muted-foreground flex items-center gap-2 text-[10px]">
+                <div className="text-muted-foreground flex items-center gap-2 text-[11px]">
                   <span>{template.language ?? 'en_US'}</span>
                   {/* Status is omitted on purpose — every template
                       shown here is already filtered to APPROVED,
