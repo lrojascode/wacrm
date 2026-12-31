@@ -10,7 +10,13 @@
 // that backwards is how a flaky network turns into "the app logged me
 // out and lost my work".
 
-import { act, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/diagnostics/auth-trace', () => ({
@@ -48,9 +54,12 @@ vi.mock('@/lib/supabase/client', () => ({
 const { AuthProvider, useAuth } = await import('./use-auth');
 
 function Probe() {
-  const { user, loading, loadFailed } = useAuth();
+  const { user, loading, loadFailed, signOut } = useAuth();
   return (
     <div>
+      <button type="button" onClick={() => void signOut()}>
+        salir
+      </button>
       <span data-testid="user">{user ? user.id : 'none'}</span>
       <span data-testid="loading">{String(loading)}</span>
       <span data-testid="failed">{String(loadFailed)}</span>
@@ -271,5 +280,21 @@ describe('AuthProvider — cuando Supabase no contesta al entrar', () => {
     });
     abrir();
     await waitFor(() => expect(fallo()).toBe('true'));
+  });
+});
+
+describe('AuthProvider — cerrar sesión', () => {
+  it('cierra solo la sesión de este dispositivo', async () => {
+    signOut.mockResolvedValue({ error: null });
+    // jsdom no navega.
+    vi.stubGlobal('location', { ...window.location, href: '' });
+    await renderSignedIn();
+
+    fireEvent.click(screen.getByRole('button', { name: 'salir' }));
+
+    await waitFor(() =>
+      expect(signOut).toHaveBeenCalledWith({ scope: 'local' })
+    );
+    vi.unstubAllGlobals();
   });
 });

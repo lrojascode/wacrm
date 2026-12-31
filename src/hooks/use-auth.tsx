@@ -613,7 +613,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     deliberateSignOutRef.current = true;
     const supabase = createClient();
     await revokeDevicePush().catch(() => {});
-    await supabase.auth.signOut();
+    // Only this device: the person stays signed in everywhere else.
+    await supabase.auth.signOut({ scope: 'local' });
     setUser(null);
     setProfile(null);
     setAccount(null);
