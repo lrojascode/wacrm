@@ -765,7 +765,7 @@ export function ContactDetailView({
                               aria-pressed={selected}
                               onClick={() => toggleTag(tag.id)}
                               disabled={savingTags}
-                              className={`inline-flex min-h-6 cursor-pointer items-center rounded-full px-3 py-1 text-xs font-medium transition-all pointer-coarse:min-h-11 ${
+                              className={`inline-flex min-h-6 cursor-pointer items-center rounded-full px-3 py-1 text-xs font-medium transition pointer-coarse:min-h-11 ${
                                 selected
                                   ? 'ring-primary ring-offset-border ring-2 ring-offset-1'
                                   : 'hover:ring-border hover:ring-1'

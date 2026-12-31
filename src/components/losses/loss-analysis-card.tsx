@@ -410,7 +410,7 @@ function Results({
                     <div className="space-y-1">
                       {row.quotes.map((quote, index) => (
                         <div key={index} className="flex items-start gap-1.5">
-                          <blockquote className="border-border text-muted-foreground border-l-2 pl-2 text-xs">
+                          <blockquote className="border-border text-muted-foreground border-l-2 pl-4 -indent-[0.6em] text-xs">
                             «{quote.quote}»
                           </blockquote>
                           {quote.conversation_id && (
@@ -547,7 +547,9 @@ function Results({
                   {item.label && (
                     <p className="text-foreground">{item.label}</p>
                   )}
-                  {item.quote && <p>«{item.quote}»</p>}
+                  {item.quote && (
+                    <p className="-indent-[0.6em]">«{item.quote}»</p>
+                  )}
                 </div>
                 {item.conversation_id && (
                   <Link

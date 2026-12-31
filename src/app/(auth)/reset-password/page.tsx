@@ -93,7 +93,7 @@ export default function ResetPasswordPage() {
 
   if (checkingSession) {
     return (
-      <div className="bg-background flex min-h-screen items-center justify-center px-4">
+      <div className="bg-background flex min-h-svh items-center justify-center px-4">
         <Loader2 className="text-muted-foreground size-6 animate-spin" />
       </div>
     );
@@ -101,7 +101,7 @@ export default function ResetPasswordPage() {
 
   if (!hasSession) {
     return (
-      <div className="bg-background flex min-h-screen items-center justify-center px-4">
+      <div className="bg-background flex min-h-svh items-center justify-center px-4">
         <Card className="border-border bg-card w-full max-w-md">
           <CardHeader className="justify-items-center text-center">
             <div className="bg-destructive/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">
@@ -127,7 +127,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="bg-background flex min-h-screen items-center justify-center px-4">
+    <div className="bg-background flex min-h-svh items-center justify-center px-4">
       <Card className="border-border bg-card w-full max-w-md">
         <CardHeader className="justify-items-center text-center">
           <div className="bg-primary/10 mb-2 flex h-12 w-12 items-center justify-center rounded-xl">

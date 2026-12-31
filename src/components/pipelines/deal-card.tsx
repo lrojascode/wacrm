@@ -49,10 +49,10 @@ export function DealCard({
 
   return (
     <article
-      className={`group border-border/50 bg-muted/70 has-[[data-open-deal]:focus-visible]:ring-ring relative w-full rounded-xl border py-3 pr-3 pl-4 text-left shadow-sm transition-all has-[[data-open-deal]:focus-visible]:ring-3 ${
+      className={`group border-border/50 bg-muted/70 has-[[data-open-deal]:focus-visible]:ring-ring relative w-full rounded-xl border py-3 pr-3 pl-4 text-left shadow-sm transition has-[[data-open-deal]:focus-visible]:ring-3 ${
         isOverlay
           ? 'shadow-xl'
-          : 'hover:border-border hover:bg-muted hover:-translate-y-0.5 hover:shadow-lg'
+          : 'hover:border-border hover:bg-muted hover:shadow-lg motion-safe:hover:-translate-y-0.5'
       }`}
     >
       {/* 4px left accent bar using stage color */}

@@ -95,7 +95,7 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
   };
 
   return (
-    <div className="border-border bg-card flex h-[60vh] min-h-[420px] flex-col rounded-xl border">
+    <div className="border-border bg-card flex h-[60svh] min-h-[420px] flex-col rounded-xl border">
       {/* Header */}
       <div className="border-border flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-2">

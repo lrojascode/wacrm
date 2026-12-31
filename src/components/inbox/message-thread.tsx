@@ -1808,7 +1808,7 @@ export function MessageThread({
           <button
             type="button"
             onClick={focusComposer}
-            className="bg-primary text-primary-foreground sr-only z-20 rounded-md px-3 py-2 text-sm font-medium focus-visible:not-sr-only focus-visible:absolute"
+            className="bg-primary text-primary-foreground sr-only z-20 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap focus-visible:not-sr-only focus-visible:absolute"
           >
             {t('goToReply')}
           </button>
@@ -1824,7 +1824,7 @@ export function MessageThread({
               type="button"
               onClick={handleRefreshClick}
               disabled={syncing}
-              className="text-primary min-h-11 px-4 text-sm hover:underline"
+              className="text-primary min-h-11 px-4 text-sm whitespace-nowrap hover:underline"
             >
               {t('retryLoadMessages')}
             </button>
@@ -1858,7 +1858,7 @@ export function MessageThread({
                   type="button"
                   onClick={() => void loadOlder()}
                   disabled={loadingOlder}
-                  className="text-primary disabled:text-muted-foreground min-h-9 px-3 text-xs hover:underline disabled:no-underline pointer-coarse:min-h-11"
+                  className="text-primary disabled:text-muted-foreground min-h-9 px-3 text-xs whitespace-nowrap hover:underline disabled:no-underline pointer-coarse:min-h-11"
                 >
                   {t(
                     loadingOlder

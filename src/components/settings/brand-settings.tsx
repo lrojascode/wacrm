@@ -188,7 +188,7 @@ export function BrandSettings() {
   const showPreviewText = displayMode === 'text' || displayMode === 'both';
 
   return (
-    <section className="animate-in fade-in-50 max-w-2xl duration-200">
+    <section className="animate-in fade-in-50 max-w-3xl duration-200">
       <SettingsPanelHead title={t('title')} description={t('description')} />
       <Card>
         <CardHeader>
@@ -319,7 +319,7 @@ export function BrandSettings() {
             <div className="border-border bg-card w-60 rounded-xl border p-2 shadow-sm">
               <div
                 className={cn(
-                  'border-border/50 bg-background flex shrink-0 items-center gap-2 rounded-lg border px-3 transition-all',
+                  'border-border/50 bg-background flex shrink-0 items-center gap-2 rounded-lg border px-3 transition',
                   previewConfig.container
                 )}
               >

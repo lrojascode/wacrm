@@ -56,7 +56,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function JoinLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="bg-background flex min-h-screen items-center justify-center px-4">
+    <main className="bg-background flex min-h-svh items-center justify-center px-4">
       {children}
     </main>
   );

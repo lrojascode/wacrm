@@ -76,3 +76,31 @@ it('ningún texto baja de 11 px; las siglas de un avatar, de 10', () => {
   );
   expect(wrong).toEqual([]);
 });
+
+/** Sitios donde aparece, salvo en los comentarios. */
+const uses = (pattern: RegExp) =>
+  screens.flatMap(({ file, source }) =>
+    source
+      .split('\n')
+      .flatMap((line, index) =>
+        pattern.test(line.replace(/\/\/.*|^\s*\*.*/, ''))
+          ? [`${file}:${index + 1}`]
+          : []
+      )
+  );
+
+it('las alturas cuentan con la barra del navegador del móvil', () => {
+  expect(uses(/\b(?:min-|max-)?h-screen\b|\dvh\b/)).toEqual([]);
+});
+
+it('una transición dice qué cambia, y un panel que se desplaza lo anima', () => {
+  expect(uses(/\btransition-all\b/)).toEqual([]);
+  // `translate-x-*` no escribe `transform`, sino `translate`.
+  expect(uses(/transition-\[transform/)).toEqual([]);
+});
+
+it('el resaltado sobresale del texto sin moverlo', () => {
+  const marks = tags('mark').map(({ tag }) => tag);
+  expect(marks).toHaveLength(2);
+  for (const mark of marks) expect(mark).toMatch(/-mx-0\.5.*px-0\.5/);
+});

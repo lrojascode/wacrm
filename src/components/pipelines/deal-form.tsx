@@ -673,7 +673,7 @@ export function DealForm({
                             type="button"
                             onClick={() => setConfirmDelete(false)}
                             disabled={deleting}
-                            className="text-muted-foreground hover:bg-muted min-h-6 rounded px-2 py-1 pointer-coarse:min-h-11"
+                            className="text-muted-foreground hover:bg-muted min-h-6 rounded px-2 py-1 whitespace-nowrap pointer-coarse:min-h-11"
                           >
                             {t('cancel')}
                           </button>
