@@ -1,9 +1,9 @@
-import { createServerClient } from '@supabase/ssr'
-import { NextResponse, type NextRequest } from 'next/server'
-import { DEFAULT_SIGNED_IN_PATH, sanitizeNextPath } from '@/lib/auth/next-path'
+import { createServerClient } from '@supabase/ssr';
+import { NextResponse, type NextRequest } from 'next/server';
+import { DEFAULT_SIGNED_IN_PATH, sanitizeNextPath } from '@/lib/auth/next-path';
 
 export async function proxy(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request })
+  let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -11,20 +11,24 @@ export async function proxy(request: NextRequest) {
     {
       cookies: {
         getAll() {
-          return request.cookies.getAll()
+          return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({ request })
+          cookiesToSet.forEach(({ name, value, options }) =>
+            request.cookies.set(name, value)
+          );
+          supabaseResponse = NextResponse.next({ request });
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
-          )
+          );
         },
       },
     }
-  )
+  );
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   // getUser() transparently refreshes an expired access token, which
   // ROTATES the refresh token and writes the new cookies onto
@@ -38,10 +42,10 @@ export async function proxy(request: NextRequest) {
   // refreshed cookies onto whatever response we hand back to fix that.
   const withRefreshedCookies = <T extends NextResponse>(response: T): T => {
     supabaseResponse.cookies.getAll().forEach((cookie) => {
-      response.cookies.set(cookie)
-    })
-    return response
-  }
+      response.cookies.set(cookie);
+    });
+    return response;
+  };
 
   // The inbox moved from `/inbox?c=<id>` to `/inbox/<id>` (P0-BUG-04),
   // so the open conversation is a location rather than component state
@@ -55,13 +59,13 @@ export async function proxy(request: NextRequest) {
   // redundant parameter stuck in the address bar. Building the URL by
   // hand drops it, and makes the rule unit-testable.
   if (request.nextUrl.pathname === '/inbox') {
-    const legacyId = request.nextUrl.searchParams.get('c')
+    const legacyId = request.nextUrl.searchParams.get('c');
     if (legacyId) {
-      const url = request.nextUrl.clone()
-      url.pathname = `/inbox/${encodeURIComponent(legacyId)}`
-      url.search = ''
+      const url = request.nextUrl.clone();
+      url.pathname = `/inbox/${encodeURIComponent(legacyId)}`;
+      url.search = '';
       // 308, not 307: the move is permanent and the method must survive.
-      return withRefreshedCookies(NextResponse.redirect(url, 308))
+      return withRefreshedCookies(NextResponse.redirect(url, 308));
     }
   }
 
@@ -71,20 +75,21 @@ export async function proxy(request: NextRequest) {
   // they can accept the invitation in one click. Without this,
   // a forwarded invite link to someone who's already signed in
   // would silently drop them on /dashboard.
-  if (user && (
-    request.nextUrl.pathname === '/login' ||
-    request.nextUrl.pathname === '/signup' ||
-    request.nextUrl.pathname === '/forgot-password'
-  )) {
-    const url = request.nextUrl.clone()
-    const inviteToken = request.nextUrl.searchParams.get('invite')
+  if (
+    user &&
+    (request.nextUrl.pathname === '/login' ||
+      request.nextUrl.pathname === '/signup' ||
+      request.nextUrl.pathname === '/forgot-password')
+  ) {
+    const url = request.nextUrl.clone();
+    const inviteToken = request.nextUrl.searchParams.get('invite');
     if (
       inviteToken &&
       (request.nextUrl.pathname === '/login' ||
         request.nextUrl.pathname === '/signup')
     ) {
-      url.pathname = `/join/${encodeURIComponent(inviteToken)}`
-      url.search = ''
+      url.pathname = `/join/${encodeURIComponent(inviteToken)}`;
+      url.search = '';
     } else {
       // Honour `?next=` before falling back to the dashboard.
       //
@@ -98,22 +103,30 @@ export async function proxy(request: NextRequest) {
       // sanitizeNextPath rejects anything that is not a path-absolute
       // in-app destination, so this cannot be turned into an open
       // redirect by anyone who can get a user to click a /login link.
-      const next = sanitizeNextPath(request.nextUrl.searchParams.get('next'))
+      const next = sanitizeNextPath(request.nextUrl.searchParams.get('next'));
       if (next) {
-        const target = new URL(next, request.nextUrl.origin)
-        url.pathname = target.pathname
-        url.search = target.search
-        url.hash = target.hash
+        const target = new URL(next, request.nextUrl.origin);
+        url.pathname = target.pathname;
+        url.search = target.search;
+        url.hash = target.hash;
       } else {
-        url.pathname = DEFAULT_SIGNED_IN_PATH
-        url.search = ''
+        url.pathname = DEFAULT_SIGNED_IN_PATH;
+        url.search = '';
       }
     }
-    return withRefreshedCookies(NextResponse.redirect(url))
+    return withRefreshedCookies(NextResponse.redirect(url));
   }
 
   // Protected pages - redirect to login if not authenticated
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/settings']
+  const protectedPaths = [
+    '/dashboard',
+    '/inbox',
+    '/contacts',
+    '/pipelines',
+    '/broadcasts',
+    '/automations',
+    '/settings',
+  ];
 
   // Signed in, but the address was never verified (P0-SEC-08).
   //
@@ -132,36 +145,42 @@ export async function proxy(request: NextRequest) {
     !user.email_confirmed_at &&
     protectedPaths.some((path) => request.nextUrl.pathname.startsWith(path))
   ) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    url.search = '?verify=1'
-    return withRefreshedCookies(NextResponse.redirect(url))
+    const url = request.nextUrl.clone();
+    url.pathname = '/login';
+    url.search = '?verify=1';
+    return withRefreshedCookies(NextResponse.redirect(url));
   }
 
-  if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
+  if (
+    !user &&
+    protectedPaths.some((path) => request.nextUrl.pathname.startsWith(path))
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/login';
     // Remember the destination so signing in returns them to it. The
     // previous version only replaced the pathname, which left the
     // original query string dangling on /login (a request for
     // /inbox?c=<id> became /login?c=<id>) — meaningless to the login
     // page, and the conversation was lost either way.
     const next = sanitizeNextPath(
-      `${request.nextUrl.pathname}${request.nextUrl.search}`,
-    )
-    url.search = next ? `?next=${encodeURIComponent(next)}` : ''
-    return withRefreshedCookies(NextResponse.redirect(url))
+      `${request.nextUrl.pathname}${request.nextUrl.search}`
+    );
+    url.search = next ? `?next=${encodeURIComponent(next)}` : '';
+    return withRefreshedCookies(NextResponse.redirect(url));
   }
 
   // API routes that need auth (not webhooks)
-  if (!user && request.nextUrl.pathname.startsWith('/api/whatsapp/') &&
-      !request.nextUrl.pathname.includes('/webhook')) {
+  if (
+    !user &&
+    request.nextUrl.pathname.startsWith('/api/whatsapp/') &&
+    !request.nextUrl.pathname.includes('/webhook')
+  ) {
     return withRefreshedCookies(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    )
+    );
   }
 
-  return supabaseResponse
+  return supabaseResponse;
 }
 
 export const config = {
@@ -170,4 +189,4 @@ export const config = {
     // hold them while it is down.
     '/((?!api/health(?:/(?!notices)|$)|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
-}
+};
