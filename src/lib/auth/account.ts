@@ -26,9 +26,13 @@
 // ============================================================
 
 import { NextResponse } from 'next/server';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  createClient as createSupabaseClient,
+  type SupabaseClient,
+} from '@supabase/supabase-js';
 
 import { createClient } from '@/lib/supabase/server';
+import { fetchForSession } from '@/lib/supabase/time-limit';
 import {
   deriveMfaStatus,
   hasEnrolledFactor,
@@ -164,7 +168,7 @@ export class ReauthRequiredError extends ForbiddenError {
 // ------------------------------------------------------------
 
 export interface AccountContext {
-  /** Supabase SSR client, RLS scoped to the calling user. */
+  /** Cliente Supabase de la persona que llama, con RLS. */
   supabase: SupabaseClient;
   /** `auth.uid()` for the caller. Always defined when this resolves. */
   userId: string;
@@ -188,6 +192,35 @@ export interface AccountContext {
   assurance?: { aal: unknown; amr: unknown };
 }
 
+interface SessionOptions {
+  accessToken: string;
+}
+
+// El token queda fuera del contexto y de las cabeceras almacenadas en el cliente.
+const mobileTokens = new WeakMap<AccountContext, string>();
+
+function createMobileClient(accessToken: string): SupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const rest = new URL('rest/v1/', url.endsWith('/') ? url : `${url}/`).href;
+  return createSupabaseClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+    global: {
+      fetch(input, init) {
+        // Auth recibe el token como argumento. PostgREST lo recibe al enviar la consulta.
+        const target = input instanceof Request ? input.url : String(input);
+        if (!target.startsWith(rest)) return fetchForSession(input, init);
+        const headers = new Headers(init?.headers);
+        headers.set('authorization', `Bearer ${accessToken}`);
+        return fetchForSession(input, { ...init, headers });
+      },
+    },
+  });
+}
+
 /** supabase-js reports 0 when no answer came; 5xx is Supabase failing. */
 const isUnanswered = (status: number) => status === 0 || status >= 500;
 
@@ -204,13 +237,20 @@ const isUnanswered = (status: number) => status === 0 || status >= 500;
  * Use `requireRole(min)` instead when the route also needs a
  * minimum-role check — it's a thin wrapper over this.
  */
-export async function getCurrentAccount(): Promise<AccountContext> {
-  const supabase = await createClient();
+export async function getCurrentAccount(
+  options?: SessionOptions
+): Promise<AccountContext> {
+  const token = options?.accessToken;
+  const supabase = token ? createMobileClient(token) : await createClient();
 
   const {
     data: { user },
     error: userErr,
-  } = await supabase.auth.getUser();
+  } = token
+    ? await supabase.auth.getUser(token).catch(() => {
+        throw new ServiceUnavailableError();
+      })
+    : await supabase.auth.getUser();
   if (!user && isRetryableAuthFailure(userErr)) {
     throw new ServiceUnavailableError();
   }
@@ -247,6 +287,7 @@ export async function getCurrentAccount(): Promise<AccountContext> {
   if (error) {
     console.error('[getCurrentAccount] profile fetch error:', error);
     if (isUnanswered(status)) throw new ServiceUnavailableError();
+    if (token && status === 401) throw new UnauthorizedError();
     throw new ForbiddenError('Could not load account context');
   }
   if (!data || !data.account_id || !data.account_role) {
@@ -285,6 +326,7 @@ export async function getCurrentAccount(): Promise<AccountContext> {
   if (accountErr) {
     console.error('[getCurrentAccount] account fetch error:', accountErr);
     if (isUnanswered(accountStatus)) throw new ServiceUnavailableError();
+    if (token && accountStatus === 401) throw new UnauthorizedError();
     throw new ForbiddenError('Could not load account context');
   }
   if (!account) {
@@ -293,7 +335,7 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     throw new ForbiddenError('Profile is not linked to an account');
   }
 
-  return {
+  const ctx: AccountContext = {
     supabase,
     userId: user.id,
     accountId: data.account_id,
@@ -301,6 +343,8 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     account: { id: account.id, name: account.name },
     factors: (user.factors ?? []) as Array<{ status?: string }>,
   };
+  if (token) mobileTokens.set(ctx, token);
+  return ctx;
 }
 
 /**
@@ -327,7 +371,16 @@ export async function readAssurance(
   // escribe en el objeto de quien la llama es una trampa esperando a
   // que alguien la pise.
   if (ctx.assurance) return ctx.assurance;
-  const { data, error } = await ctx.supabase.auth.getClaims();
+  const token = mobileTokens.get(ctx);
+  const { data, error } = token
+    ? await ctx.supabase.auth.getClaims(token).catch(() => {
+        throw new ServiceUnavailableError();
+      })
+    : await ctx.supabase.auth.getClaims();
+  if (token && error) {
+    if (isRetryableAuthFailure(error)) throw new ServiceUnavailableError();
+    throw new UnauthorizedError();
+  }
   if (error || !data?.claims) {
     throw new ForbiddenError('Could not verify the session');
   }
@@ -365,8 +418,11 @@ export async function requireFreshAuth(ctx: AccountContext): Promise<void> {
  * `getCurrentAccount`, plus `ForbiddenError("Insufficient role")`
  * when the caller is below `min`.
  */
-export async function requireRole(min: AccountRole): Promise<AccountContext> {
-  const ctx = await getCurrentAccount();
+export async function requireRole(
+  min: AccountRole,
+  options?: SessionOptions
+): Promise<AccountContext> {
+  const ctx = await getCurrentAccount(options);
   if (!hasMinRole(ctx.role, min)) {
     throw new ForbiddenError(
       `This action requires the '${min}' role or higher`

@@ -2,12 +2,29 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { DEFAULT_SIGNED_IN_PATH, sanitizeNextPath } from '@/lib/auth/next-path';
 import { isRetryableAuthFailure } from '@/lib/auth/session-failure';
+import { readBearerToken } from '@/lib/supabase/bearer';
 
 /** How long a page may wait for the session check before it is served anyway. */
 const SESSION_LIMIT_MS = 5_000;
 
 export async function proxy(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request });
+  let supabaseResponse = NextResponse.next();
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const whatsappNeedsSession =
+    request.nextUrl.pathname.startsWith('/api/whatsapp/') &&
+    !request.nextUrl.pathname.includes('/webhook');
+
+  if (whatsappNeedsSession && readBearerToken(request)) {
+    const project = new URL(supabaseUrl).hostname.split('.')[0];
+    const sessionCookie = `sb-${project}-auth-token`;
+    // Supabase divide las cookies largas en fragmentos numerados.
+    const hasSessionCookie = request.cookies
+      .getAll()
+      .some(
+        ({ name }) => name.replace(/\.(0|[1-9]\d*)$/, '') === sessionCookie
+      );
+    if (!hasSessionCookie) return supabaseResponse;
+  }
 
   // One limit for the whole check. auth-js repeats a failed token refresh for
   // up to 30 s, so a limit per request would not be enough; and once it is over
@@ -15,7 +32,7 @@ export async function proxy(request: NextRequest) {
   const limit = new AbortController();
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    supabaseUrl,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       global: {
@@ -205,11 +222,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // API routes that need auth (not webhooks)
-  if (
-    !user &&
-    request.nextUrl.pathname.startsWith('/api/whatsapp/') &&
-    !request.nextUrl.pathname.includes('/webhook')
-  ) {
+  if (!user && whatsappNeedsSession) {
     if (unknown) {
       return withRefreshedCookies(
         NextResponse.json({ error: 'Service unavailable' }, { status: 503 })

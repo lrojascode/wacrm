@@ -386,3 +386,53 @@ describe('proxy — qué peticiones comprueban la sesión', () => {
     expect(pasa('/api/health/notices', precarga)).toBe(true);
   });
 });
+
+describe('proxy — sesión móvil en la API de WhatsApp', () => {
+  const request = (path: string, authorization: string, cookie?: string) =>
+    new NextRequest(`https://app.test${path}`, {
+      headers: { authorization, ...(cookie ? { cookie } : {}) },
+    });
+
+  it('deja la decisión a la ruta y conserva la cabecera sin consultar Auth', async () => {
+    const check = vi.fn(async () => ({ data: { user: null } }));
+    sessionCheck = check;
+    const res = await proxy(
+      request('/api/whatsapp/send', 'Bearer aaa.bbb.ccc', 'preferencia=es')
+    );
+    expect(res.headers.get('x-middleware-next')).toBe('1');
+    expect(res.headers.get('x-middleware-override-headers')).toBeNull();
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it.each(['sb-test-auth-token', 'sb-test-auth-token.0'])(
+    'comprueba la sesión web si llega la cookie %s',
+    async (name) => {
+      const check = vi.fn(async () => ({ data: { user: null } }));
+      sessionCheck = check;
+      const res = await proxy(
+        request(
+          '/api/whatsapp/send',
+          'Bearer aaa.bbb.ccc',
+          `${name}=sesion-web`
+        )
+      );
+      expect(res.status).toBe(401);
+      expect(check).toHaveBeenCalledOnce();
+    }
+  );
+
+  it('mantiene el 401 de la API de WhatsApp si la cabecera no contiene un JWT', async () => {
+    expect(
+      (
+        await proxy(
+          request('/api/whatsapp/send', 'Bearer wacrm_live_sintetica')
+        )
+      ).status
+    ).toBe(401);
+  });
+
+  it('mantiene el flujo web en otras rutas aunque llegue un JWT', async () => {
+    const res = await proxy(request('/inbox', 'Bearer aaa.bbb.ccc'));
+    expect(res.headers.get('location')).toContain('/login');
+  });
+});

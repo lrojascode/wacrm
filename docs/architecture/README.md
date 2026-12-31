@@ -47,6 +47,7 @@ Hay dos caminos a los datos. El navegador lee y escribe buena parte del CRM dire
 - Roles, de menor a mayor: `viewer`, `agent`, `supervisor`, `admin`, `owner` (`src/lib/auth/roles.ts`).
 - Encima hay 21 permisos que cada empresa ajusta por rol (`src/lib/auth/permissions.ts`, migración 061).
 - Las rutas declaran quién puede llamarlas con `withRoute` o `requireRole` (`src/lib/auth/guard.ts`, `account.ts`).
+- `GET /api/account/permissions` acepta la sesión móvil de Supabase en `Authorization: Bearer <token>` mediante `withRoute({ mobile: true, … })`. El token tiene prioridad sobre la cookie y conserva los controles de empresa, rol, permisos y segundo factor.
 - La API pública usa claves por empresa con alcances (`src/lib/api-keys/`).
 - Todo dato lleva `account_id`; `user_id` es solo el autor y puede faltar si esa cuenta se borró (migración 085). El cliente de servicio (`supabaseAdmin()`) salta RLS, así que filtra por empresa a mano.
 - `src/lib/api/route-access/cases.ts` declara quién puede llamar a cada ruta; una prueba con sesiones reales la recorre y falla si falta una.

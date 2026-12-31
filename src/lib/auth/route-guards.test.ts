@@ -33,13 +33,13 @@
 // eliminate.
 // ============================================================
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 
-import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
 
-const API_ROOT = join(process.cwd(), "src", "app", "api");
+const API_ROOT = join(process.cwd(), 'src', 'app', 'api');
 
 /**
  * Routes that legitimately run without a signed-in caller, each with
@@ -51,30 +51,38 @@ const API_ROOT = join(process.cwd(), "src", "app", "api");
  */
 const UNAUTHENTICATED_BY_DESIGN: Record<string, string> = {
   // Meta calls these; authenticated by webhook signature, not session.
-  "whatsapp/webhook/route.ts": "Meta webhook — verified by app-secret signature",
-  "whatsapp/webhook/[token]/route.ts":
-    "Per-account Meta webhook — verified by signature + path token",
+  'whatsapp/webhook/route.ts':
+    'Meta webhook — verified by app-secret signature',
+  'whatsapp/webhook/[token]/route.ts':
+    'Per-account Meta webhook — verified by signature + path token',
 
   // Invitation acceptance happens before the invitee has an account.
-  "invitations/[token]/peek/route.ts": "Pre-session: reads an invitation by token",
-  "invitations/[token]/redeem/route.ts": "Pre-session: redeems an invitation by token",
-  "invitations/[token]/claim/route.ts":
-    "Pre-session: creates the invited user; authenticated by the invitation token itself (P0-SEC-08)",
+  'invitations/[token]/peek/route.ts':
+    'Pre-session: reads an invitation by token',
+  'invitations/[token]/redeem/route.ts':
+    'Pre-session: redeems an invitation by token',
+  'invitations/[token]/claim/route.ts':
+    'Pre-session: creates the invited user; authenticated by the invitation token itself (P0-SEC-08)',
 
   // Scheduled work, authenticated by a shared secret header.
-  "automations/cron/route.ts": "Cron — x-cron-secret header",
-  "flows/cron/route.ts": "Cron — x-cron-secret header",
-  "ads/sync/route.ts": "Cron — x-cron-secret header",
-  "ai/summary/cron/route.ts": "AI summary cron — x-cron-secret header",
-  "calls/cron/route.ts": "Call job cron — x-cron-secret header",
+  'automations/cron/route.ts': 'Cron — x-cron-secret header',
+  'flows/cron/route.ts': 'Cron — x-cron-secret header',
+  'ads/sync/route.ts': 'Cron — x-cron-secret header',
+  'ai/summary/cron/route.ts': 'AI summary cron — x-cron-secret header',
+  'calls/cron/route.ts': 'Call job cron — x-cron-secret header',
 
   // Health: a status and nothing else without the cron secret.
-  "health/route.ts": "Health check — only a status without the x-cron-secret header",
-  "health/live/route.ts": "Health check — says that the process answers",
-  "health/operations/route.ts": "Health check — only a status without the x-cron-secret header",
-  "health/client-error/route.ts": "Browser error report — rate limited, only written to the log",
-  "pwa/icon/[size]/route.tsx": "Install image — public branding with a default for anonymous clients",
-  "pwa/manifest/route.ts": "Install metadata — generic fallback if no account session is available",
+  'health/route.ts':
+    'Health check — only a status without the x-cron-secret header',
+  'health/live/route.ts': 'Health check — says that the process answers',
+  'health/operations/route.ts':
+    'Health check — only a status without the x-cron-secret header',
+  'health/client-error/route.ts':
+    'Browser error report — rate limited, only written to the log',
+  'pwa/icon/[size]/route.tsx':
+    'Install image — public branding with a default for anonymous clients',
+  'pwa/manifest/route.ts':
+    'Install metadata — generic fallback if no account session is available',
 };
 
 /**
@@ -84,32 +92,53 @@ const UNAUTHENTICATED_BY_DESIGN: Record<string, string> = {
  * here by default: it needs its own guard or its own entry with a reason.
  */
 const MEMBER_READS_BY_DESIGN: Record<string, string> = {
-  "account/route.ts#GET": "Any member reads their own company; RLS scopes the row",
-  "account/api-keys/route.ts#GET": "Any member lists key metadata of their company; secrets are never returned",
-  "ads/accounts/route.ts#GET": "Any member lists the company's ad accounts; RLS scopes the rows",
-  "ai/config/route.ts#GET": "Any member reads the AI configuration; fields are trimmed by role in the handler",
-  "ai/knowledge/route.ts#GET": "Any member lists the company's knowledge base; RLS scopes the rows",
-  "ai/knowledge/[id]/route.ts#GET": "Any member reads one knowledge entry; RLS scopes the row",
-  "automations/route.ts#GET": "Any member lists the company's automations; RLS scopes the rows",
-  "automations/[id]/route.ts#GET": "Any member reads one automation; RLS scopes the row",
-  "flows/route.ts#GET": "Any member lists the company's flows; RLS scopes the rows",
-  "flows/[id]/route.ts#GET": "Any member reads one flow; RLS scopes the row",
-  "quick-replies/route.ts#GET": "Any member lists the company's quick replies; RLS scopes the rows",
-  "tracked-links/route.ts#GET": "Any member lists the company's tracked links; RLS scopes the rows",
+  'account/route.ts#GET':
+    'Any member reads their own company; RLS scopes the row',
+  'account/api-keys/route.ts#GET':
+    'Any member lists key metadata of their company; secrets are never returned',
+  'ads/accounts/route.ts#GET':
+    "Any member lists the company's ad accounts; RLS scopes the rows",
+  'ai/config/route.ts#GET':
+    'Any member reads the AI configuration; fields are trimmed by role in the handler',
+  'ai/knowledge/route.ts#GET':
+    "Any member lists the company's knowledge base; RLS scopes the rows",
+  'ai/knowledge/[id]/route.ts#GET':
+    'Any member reads one knowledge entry; RLS scopes the row',
+  'automations/route.ts#GET':
+    "Any member lists the company's automations; RLS scopes the rows",
+  'automations/[id]/route.ts#GET':
+    'Any member reads one automation; RLS scopes the row',
+  'flows/route.ts#GET':
+    "Any member lists the company's flows; RLS scopes the rows",
+  'flows/[id]/route.ts#GET': 'Any member reads one flow; RLS scopes the row',
+  'quick-replies/route.ts#GET':
+    "Any member lists the company's quick replies; RLS scopes the rows",
+  'tracked-links/route.ts#GET':
+    "Any member lists the company's tracked links; RLS scopes the rows",
 };
 
-const DECISION_CALLS = new Set(["withRoute", "withCron", "requireRole", "requirePermission", "requireApiKey"]);
-const VERBS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+const DECISION_CALLS = new Set([
+  'withRoute',
+  'withCron',
+  'requireRole',
+  'requirePermission',
+  'requireApiKey',
+]);
+const VERBS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
 /** Verbs a route file exports, and which of them make no access decision. */
-export function analyzeVerbs(file: string, source: string): { verbs: string[]; undecided: string[] } {
+export function analyzeVerbs(
+  file: string,
+  source: string
+): { verbs: string[]; undecided: string[] } {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const bodies = new Map<string, ts.Node>();
   for (const st of sf.statements) {
     if (ts.isFunctionDeclaration(st) && st.name) bodies.set(st.name.text, st);
     else if (ts.isVariableStatement(st)) {
       for (const d of st.declarationList.declarations) {
-        if (d.initializer && ts.isIdentifier(d.name)) bodies.set(d.name.text, d.initializer);
+        if (d.initializer && ts.isIdentifier(d.name))
+          bodies.set(d.name.text, d.initializer);
       }
     }
   }
@@ -121,11 +150,20 @@ export function analyzeVerbs(file: string, source: string): { verbs: string[]; u
     let found = false;
     const visit = (n: ts.Node) => {
       if (found) return;
-      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && DECISION_CALLS.has(n.expression.text)) {
+      if (
+        ts.isCallExpression(n) &&
+        ts.isIdentifier(n.expression) &&
+        DECISION_CALLS.has(n.expression.text)
+      ) {
         found = true;
         return;
       }
-      if (ts.isIdentifier(n) && n.text !== name && bodies.has(n.text) && decides(n.text, seen)) {
+      if (
+        ts.isIdentifier(n) &&
+        n.text !== name &&
+        bodies.has(n.text) &&
+        decides(n.text, seen)
+      ) {
         found = true;
         return;
       }
@@ -144,14 +182,14 @@ function listRouteFiles(dir: string): string[] {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) out.push(...listRouteFiles(full));
-    else if (entry === "route.ts" || entry === "route.tsx") out.push(full);
+    else if (entry === 'route.ts' || entry === 'route.tsx') out.push(full);
   }
   return out;
 }
 
 /** Path relative to src/app/api, with POSIX separators. */
 function apiPath(file: string): string {
-  return relative(API_ROOT, file).split(sep).join("/");
+  return relative(API_ROOT, file).split(sep).join('/');
 }
 
 function allowlistReason(path: string): string | undefined {
@@ -163,26 +201,67 @@ function allowlistReason(path: string): string | undefined {
   return undefined;
 }
 
-describe("cada route handler declara quién puede llamarlo", () => {
+describe('cada route handler declara quién puede llamarlo', () => {
   const routes = listRouteFiles(API_ROOT).map((file) => ({
     file,
     path: apiPath(file),
-    source: readFileSync(file, "utf8"),
+    source: readFileSync(file, 'utf8'),
   }));
 
-  it("encuentra rutas que auditar", () => {
+  it('encuentra rutas que auditar', () => {
     // Guards the guard: a broken glob would make every assertion below
     // pass vacuously.
     expect(routes.length).toBeGreaterThan(50);
   });
 
-  it("cada verbo con sesión declara una decisión de rol", () => {
+  it('solo los verbos acordados aceptan sesión móvil', () => {
+    const mobile: string[] = [];
+    for (const { file, path, source } of routes) {
+      const tree = ts.createSourceFile(
+        file,
+        source,
+        ts.ScriptTarget.Latest,
+        true
+      );
+      const visit = (node: ts.Node) => {
+        if (
+          ts.isCallExpression(node) &&
+          ts.isIdentifier(node.expression) &&
+          node.expression.text === 'withRoute'
+        ) {
+          const options = node.arguments[0];
+          if (
+            options &&
+            ts.isObjectLiteralExpression(options) &&
+            options.properties.some(
+              (option) =>
+                ts.isPropertyAssignment(option) &&
+                option.name.getText(tree).replace(/['"]/g, '') === 'mobile' &&
+                option.initializer.kind === ts.SyntaxKind.TrueKeyword
+            )
+          ) {
+            const verb = ts.isVariableDeclaration(node.parent)
+              ? node.parent.name.getText(tree)
+              : '?';
+            mobile.push(`${path}#${verb}`);
+          }
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(tree);
+    }
+    expect(mobile.sort()).toEqual(['account/permissions/route.ts#GET']);
+  });
+
+  it('cada verbo con sesión declara una decisión de rol', () => {
     const offenders = routes
       .filter((r) => !allowlistReason(r.path))
       .flatMap((r) =>
         analyzeVerbs(r.file, r.source)
-          .undecided.filter((verb) => !MEMBER_READS_BY_DESIGN[`${r.path}#${verb}`])
-          .map((verb) => `${verb} ${r.path}`),
+          .undecided.filter(
+            (verb) => !MEMBER_READS_BY_DESIGN[`${r.path}#${verb}`]
+          )
+          .map((verb) => `${verb} ${r.path}`)
       );
 
     expect(
@@ -195,65 +274,81 @@ describe("cada route handler declara quién puede llamarlo", () => {
         `va en MEMBER_READS_BY_DESIGN, con su razón.\n\n` +
         `Ojo: getCurrentAccount() NO basta. Autentica y acota por cuenta, pero\n` +
         `no decide quién puede llamar.\n\n` +
-        offenders.map((p) => `  - ${p}`).join("\n") +
-        "\n",
+        offenders.map((p) => `  - ${p}`).join('\n') +
+        '\n'
     ).toEqual([]);
   });
 
-  it("detecta un verbo sin guardia aunque otro verbo del archivo la tenga", () => {
+  it('detecta un verbo sin guardia aunque otro verbo del archivo la tenga', () => {
     const source = `
       import { requireRole } from "@/lib/auth/roles";
       export async function GET() { await requireRole("viewer"); return Response.json({}); }
       export async function DELETE() { return Response.json({}); }
     `;
-    expect(analyzeVerbs("route.ts", source)).toEqual({
-      verbs: ["GET", "DELETE"],
-      undecided: ["DELETE"],
+    expect(analyzeVerbs('route.ts', source)).toEqual({
+      verbs: ['GET', 'DELETE'],
+      undecided: ['DELETE'],
     });
   });
 
-  it("no cuenta una guardia que solo aparece en un comentario o en un texto", () => {
+  it('no cuenta una guardia que solo aparece en un comentario o en un texto', () => {
     const source = `
       // requireRole("admin") se llama en otro sitio
       export async function POST() { const note = "withRoute("; return Response.json({ note }); }
     `;
-    expect(analyzeVerbs("route.ts", source).undecided).toEqual(["POST"]);
+    expect(analyzeVerbs('route.ts', source).undecided).toEqual(['POST']);
   });
 
-  it("sigue una guardia hecha en un ayudante del mismo archivo y en withRoute", () => {
+  it('sigue una guardia hecha en un ayudante del mismo archivo y en withRoute', () => {
     const source = `
       async function authorize() { await requirePermission("x"); }
       export async function PUT() { await authorize(); return Response.json({}); }
       export const PATCH = withRoute({ minRole: "admin" }, async () => Response.json({}));
     `;
-    expect(analyzeVerbs("route.ts", source).undecided).toEqual([]);
+    expect(analyzeVerbs('route.ts', source).undecided).toEqual([]);
   });
 
-  it("las lecturas abiertas a todo miembro siguen existiendo", () => {
-    const known = new Set(routes.flatMap((r) => analyzeVerbs(r.file, r.source).verbs.map((v) => `${r.path}#${v}`)));
-    const gone = Object.keys(MEMBER_READS_BY_DESIGN).filter((key) => !known.has(key));
-    expect(gone, "Entradas de MEMBER_READS_BY_DESIGN sin verbo:\n" + gone.join("\n")).toEqual([]);
+  it('las lecturas abiertas a todo miembro siguen existiendo', () => {
+    const known = new Set(
+      routes.flatMap((r) =>
+        analyzeVerbs(r.file, r.source).verbs.map((v) => `${r.path}#${v}`)
+      )
+    );
+    const gone = Object.keys(MEMBER_READS_BY_DESIGN).filter(
+      (key) => !known.has(key)
+    );
+    expect(
+      gone,
+      'Entradas de MEMBER_READS_BY_DESIGN sin verbo:\n' + gone.join('\n')
+    ).toEqual([]);
     for (const [key, reason] of Object.entries(MEMBER_READS_BY_DESIGN)) {
-      expect(reason.length, `La excepción "${key}" necesita una razón`).toBeGreaterThan(15);
+      expect(
+        reason.length,
+        `La excepción "${key}" necesita una razón`
+      ).toBeGreaterThan(15);
     }
   });
 
-  it("la allowlist no acumula entradas muertas", () => {
+  it('la allowlist no acumula entradas muertas', () => {
     const paths = new Set(routes.map((r) => r.path));
     const stale = Object.keys(UNAUTHENTICATED_BY_DESIGN).filter(
-      (key) => !paths.has(key) && ![...paths].some((p) => p.startsWith(`${key}/`)),
+      (key) =>
+        !paths.has(key) && ![...paths].some((p) => p.startsWith(`${key}/`))
     );
 
     expect(
       stale,
-      "Entradas de la allowlist que ya no corresponden a ninguna ruta:\n" +
-        stale.map((p) => `  - ${p}`).join("\n"),
+      'Entradas de la allowlist que ya no corresponden a ninguna ruta:\n' +
+        stale.map((p) => `  - ${p}`).join('\n')
     ).toEqual([]);
   });
 
-  it("toda excepción lleva escrito por qué", () => {
+  it('toda excepción lleva escrito por qué', () => {
     for (const [path, reason] of Object.entries(UNAUTHENTICATED_BY_DESIGN)) {
-      expect(reason.length, `La excepción "${path}" necesita una razón`).toBeGreaterThan(15);
+      expect(
+        reason.length,
+        `La excepción "${path}" necesita una razón`
+      ).toBeGreaterThan(15);
     }
   });
 });
