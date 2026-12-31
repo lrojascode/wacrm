@@ -97,11 +97,8 @@ export async function createCompany(tag = 'co'): Promise<Company> {
       .single()
   );
   const accountId = profile.account_id as string;
-  const members = { owner: { ...owner, role: 'owner' } } as Record<
-    Role,
-    Member
-  >;
-  for (const role of ROLES.slice(1)) {
+  // Las demás personas no dependen entre sí: se crean a la vez.
+  const addMember = async (role: Role): Promise<Member> => {
     const user = await createUser(`${tag}-${role}`);
     const own = await must(
       admin
@@ -120,8 +117,12 @@ export async function createCompany(tag = 'co'): Promise<Company> {
     await must(
       admin.from('accounts').delete().eq('id', own.account_id).select()
     );
-    members[role] = { ...user, role };
-  }
+    return { ...user, role };
+  };
+  const others = await Promise.all(ROLES.slice(1).map(addMember));
+  const members = Object.fromEntries(
+    [{ ...owner, role: 'owner' as const }, ...others].map((m) => [m.role, m])
+  ) as Record<Role, Member>;
   const line = `999${unique()}`;
   await must(
     admin
@@ -304,9 +305,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = input instanceof Request ? input.url : String(input);
   if (url.startsWith(SUPABASE_URL)) {
     if (provider.dbFail?.(url, init)) {
+      // `Retry-After: 0`: el cliente hace los mismos reintentos, sin esperar.
       return Response.json(
         { message: 'simulated outage', code: 'XX000' },
-        { status: 503 }
+        { status: 503, headers: { 'Retry-After': '0' } }
       );
     }
     return storageReply(url) ?? realFetch(input, init);

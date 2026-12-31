@@ -144,6 +144,16 @@ export function measureText(
 // Margen para el ajuste entre letras, que no se suma aquí.
 const SLACK = 0.97;
 
+/** Si un renglón cabe entero en `maxWidth` px, contando el ajuste entre letras. */
+export function fitsWidth(
+  text: string,
+  maxWidth: number,
+  size: number,
+  weight: Weight
+): boolean {
+  return measureText(text, size, weight) <= maxWidth * SLACK;
+}
+
 /**
  * Parte el texto en renglones que caben en `maxWidth` px, por palabras; una
  * palabra que no cabe sola se trocea. Respeta los saltos de línea y no deja
@@ -155,8 +165,7 @@ export function wrapToWidth(
   size: number,
   weight: Weight
 ): string[] {
-  const limit = maxWidth * SLACK;
-  const fits = (value: string) => measureText(value, size, weight) <= limit;
+  const fits = (value: string) => fitsWidth(value, maxWidth, size, weight);
   const out: string[] = [];
   for (const paragraph of text.split('\n')) {
     let current = '';
