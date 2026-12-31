@@ -1,39 +1,68 @@
-"use client";
+'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { AuthProvider, useAuth } from "@/hooks/use-auth";
-import { InboxReadProvider } from "@/components/inbox/inbox-read-provider";
-import { InboxDataProvider } from "@/components/inbox/inbox-data-provider";
-import { Sidebar } from "@/components/layout/sidebar";
-import { MobileHeader, MobileNavigation } from "@/components/layout/mobile-navigation";
-import { PwaServiceWorker } from "@/components/pwa/pwa-controls";
-import { Header } from "@/components/layout/header";
-import { useScrollMemory } from "@/components/layout/use-scroll-memory";
-import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
-import { AccountThemeSync } from "@/components/layout/account-theme-sync";
-import { CallProvider } from "@/components/calls/call-provider";
-import { ScreenMemoryProvider } from "@/hooks/use-remembered-state";
-import { useMfaGate } from "@/hooks/use-mfa-gate";
-import { recordAuthTrace } from "@/lib/diagnostics/auth-trace";
-import { buildLoginPath } from "@/lib/auth/next-path";
-import { useInboxViewport } from "@/hooks/use-inbox-viewport";
-import { useClientErrorReports } from "@/lib/observability/client-errors";
-import { OwnerNotices } from "@/lib/observability/owner-notices";
-import { play } from "@/lib/motion";
-import { cn } from "@/lib/utils";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { AuthProvider, useAuth } from '@/hooks/use-auth';
+import { InboxReadProvider } from '@/components/inbox/inbox-read-provider';
+import { InboxDataProvider } from '@/components/inbox/inbox-data-provider';
+import { Sidebar } from '@/components/layout/sidebar';
+import {
+  MobileHeader,
+  MobileNavigation,
+} from '@/components/layout/mobile-navigation';
+import { Button } from '@/components/ui/button';
+import { PwaServiceWorker } from '@/components/pwa/pwa-controls';
+import { Header } from '@/components/layout/header';
+import { useScrollMemory } from '@/components/layout/use-scroll-memory';
+import { PresenceHeartbeat } from '@/components/presence/presence-heartbeat';
+import { AccountThemeSync } from '@/components/layout/account-theme-sync';
+import { CallProvider } from '@/components/calls/call-provider';
+import { ScreenMemoryProvider } from '@/hooks/use-remembered-state';
+import { useMfaGate } from '@/hooks/use-mfa-gate';
+import { recordAuthTrace } from '@/lib/diagnostics/auth-trace';
+import { buildLoginPath } from '@/lib/auth/next-path';
+import { useInboxViewport } from '@/hooks/use-inbox-viewport';
+import { useClientErrorReports } from '@/lib/observability/client-errors';
+import { OwnerNotices } from '@/lib/observability/owner-notices';
+import { play } from '@/lib/motion';
+import { cn } from '@/lib/utils';
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
 // client components can't export Next's metadata object.
 
+/**
+ * What covers the app when it could not find out who is using it. It loads the
+ * page again: nothing was on screen yet, so there is nothing to lose.
+ */
+function ConnectionError() {
+  const t = useTranslations('Ui');
+  return (
+    <div
+      role="alert"
+      className="flex max-w-md flex-col items-center gap-4 p-6 text-center"
+    >
+      <p className="text-foreground text-sm">{t('errors.network')}</p>
+      <Button onClick={() => window.location.reload()}>
+        {t('problem.retry')}
+      </Button>
+    </div>
+  );
+}
+
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
-  const t = useTranslations("Ui");
+  const { user, loading, loadFailed } = useAuth();
+  const t = useTranslations('Ui');
   const router = useRouter();
   const pathname = usePathname();
-  const isInbox = pathname === "/inbox" || pathname.startsWith("/inbox/");
+  const isInbox = pathname === '/inbox' || pathname.startsWith('/inbox/');
 
   // Quien administra la cuenta y no tiene segundo factor va a /mfa
   // (P0-SEC-09). Redirect de conveniencia: el control real devuelve
@@ -77,7 +106,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   // own transition inside the inbox.
   const mainRef = useRef<HTMLElement>(null);
   useScrollMemory(mainRef, pathname, hasAuthenticated);
-  const section = pathname.split("/")[1];
+  const section = pathname.split('/')[1];
   const shownSection = useRef(section);
   useLayoutEffect(() => {
     if (shownSection.current === section) return;
@@ -86,26 +115,27 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   }, [section]);
 
   useEffect(() => {
-    if (!loading && !user) {
+    // Without an answer about the session nobody was signed out.
+    if (!loading && !user && !loadFailed) {
       // Reaching here now means the sign-out was *confirmed* against
       // the server (see use-auth.tsx), not merely reported. The trace
       // entry stays because it is still the cheapest way to spot a
       // wrong confirmation in staging: an expulsion logged with the
       // auth cookie still present is one that should not have happened.
-      recordAuthTrace("expulsion", "shell:no-user");
+      recordAuthTrace('expulsion', 'shell:no-user');
       // Carry where they were, so signing back in returns them to the
       // same conversation instead of dropping them on the dashboard —
       // which is the "it threw me back to the start" half of the report.
       // `buildLoginPath` drops anything that is not a safe in-app path.
       router.push(
         buildLoginPath(
-          typeof window === "undefined"
+          typeof window === 'undefined'
             ? null
-            : `${window.location.pathname}${window.location.search}`,
-        ),
+            : `${window.location.pathname}${window.location.search}`
+        )
       );
     }
-  }, [user, loading, router]);
+  }, [user, loading, loadFailed, router]);
 
   // Before the first successful session there is nothing to preserve,
   // so the cheap path is fine: show a spinner, or nothing at all while
@@ -118,8 +148,15 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
         <div className="bg-background flex h-screen items-center justify-center">
           <div className="flex flex-col items-center gap-3">
             <div className="border-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />
-            <p className="text-muted-foreground text-sm">{t("loading")}</p>
+            <p className="text-muted-foreground text-sm">{t('loading')}</p>
           </div>
+        </div>
+      );
+    }
+    if (loadFailed) {
+      return (
+        <div className="bg-background flex h-dvh items-center justify-center">
+          <ConnectionError />
         </div>
       );
     }
@@ -149,10 +186,10 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <div
         ref={viewportRef}
         className={cn(
-          "bg-background flex overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:pt-0",
+          'bg-background flex overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:pt-0',
           isInbox
-            ? "fixed inset-x-0 top-[var(--inbox-viewport-top,0px)] h-[var(--inbox-viewport-height,100dvh)] lg:relative lg:top-auto lg:h-dvh"
-            : "relative h-dvh lg:h-screen",
+            ? 'fixed inset-x-0 top-[var(--inbox-viewport-top,0px)] h-[var(--inbox-viewport-height,100dvh)] lg:relative lg:top-auto lg:h-dvh'
+            : 'relative h-dvh lg:h-screen'
         )}
       >
         {/* Reports this tab's online/away presence once we know a user is
@@ -164,15 +201,17 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
         <Sidebar open={sidebarOpen} onClose={closeSidebar} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <PwaServiceWorker />
-          <div className="hidden lg:block"><Header onOpenSidebar={() => setSidebarOpen(true)} /></div>
+          <div className="hidden lg:block">
+            <Header onOpenSidebar={() => setSidebarOpen(true)} />
+          </div>
           <MobileHeader onOpenSidebar={() => setSidebarOpen(true)} />
           <OwnerNotices />
           {/* Thinner horizontal padding on mobile so cards have room to breathe. */}
           <main
             ref={mainRef}
             className={cn(
-              "min-h-0 flex-1",
-              isInbox ? "overflow-hidden" : "overflow-y-auto p-4 sm:p-6",
+              'min-h-0 flex-1',
+              isInbox ? 'overflow-hidden' : 'overflow-y-auto p-4 sm:p-6'
             )}
           >
             {children}
@@ -185,14 +224,19 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
             the user without taking it away from React. `aria-hidden` on
             the content is not needed because the overlay traps nothing
             — it is transient and non-interactive by design. */}
-        {showSessionOverlay && (
+        {loadFailed && (
+          <div className="bg-background absolute inset-0 z-50 flex items-center justify-center">
+            <ConnectionError />
+          </div>
+        )}
+        {!loadFailed && showSessionOverlay && (
           <div
             data-testid="session-overlay"
             className="bg-background/80 absolute inset-0 z-50 flex items-center justify-center backdrop-blur-sm"
           >
             <div className="flex flex-col items-center gap-3">
               <div className="border-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />
-              <p className="text-muted-foreground text-sm">{t("loading")}</p>
+              <p className="text-muted-foreground text-sm">{t('loading')}</p>
             </div>
           </div>
         )}

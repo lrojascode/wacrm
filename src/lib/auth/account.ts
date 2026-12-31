@@ -25,17 +25,18 @@
 //   }
 // ============================================================
 
-import { NextResponse } from "next/server";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { NextResponse } from 'next/server';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from '@/lib/supabase/server';
 import {
   deriveMfaStatus,
   hasEnrolledFactor,
   isReauthFresh,
   type MfaStatus,
-} from "./mfa";
-import { hasMinRole, isAccountRole, type AccountRole } from "./roles";
+} from './mfa';
+import { hasMinRole, isAccountRole, type AccountRole } from './roles';
+import { isRetryableAuthFailure } from './session-failure';
 
 // ------------------------------------------------------------
 // Errors
@@ -46,17 +47,17 @@ import { hasMinRole, isAccountRole, type AccountRole } from "./roles";
 
 export class UnauthorizedError extends Error {
   readonly status = 401 as const;
-  constructor(message = "Unauthorized") {
+  constructor(message = 'Unauthorized') {
     super(message);
-    this.name = "UnauthorizedError";
+    this.name = 'UnauthorizedError';
   }
 }
 
 export class ForbiddenError extends Error {
   readonly status = 403 as const;
-  constructor(message = "Forbidden") {
+  constructor(message = 'Forbidden') {
     super(message);
-    this.name = "ForbiddenError";
+    this.name = 'ForbiddenError';
   }
 }
 
@@ -71,10 +72,23 @@ export class ForbiddenError extends Error {
  * not have.
  */
 export class EmailNotVerifiedError extends ForbiddenError {
-  readonly code = "email_not_verified" as const;
+  readonly code = 'email_not_verified' as const;
   constructor() {
-    super("Verify your email address before using the app");
-    this.name = "EmailNotVerifiedError";
+    super('Verify your email address before using the app');
+    this.name = 'EmailNotVerifiedError';
+  }
+}
+
+/**
+ * Supabase gave no answer, so nobody knows whether the caller may do this. It
+ * is refused all the same, but as an outage: a 401 or a 403 would tell the
+ * person they lost an access they still have.
+ */
+export class ServiceUnavailableError extends Error {
+  readonly status = 503 as const;
+  constructor() {
+    super('Service unavailable');
+    this.name = 'ServiceUnavailableError';
   }
 }
 
@@ -97,18 +111,22 @@ export function toErrorResponse(err: unknown): NextResponse {
   // 403 y no habría forma de ofrecer la acción correcta.
   if (err instanceof UnauthorizedError || err instanceof ForbiddenError) {
     const code = (err as unknown as { code?: unknown }).code;
-    if (typeof code === "string") {
+    if (typeof code === 'string') {
       return NextResponse.json(
         { error: err.message, code },
-        { status: err.status },
+        { status: err.status }
       );
     }
   }
-  if (err instanceof UnauthorizedError || err instanceof ForbiddenError) {
+  if (
+    err instanceof UnauthorizedError ||
+    err instanceof ForbiddenError ||
+    err instanceof ServiceUnavailableError
+  ) {
     return NextResponse.json({ error: err.message }, { status: err.status });
   }
-  console.error("[toErrorResponse] uncategorized error:", err);
-  return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  console.error('[toErrorResponse] uncategorized error:', err);
+  return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
 }
 
 /**
@@ -117,27 +135,27 @@ export function toErrorResponse(err: unknown): NextResponse {
  * buscar un problema de permisos que no existe.
  */
 export class MfaRequiredError extends ForbiddenError {
-  readonly code: "mfa_enrollment_required" | "mfa_challenge_required";
-  constructor(status: Exclude<MfaStatus, "satisfied">) {
+  readonly code: 'mfa_enrollment_required' | 'mfa_challenge_required';
+  constructor(status: Exclude<MfaStatus, 'satisfied'>) {
     super(
-      status === "enrollment_required"
-        ? "Set up two-factor authentication to manage configuration"
-        : "Enter your authentication code to continue",
+      status === 'enrollment_required'
+        ? 'Set up two-factor authentication to manage configuration'
+        : 'Enter your authentication code to continue'
     );
-    this.name = "MfaRequiredError";
+    this.name = 'MfaRequiredError';
     this.code =
-      status === "enrollment_required"
-        ? "mfa_enrollment_required"
-        : "mfa_challenge_required";
+      status === 'enrollment_required'
+        ? 'mfa_enrollment_required'
+        : 'mfa_challenge_required';
   }
 }
 
 /** La acción es crítica y la autenticación ya no es reciente. */
 export class ReauthRequiredError extends ForbiddenError {
-  readonly code = "reauth_required" as const;
+  readonly code = 'reauth_required' as const;
   constructor() {
-    super("Confirm your identity again to complete this action");
-    this.name = "ReauthRequiredError";
+    super('Confirm your identity again to complete this action');
+    this.name = 'ReauthRequiredError';
   }
 }
 
@@ -170,10 +188,14 @@ export interface AccountContext {
   assurance?: { aal: unknown; amr: unknown };
 }
 
+/** supabase-js reports 0 when no answer came; 5xx is Supabase failing. */
+const isUnanswered = (status: number) => status === 0 || status >= 500;
+
 /**
  * Resolve the caller's user + account + role in one round trip.
  *
  * Throws `UnauthorizedError` if there's no Supabase session.
+ * Throws `ServiceUnavailableError` if Supabase did not answer.
  * Throws `ForbiddenError` if the profile is missing account
  * fields (shouldn't happen post-017 migration; defensive guard
  * against profile rows that pre-date the backfill or were
@@ -189,6 +211,9 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     data: { user },
     error: userErr,
   } = await supabase.auth.getUser();
+  if (!user && isRetryableAuthFailure(userErr)) {
+    throw new ServiceUnavailableError();
+  }
   if (userErr || !user) {
     throw new UnauthorizedError();
   }
@@ -213,21 +238,22 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     throw new EmailNotVerifiedError();
   }
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("account_id, account_role")
-    .eq("user_id", user.id)
+  const { data, error, status } = await supabase
+    .from('profiles')
+    .select('account_id, account_role')
+    .eq('user_id', user.id)
     .maybeSingle();
 
   if (error) {
-    console.error("[getCurrentAccount] profile fetch error:", error);
-    throw new ForbiddenError("Could not load account context");
+    console.error('[getCurrentAccount] profile fetch error:', error);
+    if (isUnanswered(status)) throw new ServiceUnavailableError();
+    throw new ForbiddenError('Could not load account context');
   }
   if (!data || !data.account_id || !data.account_role) {
     // Pre-migration profile, or a manual insert that skipped the
     // signup trigger. The user is authenticated but the app has
     // no way to scope their queries — treat as forbidden.
-    throw new ForbiddenError("Profile is not linked to an account");
+    throw new ForbiddenError('Profile is not linked to an account');
   }
   if (!isAccountRole(data.account_role)) {
     // The DB enum should make this impossible, but a future
@@ -246,20 +272,25 @@ export async function getCurrentAccount(): Promise<AccountContext> {
   // and takes down the entire account context (issue #294). A lookup by
   // id needs no relationship inference and is gated by the same accounts
   // RLS, so it stays robust against cache staleness and older schemas.
-  const { data: account, error: accountErr } = await supabase
-    .from("accounts")
-    .select("id, name")
-    .eq("id", data.account_id)
+  const {
+    data: account,
+    error: accountErr,
+    status: accountStatus,
+  } = await supabase
+    .from('accounts')
+    .select('id, name')
+    .eq('id', data.account_id)
     .maybeSingle();
 
   if (accountErr) {
-    console.error("[getCurrentAccount] account fetch error:", accountErr);
-    throw new ForbiddenError("Could not load account context");
+    console.error('[getCurrentAccount] account fetch error:', accountErr);
+    if (isUnanswered(accountStatus)) throw new ServiceUnavailableError();
+    throw new ForbiddenError('Could not load account context');
   }
   if (!account) {
     // account_id points at no readable account row — orphaned profile
     // or an RLS gap. Same "can't scope this user" outcome as above.
-    throw new ForbiddenError("Profile is not linked to an account");
+    throw new ForbiddenError('Profile is not linked to an account');
   }
 
   return {
@@ -282,7 +313,7 @@ export async function getCurrentAccount(): Promise<AccountContext> {
  * falta.
  */
 export async function readAssurance(
-  ctx: AccountContext,
+  ctx: AccountContext
 ): Promise<{ aal: unknown; amr: unknown }> {
   // Reutiliza lo que `requireRole` ya leyó, si lo leyó. No escribe:
   // el único que rellena `ctx.assurance` es `requireRole`, que es
@@ -298,7 +329,7 @@ export async function readAssurance(
   if (ctx.assurance) return ctx.assurance;
   const { data, error } = await ctx.supabase.auth.getClaims();
   if (error || !data?.claims) {
-    throw new ForbiddenError("Could not verify the session");
+    throw new ForbiddenError('Could not verify the session');
   }
   const claims = data.claims as Record<string, unknown>;
   return { aal: claims.aal, amr: claims.amr };
@@ -338,7 +369,7 @@ export async function requireRole(min: AccountRole): Promise<AccountContext> {
   const ctx = await getCurrentAccount();
   if (!hasMinRole(ctx.role, min)) {
     throw new ForbiddenError(
-      `This action requires the '${min}' role or higher`,
+      `This action requires the '${min}' role or higher`
     );
   }
 
@@ -370,7 +401,7 @@ export async function requireRole(min: AccountRole): Promise<AccountContext> {
     // pedir las mismas claims en la misma petición.
     ctx.assurance = assurance;
     const status = deriveMfaStatus(assurance.aal, ctx.factors);
-    if (status !== "satisfied") throw new MfaRequiredError(status);
+    if (status !== 'satisfied') throw new MfaRequiredError(status);
   }
 
   return ctx;
