@@ -1,6 +1,7 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Database } from '@/types/database'
-import { currentLogContext } from '@/lib/observability/log'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/types/database';
+import { currentLogContext } from '@/lib/observability/log';
+import { fetchWithin } from './time-limit';
 
 // ------------------------------------------------------------
 // Service-role Supabase client — one lazy instance for the whole
@@ -24,46 +25,45 @@ import { currentLogContext } from '@/lib/observability/log'
 // all importing the Flows copy — so the duplication was costing six
 // files and buying nothing.
 // ------------------------------------------------------------
-let adminClient: SupabaseClient | null = null
+let adminClient: SupabaseClient | null = null;
 
-const LIMIT_SECONDS = 30
+const LIMIT_MS = 30_000;
 
 /**
  * Author of the change, for `audit_log` (migration 081). The service role has
  * no `auth.uid()`, so the server declares who it already authorised.
  */
-const ACTOR_HEADER = 'x-wacrm-actor'
+const ACTOR_HEADER = 'x-wacrm-actor';
 
 /** A request without an answer ends in an error instead of holding its caller. */
-function fetchWithLimit(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
-  const limit = new AbortController()
-  setTimeout(() => {
-    // `AbortError` by name: supabase-js repeats any other failed read.
-    limit.abort(
-      new DOMException(`Supabase did not answer within ${LIMIT_SECONDS} seconds`, 'AbortError')
-    )
-  }, LIMIT_SECONDS * 1000).unref()
-  const signal = init.signal ? AbortSignal.any([init.signal, limit.signal]) : limit.signal
+function fetchWithLimit(
+  input: RequestInfo | URL,
+  init: RequestInit = {}
+): Promise<Response> {
   // Inside `withRoute` the author comes from the request being served.
-  const userId = currentLogContext()?.userId
-  const headers = new Headers(init.headers)
-  if (userId && !headers.has(ACTOR_HEADER)) headers.set(ACTOR_HEADER, userId)
-  return fetch(input, { ...init, headers, signal })
+  const userId = currentLogContext()?.userId;
+  const headers = new Headers(init.headers);
+  if (userId && !headers.has(ACTOR_HEADER)) headers.set(ACTOR_HEADER, userId);
+  return fetchWithin(LIMIT_MS, input, { ...init, headers });
 }
 
 const newClient = (headers?: Record<string, string>) =>
-  createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
-    global: { fetch: fetchWithLimit, headers },
-  })
+  createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
+      global: { fetch: fetchWithLimit, headers },
+    }
+  );
 
 /**
  * `actorUserId`: the person on whose behalf an audited change is written, for
  * routes that do not use `withRoute`.
  */
 export function supabaseAdmin(actorUserId?: string): SupabaseClient {
-  if (actorUserId) return newClient({ [ACTOR_HEADER]: actorUserId })
-  adminClient ??= newClient()
-  return adminClient
+  if (actorUserId) return newClient({ [ACTOR_HEADER]: actorUserId });
+  adminClient ??= newClient();
+  return adminClient;
 }
 
 /**
@@ -73,6 +73,8 @@ export function supabaseAdmin(actorUserId?: string): SupabaseClient {
  * moves over when it is touched; the instance, the limits and the audited
  * author are the same.
  */
-export function supabaseAdminTyped(actorUserId?: string): SupabaseClient<Database> {
-  return supabaseAdmin(actorUserId) as unknown as SupabaseClient<Database>
+export function supabaseAdminTyped(
+  actorUserId?: string
+): SupabaseClient<Database> {
+  return supabaseAdmin(actorUserId) as unknown as SupabaseClient<Database>;
 }

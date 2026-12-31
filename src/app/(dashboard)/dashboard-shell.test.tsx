@@ -12,40 +12,40 @@
 // snapshot of the markup (the same HTML comes back) but is exactly what
 // loses the state, so counting is the only assertion that catches it.
 
-import { render as renderBare, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
-import { useEffect, useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render as renderBare, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { useEffect, useState } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The shell pulls in the sidebar, header, presence heartbeat, theme
 // sync and call provider — all of which reach for supabase, next-intl
 // and browser APIs. None of that is under test here; the question is
 // purely whether `children` survive an auth transition.
-vi.mock("@/components/layout/sidebar", () => ({ Sidebar: () => null }));
-vi.mock("@/components/layout/header", () => ({ Header: () => null }));
-vi.mock("@/components/presence/presence-heartbeat", () => ({
+vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
+vi.mock('@/components/layout/header', () => ({ Header: () => null }));
+vi.mock('@/components/presence/presence-heartbeat', () => ({
   PresenceHeartbeat: () => null,
 }));
-vi.mock("@/components/layout/account-theme-sync", () => ({
+vi.mock('@/components/layout/account-theme-sync', () => ({
   AccountThemeSync: () => null,
 }));
-vi.mock("@/components/calls/call-provider", () => ({
+vi.mock('@/components/calls/call-provider', () => ({
   CallProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 // The mobile navigation renders for real; only its realtime count is stubbed.
-vi.mock("@/hooks/use-unread-notifications", () => ({
+vi.mock('@/hooks/use-unread-notifications', () => ({
   useUnreadNotifications: () => 0,
 }));
-vi.mock("@/lib/diagnostics/auth-trace", () => ({
+vi.mock('@/lib/diagnostics/auth-trace', () => ({
   recordAuthTrace: vi.fn(),
   installAuthTraceHandle: vi.fn(),
 }));
 
 const push = vi.fn();
 const replace = vi.fn();
-vi.mock("next/navigation", () => ({
+vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace }),
-  usePathname: () => "/inbox",
+  usePathname: () => '/inbox',
 }));
 
 // P0-SEC-09: el shell llama a `useMfaGate`, que consulta el nivel de
@@ -58,9 +58,9 @@ vi.mock("next/navigation", () => ({
 // exactamente cuando la persona tiene un factor verificado. Se separan
 // porque el segundo factor pasó a ser OPCIONAL: sin factor no hay
 // redirect, y eso solo se puede distinguir mirando `nextLevel`.
-let currentLevel = "aal2";
-let nextLevel = "aal2";
-vi.mock("@/lib/supabase/client", () => ({
+let currentLevel = 'aal2';
+let nextLevel = 'aal2';
+vi.mock('@/lib/supabase/client', () => ({
   createClient: () => ({
     auth: {
       mfa: {
@@ -78,22 +78,23 @@ vi.mock("@/lib/supabase/client", () => ({
 let authState: {
   user: { id: string } | null;
   loading: boolean;
+  loadFailed?: boolean;
   accountRole?: string | null;
   profileLoading?: boolean;
   workspacePermissions?: ReadonlySet<string>;
 } = {
   user: null,
   loading: true,
-  accountRole: "agent",
+  accountRole: 'agent',
   profileLoading: false,
 };
-vi.mock("@/hooks/use-auth", () => ({
+vi.mock('@/hooks/use-auth', () => ({
   useAuth: () => authState,
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-const { DashboardShell } = await import("./dashboard-shell");
-const messages = (await import("../../../messages/es.json")).default;
+const { DashboardShell } = await import('./dashboard-shell');
+const messages = (await import('../../../messages/es.json')).default;
 
 /** Same provider the root layout mounts around the shell. */
 function render(ui: React.ReactElement) {
@@ -122,72 +123,72 @@ function StatefulChild({ onMount }: { onMount: () => void }) {
   return <div data-testid="child">{value}</div>;
 }
 
-describe("DashboardShell — el árbol sobrevive a las transiciones de auth", () => {
+describe('DashboardShell — el árbol sobrevive a las transiciones de auth', () => {
   beforeEach(() => {
     authState = {
       user: null,
       loading: true,
-      accountRole: "agent",
+      accountRole: 'agent',
       profileLoading: false,
     };
-    currentLevel = "aal2";
-    nextLevel = "aal2";
+    currentLevel = 'aal2';
+    nextLevel = 'aal2';
     replace.mockClear();
     push.mockClear();
   });
 
-  it("no monta children antes de la primera sesión", () => {
+  it('no monta children antes de la primera sesión', () => {
     const onMount = vi.fn();
     render(
       <DashboardShell>
         <StatefulChild onMount={onMount} />
-      </DashboardShell>,
+      </DashboardShell>
     );
 
     // An anonymous visitor must not mount the dashboard tree at all.
     expect(onMount).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("child")).toBeNull();
+    expect(screen.queryByTestId('child')).toBeNull();
   });
 
-  it("mantiene children montados cuando loading vuelve a true", () => {
+  it('mantiene children montados cuando loading vuelve a true', () => {
     const onMount = vi.fn();
-    authState = { ...authState, user: { id: "u1" }, loading: false };
+    authState = { ...authState, user: { id: 'u1' }, loading: false };
 
     const { rerender } = render(
       <DashboardShell>
         <StatefulChild onMount={onMount} />
-      </DashboardShell>,
+      </DashboardShell>
     );
 
-    const first = screen.getByTestId("child").textContent;
+    const first = screen.getByTestId('child').textContent;
     expect(onMount).toHaveBeenCalledTimes(1);
 
     // The transition under test.
-    authState = { ...authState, user: { id: "u1" }, loading: true };
+    authState = { ...authState, user: { id: 'u1' }, loading: true };
     rerender(
       <DashboardShell>
         <StatefulChild onMount={onMount} />
-      </DashboardShell>,
+      </DashboardShell>
     );
 
     // Still exactly one mount: the subtree was never torn down, so the
     // state it held is the same object it was before.
     expect(onMount).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("child").textContent).toBe(first);
+    expect(screen.getByTestId('child').textContent).toBe(first);
     // And the user is told something is happening.
-    expect(screen.getByTestId("session-overlay")).toBeInTheDocument();
+    expect(screen.getByTestId('session-overlay')).toBeInTheDocument();
   });
 
-  it("mantiene children montados cuando el usuario se vuelve null", () => {
+  it('mantiene children montados cuando el usuario se vuelve null', () => {
     const onMount = vi.fn();
-    authState = { ...authState, user: { id: "u1" }, loading: false };
+    authState = { ...authState, user: { id: 'u1' }, loading: false };
 
     const { rerender } = render(
       <DashboardShell>
         <StatefulChild onMount={onMount} />
-      </DashboardShell>,
+      </DashboardShell>
     );
-    const first = screen.getByTestId("child").textContent;
+    const first = screen.getByTestId('child').textContent;
 
     // This is the reproduced expulsion from P0-BUG-01: a SIGNED_OUT
     // arrives and `user` drops to null. The redirect may well fire —
@@ -197,110 +198,156 @@ describe("DashboardShell — el árbol sobrevive a las transiciones de auth", ()
     rerender(
       <DashboardShell>
         <StatefulChild onMount={onMount} />
-      </DashboardShell>,
+      </DashboardShell>
     );
 
     expect(onMount).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("child").textContent).toBe(first);
-    expect(screen.getByTestId("session-overlay")).toBeInTheDocument();
+    expect(screen.getByTestId('child').textContent).toBe(first);
+    expect(screen.getByTestId('session-overlay')).toBeInTheDocument();
   });
 
-  it("vuelve a mostrar la app sin remontar cuando la sesión se recupera", () => {
+  it('vuelve a mostrar la app sin remontar cuando la sesión se recupera', () => {
     const onMount = vi.fn();
-    authState = { ...authState, user: { id: "u1" }, loading: false };
+    authState = { ...authState, user: { id: 'u1' }, loading: false };
 
     const { rerender } = render(
       <DashboardShell>
         <StatefulChild onMount={onMount} />
-      </DashboardShell>,
+      </DashboardShell>
     );
-    const first = screen.getByTestId("child").textContent;
+    const first = screen.getByTestId('child').textContent;
 
     authState = { ...authState, user: null, loading: false };
     rerender(
       <DashboardShell>
         <StatefulChild onMount={onMount} />
-      </DashboardShell>,
+      </DashboardShell>
     );
 
-    authState = { ...authState, user: { id: "u1" }, loading: false };
+    authState = { ...authState, user: { id: 'u1' }, loading: false };
     rerender(
       <DashboardShell>
         <StatefulChild onMount={onMount} />
-      </DashboardShell>,
+      </DashboardShell>
     );
 
     // The whole point: the user comes back to the same working context,
     // not a freshly reset one.
     expect(onMount).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("child").textContent).toBe(first);
-    expect(screen.queryByTestId("session-overlay")).toBeNull();
+    expect(screen.getByTestId('child').textContent).toBe(first);
+    expect(screen.queryByTestId('session-overlay')).toBeNull();
   });
 });
 
-describe("DashboardShell — el segundo factor es opcional (P0-SEC-09)", () => {
-  it("un owner SIN segundo factor no va a ninguna parte", async () => {
+describe('DashboardShell — el segundo factor es opcional (P0-SEC-09)', () => {
+  it('un owner SIN segundo factor no va a ninguna parte', async () => {
     // El cambio que importa. La primera versión lo mandaba a /mfa y lo
     // dejaba delante de un QR sin más salida que escanearlo: el día del
     // despliegue eso bloqueó al owner del proyecto.
     authState = {
-      user: { id: "u1" },
+      user: { id: 'u1' },
       loading: false,
-      accountRole: "owner",
+      accountRole: 'owner',
       profileLoading: false,
     };
-    currentLevel = "aal1";
-    nextLevel = "aal1"; // sin factor verificado
+    currentLevel = 'aal1';
+    nextLevel = 'aal1'; // sin factor verificado
 
     render(
       <DashboardShell>
         <StatefulChild onMount={vi.fn()} />
-      </DashboardShell>,
+      </DashboardShell>
     );
 
     await new Promise((r) => setTimeout(r, 50));
     expect(replace).not.toHaveBeenCalled();
-    expect(screen.getByTestId("child")).toBeTruthy();
+    expect(screen.getByTestId('child')).toBeTruthy();
   });
 
-  it("quien SÍ lo activó y no lo ha usado va a /mfa, sin perder el árbol", async () => {
+  it('quien SÍ lo activó y no lo ha usado va a /mfa, sin perder el árbol', async () => {
     // La otra mitad: si lo activaste, hay que usarlo. Y el redirect no
     // puede costar el estado montado — sería el bug de P0-BUG-02
     // entrando por otra puerta.
     authState = {
-      user: { id: "u1" },
+      user: { id: 'u1' },
       loading: false,
-      accountRole: "agent",
+      accountRole: 'agent',
       profileLoading: false,
     };
-    currentLevel = "aal1";
-    nextLevel = "aal2"; // tiene factor verificado
+    currentLevel = 'aal1';
+    nextLevel = 'aal2'; // tiene factor verificado
 
     const onMount = vi.fn();
     render(
       <DashboardShell>
         <StatefulChild onMount={onMount} />
-      </DashboardShell>,
+      </DashboardShell>
     );
 
     await vi.waitFor(() => expect(replace).toHaveBeenCalled());
-    expect(String(replace.mock.calls[0][0])).toContain("/mfa");
+    expect(String(replace.mock.calls[0][0])).toContain('/mfa');
     expect(onMount).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("child")).toBeTruthy();
+    expect(screen.getByTestId('child')).toBeTruthy();
   });
 });
 
-describe("DashboardShell — navegación móvil", () => {
-  it("ofrece Actividad y Más, y Bandeja solo con permiso para leer conversaciones", () => {
-    authState = { user: { id: "u1" }, loading: false };
+describe('DashboardShell — navegación móvil', () => {
+  it('ofrece Actividad y Más, y Bandeja solo con permiso para leer conversaciones', () => {
+    authState = { user: { id: 'u1' }, loading: false };
     const view = render(<DashboardShell>{null}</DashboardShell>);
-    const nav = screen.getByRole("navigation", { name: "Navegación" });
-    expect(nav).toHaveTextContent("Actividad");
-    expect(nav).toHaveTextContent("Más");
-    expect(nav).not.toHaveTextContent("Bandeja");
+    const nav = screen.getByRole('navigation', { name: 'Navegación' });
+    expect(nav).toHaveTextContent('Actividad');
+    expect(nav).toHaveTextContent('Más');
+    expect(nav).not.toHaveTextContent('Bandeja');
 
-    authState = { ...authState, workspacePermissions: new Set(["conversations.read"]) };
+    authState = {
+      ...authState,
+      workspacePermissions: new Set(['conversations.read']),
+    };
     view.rerender(<DashboardShell>{null}</DashboardShell>);
-    expect(nav).toHaveTextContent("Bandeja");
+    expect(nav).toHaveTextContent('Bandeja');
+  });
+});
+
+describe('DashboardShell — cuando no se pudo saber quién entra', () => {
+  beforeEach(() => push.mockClear());
+
+  const abrir = (estado: Partial<typeof authState>) => {
+    authState = {
+      user: null,
+      loading: false,
+      loadFailed: false,
+      profileLoading: false,
+      ...estado,
+    };
+    render(
+      <DashboardShell>
+        <p>contenido</p>
+      </DashboardShell>
+    );
+  };
+
+  it('sin respuesta sobre la sesión ofrece reintentar en vez de ir a /login', () => {
+    abrir({ loadFailed: true });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No pudimos conectar con el servidor'
+    );
+    expect(
+      screen.getByRole('button', { name: 'Reintentar' })
+    ).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('sin perfil o permisos lo ofrece sobre la pantalla, que sigue montada', () => {
+    abrir({ user: { id: 'u1' }, loadFailed: true });
+    expect(
+      screen.getByRole('button', { name: 'Reintentar' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('contenido')).toBeInTheDocument();
+  });
+
+  it('sin sesión sigue yendo a /login', () => {
+    abrir({});
+    expect(push).toHaveBeenCalledWith(expect.stringContaining('/login'));
   });
 });
