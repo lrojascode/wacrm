@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { revokeDevicePush } from "@/lib/push/device";
+import { revokeDevicePush } from '@/lib/push/device';
 import {
   createContext,
   useContext,
@@ -10,25 +10,38 @@ import {
   useMemo,
   useRef,
   type ReactNode,
-} from "react";
-import { createClient } from "@/lib/supabase/client";
-import type { User } from "@supabase/supabase-js";
-import { NextIntlClientProvider } from "next-intl";
-import { DEFAULT_CURRENCY } from "@/lib/currency";
+} from 'react';
+import { createClient } from '@/lib/supabase/client';
+import {
+  AUTH_LIMIT_MS,
+  DATA_LIMIT_MS,
+  fetchWithin,
+} from '@/lib/supabase/time-limit';
+import type { User } from '@supabase/supabase-js';
+import { NextIntlClientProvider } from 'next-intl';
+import { DEFAULT_CURRENCY } from '@/lib/currency';
 import {
   canEditSettings as canEditSettingsFor,
   canManageMembers as canManageMembersFor,
   canSendMessages as canSendMessagesFor,
   isAccountRole,
   type AccountRole,
-} from "@/lib/auth/roles";
-import { isWorkspacePermission, type WorkspacePermission } from "@/lib/auth/permissions";
-import { DEFAULT_TIME_ZONE, isTimeZone, setTimeZone } from "@/lib/i18n/time-zone";
-import { isMode, isThemeId, type Mode, type ThemeId } from "@/lib/themes";
+} from '@/lib/auth/roles';
+import { isRetryableAuthFailure } from '@/lib/auth/session-failure';
+import {
+  isWorkspacePermission,
+  type WorkspacePermission,
+} from '@/lib/auth/permissions';
+import {
+  DEFAULT_TIME_ZONE,
+  isTimeZone,
+  setTimeZone,
+} from '@/lib/i18n/time-zone';
+import { isMode, isThemeId, type Mode, type ThemeId } from '@/lib/themes';
 import {
   installAuthTraceHandle,
   recordAuthTrace,
-} from "@/lib/diagnostics/auth-trace";
+} from '@/lib/diagnostics/auth-trace';
 
 interface Profile {
   id: string;
@@ -95,6 +108,12 @@ interface AuthContextValue {
    * and may take the "not opted in" branch incorrectly.
    */
   profileLoading: boolean;
+  /**
+   * The session, the profile or the permissions never arrived, so no screen
+   * can tell what this person may see. False as soon as they do, and for a
+   * later refresh that fails: the previous answer still stands then.
+   */
+  loadFailed: boolean;
   signOut: () => Promise<void>;
   /** Re-fetch the current user's profile row — call after a save from
    *  the settings form so header/sidebar reflect the change without a
@@ -153,27 +172,7 @@ const SIGN_OUT_CONFIRM_DELAY_MS = 1_200;
 const PERMISSIONS_REFRESH_MS = 60_000;
 
 /** The same one i18n/request.ts uses. */
-const LOCALE = process.env.NEXT_PUBLIC_APP_LOCALE || "en";
-
-/**
- * Is this failure "the network let us down" rather than "the server
- * says you are not signed in"?
- *
- * Only the second justifies ending the session. auth-js marks the first
- * kind with `AuthRetryableFetchError`, and its own refresh path makes
- * exactly this distinction — see the comment at GoTrueClient
- * `_recoverAndRefresh`, which refuses to drop a session on a retryable
- * error. Anything without a definite HTTP status is treated as
- * transport, which is the conservative reading.
- */
-function isRetryableAuthFailure(error: unknown): boolean {
-  if (!error) return false;
-  const err = error as { name?: string; status?: number };
-  if (err.name === "AuthRetryableFetchError") return true;
-  if (typeof err.status !== "number") return true;
-  // 5xx is the server failing, not the caller being unauthenticated.
-  return err.status >= 500;
-}
+const LOCALE = process.env.NEXT_PUBLIC_APP_LOCALE || 'en';
 
 type AccountRow = Partial<AccountSummary> & { id: string; name: string };
 
@@ -194,39 +193,57 @@ type AccountRow = Partial<AccountSummary> & { id: string; name: string };
  */
 async function readAccount(
   supabase: ReturnType<typeof createClient>,
-  accountId?: string,
+  accountId?: string
 ): Promise<{
   row: AccountRow | null;
-  error: { message: string; details?: string | null; hint?: string | null; code?: string } | null;
+  error: {
+    message: string;
+    details?: string | null;
+    hint?: string | null;
+    code?: string;
+  } | null;
 }> {
   // Newest first; each entry drops exactly one release's columns.
   const COLUMN_TIERS = [
-    "id, name, default_currency, brand_name, logo_url, brand_display_mode, brand_logo_size, theme, mode, timezone", // 080
-    "id, name, default_currency, brand_name, logo_url, brand_display_mode, brand_logo_size, theme, mode", // 051
-    "id, name, default_currency, brand_name, logo_url, brand_display_mode, brand_logo_size", // 048
-    "id, name, default_currency, brand_name, logo_url", // 043
-    "id, name, default_currency", // 021
+    'id, name, default_currency, brand_name, logo_url, brand_display_mode, brand_logo_size, theme, mode, timezone', // 080
+    'id, name, default_currency, brand_name, logo_url, brand_display_mode, brand_logo_size, theme, mode', // 051
+    'id, name, default_currency, brand_name, logo_url, brand_display_mode, brand_logo_size', // 048
+    'id, name, default_currency, brand_name, logo_url', // 043
+    'id, name, default_currency', // 021
   ];
   let error = null;
   for (const columns of COLUMN_TIERS) {
-    const table = supabase.from("accounts").select(columns);
+    const table = supabase.from('accounts').select(columns);
     const attempt = accountId
-      ? await table.eq("id", accountId).maybeSingle()
+      ? await table.eq('id', accountId).maybeSingle()
       : await table.limit(2);
     if (!attempt.error) {
       const row = Array.isArray(attempt.data)
-        ? attempt.data.length === 1 ? attempt.data[0] : null
+        ? attempt.data.length === 1
+          ? attempt.data[0]
+          : null
         : attempt.data;
       return { row: row as AccountRow | null, error: null };
     }
     error = attempt.error;
+    // No answer: asking again for fewer columns would only wait once more.
+    if (attempt.status === 0) break;
   }
   return { row: null, error };
 }
 
-/** Rejects only when there was no answer, which says nothing about access. */
+/** Rejects when there was no answer, which says nothing about access. */
 async function readPermissions(signal?: AbortSignal) {
-  const response = await fetch("/api/account/permissions", { cache: "no-store", signal });
+  const response = await fetchWithin(
+    DATA_LIMIT_MS,
+    '/api/account/permissions',
+    {
+      cache: 'no-store',
+      signal,
+    }
+  );
+  if (response.status >= 500)
+    throw new Error(`Permissions: HTTP ${response.status}`);
   return response.ok ? await response.json() : null;
 }
 
@@ -245,6 +262,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // settles later. Callers that gate on `profile.*` need to know which
   // window they're in — see the type doc above.
   const [profileLoading, setProfileLoading] = useState(true);
+  const [sessionFailed, setSessionFailed] = useState(false);
+  const [profileFailed, setProfileFailed] = useState(false);
 
   // Tracks the user ID we've successfully initiated/completed fetching
   // a profile for. This prevents redundant re-fetches and toggling
@@ -268,24 +287,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     accountRead.catch(() => {});
     try {
       const { data, error } = await supabase
-        .from("profiles")
+        .from('profiles')
         .select(
-          "id, full_name, email, avatar_url, role, beta_features, account_id, account_role",
+          'id, full_name, email, avatar_url, role, beta_features, account_id, account_role'
         )
-        .eq("user_id", userId)
+        .eq('user_id', userId)
         .maybeSingle();
 
       if (error) {
-        console.error("[AuthProvider] fetchProfile error:", {
+        console.error('[AuthProvider] fetchProfile error:', {
           message: error.message,
           details: error.details,
           hint: error.hint,
           code: error.code,
         });
         lastFetchedUserIdRef.current = null;
+        setProfileFailed(true);
         return;
       }
 
+      setProfileFailed(false);
       if (data) {
         // Load the account with a plain lookup by id instead of an
         // embedded FK join. The embed (`account:accounts!inner(...)`)
@@ -303,11 +324,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // when it does not match the profile.
           let { row: account, error: accountErr } = await accountRead;
           if (!accountErr && account?.id !== data.account_id) {
-            ({ row: account, error: accountErr } = await readAccount(supabase, data.account_id));
+            ({ row: account, error: accountErr } = await readAccount(
+              supabase,
+              data.account_id
+            ));
           }
 
           if (accountErr) {
-            console.error("[AuthProvider] fetchAccount error:", {
+            console.error('[AuthProvider] fetchAccount error:', {
               message: accountErr.message,
               details: accountErr.details,
               hint: accountErr.hint,
@@ -334,7 +358,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               // owner's choice look like it never saved.
               theme: isThemeId(row.theme) ? row.theme : null,
               mode: isMode(row.mode) ? row.mode : null,
-              timezone: isTimeZone(row.timezone) ? row.timezone : DEFAULT_TIME_ZONE,
+              timezone: isTimeZone(row.timezone)
+                ? row.timezone
+                : DEFAULT_TIME_ZONE,
             };
           }
         }
@@ -369,21 +395,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         lastFetchedUserIdRef.current = null;
       }
     } catch (err) {
-      console.error("[AuthProvider] fetchProfile threw:", err);
+      console.error('[AuthProvider] fetchProfile threw:', err);
       lastFetchedUserIdRef.current = null;
+      setProfileFailed(true);
     } finally {
       setProfileLoading(false);
     }
   }, []);
 
   // First load of a user: everything the screens wait for, in one round.
-  const loadUser = useCallback((userId: string) => {
-    if (userId === lastFetchedUserIdRef.current) return;
-    const request = document.visibilityState === "hidden" ? null : readPermissions();
-    request?.catch(() => {});
-    firstPermissionsRef.current = request;
-    void fetchProfile(userId);
-  }, [fetchProfile]);
+  const loadUser = useCallback(
+    (userId: string) => {
+      if (userId === lastFetchedUserIdRef.current) return;
+      const request =
+        document.visibilityState === 'hidden' ? null : readPermissions();
+      request?.catch(() => {});
+      firstPermissionsRef.current = request;
+      void fetchProfile(userId);
+    },
+    [fetchProfile]
+  );
 
   // Set by `signOut()` so the listener can tell a user-initiated sign
   // out (apply at once) from one the library reported on its own
@@ -402,9 +433,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // auth event follows a return to the tab, and by how long.
     installAuthTraceHandle();
     const onVisibilityForTrace = () => {
-      recordAuthTrace("visibility", document.visibilityState);
+      recordAuthTrace('visibility', document.visibilityState);
     };
-    document.addEventListener("visibilitychange", onVisibilityForTrace);
+    document.addEventListener('visibilitychange', onVisibilityForTrace);
 
     // ---- Sign-out confirmation (P0-BUG-03, defect B) ----
     //
@@ -415,6 +446,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted) return;
       lastFetchedUserIdRef.current = null;
       firstPermissionsRef.current = null;
+      setSessionFailed(false);
       setUser(null);
       setProfile(null);
       setAccount(null);
@@ -444,7 +476,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (data?.user) {
             // The session was there all along. Adopt it and carry on —
             // the user never noticed anything.
-            recordAuthTrace("auth-event", "signout:refuted", { hasSession: true });
+            recordAuthTrace('auth-event', 'signout:refuted', {
+              hasSession: true,
+            });
             if (!mounted) return;
             setUser(data.user);
             loadUser(data.user.id);
@@ -466,23 +500,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // which will serve data to an invalid token. The cost of a
           // wrong guess in this direction is a stale-looking screen;
           // in the other direction it is the user's work, destroyed.
-          recordAuthTrace("auth-event", "signout:unverified", { hasSession: false });
+          recordAuthTrace('auth-event', 'signout:unverified', {
+            hasSession: false,
+          });
+          setSessionFailed(true);
           setLoading(false);
           return;
         }
 
-        recordAuthTrace("auth-event", "signout:confirmed", { hasSession: false });
+        recordAuthTrace('auth-event', 'signout:confirmed', {
+          hasSession: false,
+        });
         applySignedOut();
       }, SIGN_OUT_CONFIRM_DELAY_MS);
     };
 
     const safetyTimer = setTimeout(() => {
       if (mounted) {
-        console.warn("[AuthProvider] getSession() timed out after 3s");
+        console.warn('[AuthProvider] getSession() timed out');
+        setSessionFailed(true);
         setLoading(false);
         setProfileLoading(false);
       }
-    }, 3000);
+    }, AUTH_LIMIT_MS);
 
     const init = async () => {
       try {
@@ -491,11 +531,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           error,
         } = await supabase.auth.getSession();
 
-        if (error) console.error("[AuthProvider] getSession error:", error.message);
+        if (error)
+          console.error('[AuthProvider] getSession error:', error.message);
 
         if (!mounted) return;
         const currentUser = session?.user ?? null;
         setUser(currentUser);
+        // An expired token that could not be renewed is not a sign-out.
+        setSessionFailed(!currentUser && isRetryableAuthFailure(error));
 
         if (currentUser) {
           // Don't block session loading on profile fetch — chrome
@@ -510,7 +553,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setProfileLoading(false);
         }
       } catch (err) {
-        console.error("[AuthProvider] init threw:", err);
+        console.error('[AuthProvider] init threw:', err);
+        if (mounted) setSessionFailed(true);
       } finally {
         if (mounted) setLoading(false);
         clearTimeout(safetyTimer);
@@ -524,7 +568,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
       // Diagnostic for P0-BUG-01. No-op unless NEXT_PUBLIC_AUTH_TRACE=1.
-      recordAuthTrace("auth-event", _event, { hasSession: session !== null });
+      recordAuthTrace('auth-event', _event, { hasSession: session !== null });
       const currentUser = session?.user ?? null;
 
       if (currentUser) {
@@ -557,7 +601,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mounted = false;
       clearTimeout(safetyTimer);
       cancelPendingSignOut();
-      document.removeEventListener("visibilitychange", onVisibilityForTrace);
+      document.removeEventListener('visibilitychange', onVisibilityForTrace);
       subscription.unsubscribe();
     };
   }, [loadUser]);
@@ -573,7 +617,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setProfile(null);
     setAccount(null);
-    window.location.href = "/login";
+    window.location.href = '/login';
   }, []);
 
   const refreshProfile = useCallback(async () => {
@@ -590,57 +634,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return {
       accountRole: role,
       accountId: profile?.account_id ?? null,
-      isOwner: role === "owner",
-      isAdmin: role === "admin",
-      isAgent: role === "agent",
-      isViewer: role === "viewer",
+      isOwner: role === 'owner',
+      isAdmin: role === 'admin',
+      isAgent: role === 'agent',
+      isViewer: role === 'viewer',
       canManageMembers: role ? canManageMembersFor(role) : false,
       canEditSettings: role ? canEditSettingsFor(role) : false,
       canSendMessages: role ? canSendMessagesFor(role) : false,
     };
   }, [profile?.account_role, profile?.account_id]);
 
-  const permissionIdentity = user?.id && derived.accountId
-    ? `${user.id}:${derived.accountId}:${derived.accountRole}`
-    : null;
+  const permissionIdentity =
+    user?.id && derived.accountId
+      ? `${user.id}:${derived.accountId}:${derived.accountRole}`
+      : null;
   const [permissionSnapshot, setPermissionSnapshot] = useState<{
     identity: string;
     permissions: ReadonlySet<WorkspacePermission>;
   } | null>(null);
+  const [permissionsFailedFor, setPermissionsFailedFor] = useState<
+    string | null
+  >(null);
 
   useEffect(() => {
     if (!permissionIdentity || !derived.accountId) return;
     const controller = new AbortController();
     let requestId = 0;
     const refresh = async () => {
-      if (document.visibilityState === "hidden") return;
+      if (document.visibilityState === 'hidden') return;
       const id = ++requestId;
       let permissions: WorkspacePermission[] = [];
       try {
         const first = firstPermissionsRef.current;
         firstPermissionsRef.current = null;
-        const payload = (await (first ?? readPermissions(controller.signal))) as {
+        const payload = (await (first ??
+          readPermissions(controller.signal))) as {
           accountId?: string;
           permissions?: unknown[];
         } | null;
-        if (payload?.accountId === derived.accountId && Array.isArray(payload?.permissions)) {
+        if (
+          payload?.accountId === derived.accountId &&
+          Array.isArray(payload?.permissions)
+        ) {
           permissions = payload.permissions.filter(isWorkspacePermission);
         }
       } catch {
         // The request never got an answer, e.g. a phone waking up without
         // network. That says nothing about access: keep the last answer for
-        // this same identity. Every server mutation and data policy rechecks.
+        // this same identity, and without one say so (`loadFailed`) instead of
+        // denying the page. Every server mutation and data policy rechecks.
         if (id === requestId && !controller.signal.aborted) {
-          setPermissionSnapshot((previous) =>
-            previous?.identity === permissionIdentity
-              ? previous
-              : { identity: permissionIdentity, permissions: new Set() },
-          );
+          setPermissionsFailedFor(permissionIdentity);
         }
         return;
       }
       if (id === requestId && !controller.signal.aborted) {
-        setPermissionSnapshot({ identity: permissionIdentity, permissions: new Set(permissions) });
+        setPermissionSnapshot({
+          identity: permissionIdentity,
+          permissions: new Set(permissions),
+        });
       }
     };
 
@@ -648,19 +700,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // The inbox pulse says when they changed (use-total-unread); this is the
     // safety net behind it.
     const timer = window.setInterval(refresh, PERMISSIONS_REFRESH_MS);
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("workspace-permissions-updated", refresh);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('workspace-permissions-updated', refresh);
     return () => {
       controller.abort();
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("workspace-permissions-updated", refresh);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('workspace-permissions-updated', refresh);
     };
   }, [derived.accountId, permissionIdentity]);
 
-  const workspacePermissions = permissionSnapshot?.identity === permissionIdentity
-    ? permissionSnapshot.permissions
-    : null;
+  const workspacePermissions =
+    permissionSnapshot?.identity === permissionIdentity
+      ? permissionSnapshot.permissions
+      : null;
+
+  const loadFailed =
+    (sessionFailed && !user) ||
+    (profileFailed && !profile) ||
+    (permissionIdentity !== null &&
+      permissionsFailedFor === permissionIdentity &&
+      workspacePermissions === null);
 
   return (
     <AuthContext.Provider
@@ -669,6 +729,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         loading,
         profileLoading,
+        loadFailed,
         signOut,
         refreshProfile,
         account,
@@ -678,7 +739,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }}
     >
       {/* Every date below is written on the business's clock. */}
-      <NextIntlClientProvider locale={LOCALE} timeZone={account?.timezone ?? DEFAULT_TIME_ZONE}>
+      <NextIntlClientProvider
+        locale={LOCALE}
+        timeZone={account?.timezone ?? DEFAULT_TIME_ZONE}
+      >
         {children}
       </NextIntlClientProvider>
     </AuthContext.Provider>
@@ -701,8 +765,9 @@ export function useAuth(): AuthContextValue {
       profile: null,
       loading: false,
       profileLoading: false,
+      loadFailed: false,
       signOut: async () => {
-        window.location.href = "/login";
+        window.location.href = '/login';
       },
       refreshProfile: async () => {},
       account: null,

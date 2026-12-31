@@ -8,15 +8,27 @@ vi.mock('@/lib/diagnostics/auth-trace', () => ({
   installAuthTraceHandle: vi.fn(),
 }));
 
-interface Request { what: string; answer: (value: unknown) => void }
+interface Request {
+  what: string;
+  answer: (value: unknown) => void;
+}
 let requests: Request[] = [];
-const ask = (what: string) => new Promise((answer) => { requests.push({ what, answer }); });
+const ask = (what: string) =>
+  new Promise((answer) => {
+    requests.push({ what, answer });
+  });
 let emit: (event: string, session: unknown) => void = () => {};
 
 const session = { user: { id: 'u1' } };
 const profile = {
-  id: 'p1', full_name: 'Ana', email: 'ana@example.test', avatar_url: null, role: null,
-  beta_features: [], account_id: 'acct', account_role: 'agent',
+  id: 'p1',
+  full_name: 'Ana',
+  email: 'ana@example.test',
+  avatar_url: null,
+  role: null,
+  beta_features: [],
+  account_id: 'acct',
+  account_role: 'agent',
 };
 const company = { id: 'acct', name: 'Empresa', default_currency: 'PEN' };
 
@@ -24,11 +36,17 @@ const company = { id: 'acct', name: 'Empresa', default_currency: 'PEN' };
 function query(table: string) {
   const filters: string[] = [];
   const builder: Record<string, unknown> = {
-    then: (ok: (value: unknown) => unknown, fail: (reason: unknown) => unknown) =>
-      ask([table, ...filters].join(' ')).then(ok, fail),
+    then: (
+      ok: (value: unknown) => unknown,
+      fail: (reason: unknown) => unknown
+    ) => ask([table, ...filters].join(' ')).then(ok, fail),
   };
-  for (const method of ['select', 'limit', 'maybeSingle']) builder[method] = () => builder;
-  builder.eq = (column: string, value: string) => { filters.push(`${column}=${value}`); return builder; };
+  for (const method of ['select', 'limit', 'maybeSingle'])
+    builder[method] = () => builder;
+  builder.eq = (column: string, value: string) => {
+    filters.push(`${column}=${value}`);
+    return builder;
+  };
   return builder;
 }
 
@@ -48,27 +66,50 @@ vi.mock('@/lib/supabase/client', () => ({
 const { AuthProvider, useAuth } = await import('@/hooks/use-auth');
 
 function Probe() {
-  const { profileLoading, account, workspacePermissions, defaultCurrency } = useAuth();
+  const {
+    profileLoading,
+    account,
+    workspacePermissions,
+    defaultCurrency,
+    loadFailed,
+  } = useAuth();
   return (
     <output>
       {`${profileLoading ? 'cargando' : 'listo'} ${account?.name ?? '-'} ${defaultCurrency} `}
-      {workspacePermissions ? [...workspacePermissions].join(',') || 'ninguno' : 'sin permisos'}
+      {workspacePermissions
+        ? [...workspacePermissions].join(',') || 'ninguno'
+        : 'sin permisos'}
+      {loadFailed && ' aviso'}
     </output>
   );
 }
 
-const open = () => render(<AuthProvider><Probe /></AuthProvider>);
+const open = () =>
+  render(
+    <AuthProvider>
+      <Probe />
+    </AuthProvider>
+  );
 const asked = () => requests.map(({ what }) => what);
-const answer = (what: string, value: unknown) => act(async () => {
-  const index = requests.findIndex((request) => request.what.startsWith(what));
-  requests.splice(index, 1)[0].answer(value);
+const answer = (what: string, value: unknown) =>
+  act(async () => {
+    const index = requests.findIndex((request) =>
+      request.what.startsWith(what)
+    );
+    requests.splice(index, 1)[0].answer(value);
+  });
+const permissions = (accountId: string, list: string[]) => ({
+  ok: true,
+  status: 200,
+  json: async () => ({ accountId, permissions: list }),
 });
-const permissions = (accountId: string, list: string[]) =>
-  ({ ok: true, json: async () => ({ accountId, permissions: list }) });
 
 beforeEach(() => {
   requests = [];
-  vi.stubGlobal('fetch', vi.fn((url: string) => ask(url)));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => ask(url))
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -76,12 +117,18 @@ describe('arranque de la sesión', () => {
   it('pide perfil, empresa y permisos sin esperar a ninguno', async () => {
     open();
     await waitFor(() => expect(asked()).toHaveLength(3));
-    expect(asked().sort()).toEqual(['/api/account/permissions', 'accounts', 'profiles user_id=u1']);
+    expect(asked().sort()).toEqual([
+      '/api/account/permissions',
+      'accounts',
+      'profiles user_id=u1',
+    ]);
 
     await answer('/api', permissions('acct', ['contacts.read']));
     await answer('accounts', { data: [company], error: null });
     await answer('profiles', { data: profile, error: null });
-    expect(await screen.findByText('listo Empresa PEN contacts.read')).toBeInTheDocument();
+    expect(
+      await screen.findByText('listo Empresa PEN contacts.read')
+    ).toBeInTheDocument();
     // Nada más en vuelo: lo siguiente que se pida ya son los datos.
     expect(asked()).toEqual([]);
   });
@@ -101,7 +148,9 @@ describe('arranque de la sesión', () => {
     await answer('/api', permissions('otra', ['contacts.read']));
     await answer('accounts', { data: [company], error: null });
     await answer('profiles', { data: profile, error: null });
-    expect(await screen.findByText('listo Empresa PEN ninguno')).toBeInTheDocument();
+    expect(
+      await screen.findByText('listo Empresa PEN ninguno')
+    ).toBeInTheDocument();
   });
 
   it('si la lectura rápida no trae la empresa del perfil, la busca por su id', async () => {
@@ -112,6 +161,37 @@ describe('arranque de la sesión', () => {
     await answer('profiles', { data: profile, error: null });
     await waitFor(() => expect(asked()).toEqual(['accounts id=acct']));
     await answer('accounts', { data: company, error: null });
-    expect(await screen.findByText('listo Empresa PEN contacts.read')).toBeInTheDocument();
+    expect(
+      await screen.findByText('listo Empresa PEN contacts.read')
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'una avería avisa, sin negar el acceso',
+      503,
+      'listo Empresa PEN sin permisos aviso',
+    ],
+    ['un rechazo sí lo niega', 403, 'listo Empresa PEN ninguno'],
+  ])('permisos: %s', async (_nombre, status, texto) => {
+    open();
+    await waitFor(() => expect(asked()).toHaveLength(3));
+    await answer('/api', { ok: false, status });
+    await answer('accounts', { data: [company], error: null });
+    await answer('profiles', { data: profile, error: null });
+    expect(await screen.findByText(texto)).toBeInTheDocument();
+  });
+
+  it('la empresa que no contesta no se vuelve a pedir columna a columna', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    open();
+    await waitFor(() => expect(asked()).toHaveLength(3));
+    await answer('/api', permissions('acct', ['contacts.read']));
+    await answer('accounts', {
+      data: null,
+      error: { message: 'AbortError' },
+      status: 0,
+    });
+    expect(asked()).toEqual(['profiles user_id=u1']);
   });
 });
