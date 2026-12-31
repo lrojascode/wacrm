@@ -1027,6 +1027,14 @@ export const ROUTES: Record<string, RouteCase> = {
     call: () => ({ params: { size: '192' } }),
   },
 
+  // --- App móvil
+  'mobile/compat#GET': {
+    access: {
+      open: 'La app pregunta la versión mínima antes de iniciar sesión',
+      stranger: 200,
+    },
+  },
+
   // --- Archivos del chat
   'media/[bucket]/[...path]#GET': {
     access: viewer,

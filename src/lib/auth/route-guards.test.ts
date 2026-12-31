@@ -75,6 +75,8 @@ const UNAUTHENTICATED_BY_DESIGN: Record<string, string> = {
   'health/route.ts':
     'Health check — only a status without the x-cron-secret header',
   'health/live/route.ts': 'Health check — says that the process answers',
+  'mobile/compat/route.ts':
+    'La app pregunta la versión mínima antes de iniciar sesión: una constante, sin datos',
   'health/operations/route.ts':
     'Health check — only a status without the x-cron-secret header',
   'health/client-error/route.ts':
