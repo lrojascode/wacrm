@@ -69,6 +69,20 @@ vi.mock('@/lib/auth/guard', async (original) => {
     },
   };
 });
+// `media/[bucket]` envuelve la guardia: el envoltorio conserva la declaración.
+vi.mock('@/lib/storage/media-serve', async (original) => {
+  const serve = await original<typeof import('@/lib/storage/media-serve')>();
+  return {
+    ...serve,
+    uncached<A extends unknown[]>(
+      handler: (request: Request, ...args: A) => Promise<Response>
+    ) {
+      const wrapped = serve.uncached(handler);
+      if (mobileHandlers.has(handler)) mobileHandlers.add(wrapped);
+      return wrapped;
+    },
+  };
+});
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => session.client,
 }));

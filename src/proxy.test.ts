@@ -360,6 +360,8 @@ describe('proxy — qué peticiones comprueban la sesión', () => {
     '/api/health/notices',
     '/api/healthy',
     '/api/account/permissions',
+    '/api/mobile/compatible',
+    '/api/mobile/compat/x',
   ])('%s: sí', (url) => {
     expect(pasa(url)).toBe(true);
   });
@@ -367,6 +369,7 @@ describe('proxy — qué peticiones comprueban la sesión', () => {
   it.each([
     '/api/health',
     '/api/health/operations',
+    '/api/mobile/compat',
     '/_next/static/a.js',
     '/_next/image',
     '/favicon.ico',

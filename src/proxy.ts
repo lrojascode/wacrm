@@ -232,7 +232,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // The health checks answer without Supabase: a session lookup here would
-    // hold them while it is down.
+    // hold them while it is down. Nor does the app's version check use it.
     //
     // Nor do the pages Next fetches ahead for each link in sight: they were
     // some 30 session lookups per page opened. What comes back has no data,
@@ -242,7 +242,7 @@ export const config = {
         '/((?!api(?:/|$)|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
       missing: [{ type: 'header', key: 'next-router-prefetch' }],
     },
-    // The API always does, whatever headers the request carries.
-    '/(api(?!/health(?:/(?!notices)|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$)(?:/.*)?)',
+    // The rest of the API always does, whatever headers the request carries.
+    '/(api(?!/health(?:/(?!notices)|$)|/mobile/compat$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$)(?:/.*)?)',
   ],
 };

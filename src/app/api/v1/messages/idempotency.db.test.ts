@@ -1,60 +1,96 @@
 // Repetir una petición devuelve el mismo mensaje (API-005).
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 
-import { admin, createApiKey, createChat, createCompany, dropCompany, must, provider, type Company } from "@/test/db/harness";
+import {
+  admin,
+  createApiKey,
+  createChat,
+  createCompany,
+  dropCompany,
+  must,
+  provider,
+  type Company,
+} from '@/test/db/harness';
 
 const session = vi.hoisted(() => ({ client: null as unknown }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => session.client }));
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: async () => session.client,
+}));
 
-import { POST as sendFromInbox } from "@/app/api/whatsapp/send/route";
-import { MetaTimeoutError } from "@/lib/whatsapp/meta-api-request";
-import { POST } from "./route";
+import { POST as sendFromInbox } from '@/app/api/whatsapp/send/route';
+import { MetaTimeoutError } from '@/lib/whatsapp/meta-api-request';
+import { POST } from './route';
 
 let a: Company;
 let key: string;
 let chat: Awaited<ReturnType<typeof createChat>>;
 beforeAll(async () => {
-  a = await createCompany("idem");
-  key = await createApiKey(a, ["messages:send"]);
+  a = await createCompany('idem');
+  key = await createApiKey(a, ['messages:send']);
 });
 afterAll(() => dropCompany(a));
 beforeEach(async () => {
   provider.reset();
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
   chat = await createChat(a);
 });
 
-const api = async (idempotencyKey: string | null, text = "hola") => {
+const api = async (idempotencyKey: string | null, text = 'hola') => {
   const response = await POST(
-    new Request("http://localhost/api/v1/messages", {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}) },
+    new Request('http://localhost/api/v1/messages', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${key}`,
+        ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}),
+      },
       body: JSON.stringify({ to: `+${chat.phone}`, text }),
-    }),
+    })
   );
   return { status: response.status, body: await response.json() };
 };
 const inbox = async (idempotencyKey: string) => {
   session.client = a.members.agent.client;
   const response = await sendFromInbox(
-    new Request("http://localhost/api/whatsapp/send", {
-      method: "POST",
+    new Request('http://localhost/api/whatsapp/send', {
+      method: 'POST',
       body: JSON.stringify({
-        conversation_id: chat.conversationId, message_type: "text", content_text: "hola", idempotency_key: idempotencyKey,
+        conversation_id: chat.conversationId,
+        message_type: 'text',
+        content_text: 'hola',
+        idempotency_key: idempotencyKey,
       }),
-    }),
+    })
   );
   return { status: response.status, body: await response.json() };
 };
-const saved = () => must(admin.from("messages").select("id, message_id").eq("conversation_id", chat.conversationId));
-const rejection = () => Response.json({ error: { message: "Invalid parameter", code: 100 } }, { status: 400 });
+const saved = () =>
+  must(
+    admin
+      .from('messages')
+      .select('id, message_id')
+      .eq('conversation_id', chat.conversationId)
+  );
+const rejection = () =>
+  Response.json(
+    { error: { message: 'Invalid parameter', code: 100 } },
+    { status: 400 }
+  );
 
 describe.each([
-  ["API", api, 201],
-  ["bandeja", inbox, 200],
-])("%s", (_name, send, created) => {
-  test("la misma clave da la misma respuesta y un solo mensaje, también a la vez", async () => {
+  ['API', api, 201],
+  ['bandeja', inbox, 200],
+])('%s', (_name, send, created) => {
+  test('la misma clave da la misma respuesta y un solo mensaje, también a la vez', async () => {
     const id = crypto.randomUUID();
     const answers = await Promise.all([send(id), send(id), send(id)]);
     answers.push(await send(id));
@@ -64,13 +100,13 @@ describe.each([
     expect(await saved()).toHaveLength(1);
   });
 
-  test("otra clave es otro mensaje", async () => {
+  test('otra clave es otro mensaje', async () => {
     await send(crypto.randomUUID());
     await send(crypto.randomUUID());
     expect(provider.sentTo(chat.phone)).toHaveLength(2);
   });
 
-  test("lo que Meta rechazó se puede volver a intentar con la misma clave", async () => {
+  test('lo que Meta rechazó se puede volver a intentar con la misma clave', async () => {
     const id = crypto.randomUUID();
     provider.meta = rejection;
     expect((await send(id)).status).toBe(502);
@@ -79,10 +115,10 @@ describe.each([
     expect(await saved()).toHaveLength(1);
   });
 
-  test("un resultado incierto no se vuelve a enviar", async () => {
+  test('un resultado incierto no se vuelve a enviar', async () => {
     const id = crypto.randomUUID();
     provider.meta = () => {
-      throw new MetaTimeoutError("send", 15);
+      throw new MetaTimeoutError('send', 15);
     };
     expect((await send(id)).status).toBe(504);
     provider.meta = undefined;
@@ -90,58 +126,120 @@ describe.each([
     expect(provider.sentTo(chat.phone)).toHaveLength(1);
   });
 
-  test("si la base falla al guardar, se responde con el mensaje y queda en espera", async () => {
+  test('si la base falla al guardar, se responde con el mensaje y queda en espera', async () => {
     const id = crypto.randomUUID();
-    provider.dbFail = (url, init) => url.includes("/rest/v1/messages") && init?.method === "POST";
+    provider.dbFail = (url, init) =>
+      url.includes('/rest/v1/messages') && init?.method === 'POST';
     const answer = await send(id);
     expect(answer.status).toBe(created);
-    expect(JSON.stringify(answer.body)).toContain("wamid.");
+    expect(JSON.stringify(answer.body)).toContain('wamid.');
     provider.dbFail = undefined;
     expect(await send(id)).toEqual(answer);
     expect(provider.sentTo(chat.phone)).toHaveLength(1);
   });
 });
 
-test("una clave no sirve para otro contenido", async () => {
+test('una clave no sirve para otro contenido', async () => {
   const id = crypto.randomUUID();
   await api(id);
-  const other = await api(id, "otro texto");
-  expect(other).toMatchObject({ status: 422, body: { error: { code: "idempotency_key_reused" } } });
+  const other = await api(id, 'otro texto');
+  expect(other).toMatchObject({
+    status: 422,
+    body: { error: { code: 'idempotency_key_reused' } },
+  });
   expect(provider.sentTo(chat.phone)).toHaveLength(1);
 });
 
-test("si el proceso murió tras guardar el mensaje, repetir lo encuentra; si no llegó a saberse, no se reenvía", async () => {
+test('si el proceso murió tras guardar el mensaje, repetir lo encuentra; si no llegó a saberse, no se reenvía', async () => {
   const id = crypto.randomUUID();
   const first = await api(id);
   const orphan = (patch = {}) =>
     must(
-      admin.from("send_requests")
+      admin
+        .from('send_requests')
         .update({
-          status: "sending", response: null, response_status: null, whatsapp_message_id: null,
-          created_at: new Date(Date.now() - 600_000).toISOString(), ...patch,
+          status: 'sending',
+          response: null,
+          response_status: null,
+          whatsapp_message_id: null,
+          created_at: new Date(Date.now() - 600_000).toISOString(),
+          ...patch,
         })
-        .eq("account_id", a.accountId).eq("idempotency_key", id).select("id"),
+        .eq('account_id', a.accountId)
+        .eq('idempotency_key', id)
+        .select('id')
     );
   await orphan();
   const again = await api(id);
   expect(again.body.data).toMatchObject({
-    message_id: first.body.data.message_id, whatsapp_message_id: first.body.data.whatsapp_message_id,
+    message_id: first.body.data.message_id,
+    whatsapp_message_id: first.body.data.whatsapp_message_id,
   });
 
-  await must(admin.from("messages").delete().eq("id", first.body.data.message_id).select("id"));
+  await must(
+    admin
+      .from('messages')
+      .delete()
+      .eq('id', first.body.data.message_id)
+      .select('id')
+  );
   await orphan();
   expect((await api(id)).status).toBe(504);
   expect(provider.sentTo(chat.phone)).toHaveLength(1);
 });
 
-test("sin clave cada petición es un envío, como antes", async () => {
+test('con el token de la app: autor, repetición y empresas separadas', async () => {
+  const b = await createCompany('idem-b');
+  onTestFinished(() => dropCompany(b));
+  const other = await createChat(b);
+  const id = crypto.randomUUID();
+  const mobile = async (company: Company, conversationId: string) => {
+    const { data } = await company.members.agent.client.auth.getSession();
+    session.client = null;
+    const response = await sendFromInbox(
+      new Request('http://localhost/api/whatsapp/send', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${data.session!.access_token}` },
+        body: JSON.stringify({
+          conversation_id: conversationId,
+          message_type: 'text',
+          content_text: 'hola',
+          idempotency_key: id,
+        }),
+      })
+    );
+    return { status: response.status, body: await response.json() };
+  };
+
+  const first = await mobile(a, chat.conversationId);
+  expect(first.status).toBe(200);
+  expect(await mobile(a, chat.conversationId)).toEqual(first);
+  expect(provider.sentTo(chat.phone)).toHaveLength(1);
+  const row = await must(
+    admin
+      .from('messages')
+      .select('sender_id')
+      .eq('id', first.body.message_id)
+      .single()
+  );
+  expect(row.sender_id).toBe(a.members.agent.userId);
+
+  const theirs = await mobile(b, other.conversationId);
+  expect(theirs.status).toBe(200);
+  expect(theirs.body.message_id).not.toBe(first.body.message_id);
+  expect(provider.sentTo(other.phone)).toHaveLength(1);
+});
+
+test('sin clave cada petición es un envío, como antes', async () => {
   await api(null);
   await api(null);
   expect(provider.sentTo(chat.phone)).toHaveLength(2);
 });
 
-test("ningún miembro ve el registro de peticiones", async () => {
+test('ningún miembro ve el registro de peticiones', async () => {
   for (const { client } of Object.values(a.members)) {
-    expect((await client.from("send_requests").select("id")).error?.code).toBe("42501");
+    expect((await client.from('send_requests').select('id')).error?.code).toBe(
+      '42501'
+    );
   }
 });

@@ -75,6 +75,8 @@ const UNAUTHENTICATED_BY_DESIGN: Record<string, string> = {
   'health/route.ts':
     'Health check — only a status without the x-cron-secret header',
   'health/live/route.ts': 'Health check — says that the process answers',
+  'mobile/compat/route.ts':
+    'La app pregunta la versión mínima antes de iniciar sesión: una constante, sin datos',
   'health/operations/route.ts':
     'Health check — only a status without the x-cron-secret header',
   'health/client-error/route.ts':
@@ -177,6 +179,59 @@ export function analyzeVerbs(
   return { verbs, undecided: verbs.filter((v) => !decides(v)) };
 }
 
+/** Verbos que aceptan sesión móvil; `?` es una declaración que no usa ninguno. */
+export function mobileVerbs(file: string, source: string): string[] {
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const bodies = new Map<string, ts.Node>();
+  for (const st of sf.statements) {
+    if (ts.isFunctionDeclaration(st) && st.name) bodies.set(st.name.text, st);
+    else if (ts.isVariableStatement(st)) {
+      for (const d of st.declarationList.declarations) {
+        if (d.initializer && ts.isIdentifier(d.name))
+          bodies.set(d.name.text, d.initializer);
+      }
+    }
+  }
+
+  const declares = (node: ts.Node) =>
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'withRoute' &&
+    !!node.arguments[0] &&
+    ts.isObjectLiteralExpression(node.arguments[0]) &&
+    node.arguments[0].properties.some(
+      (option) =>
+        option.name?.getText(sf).replace(/['"]/g, '') === 'mobile' &&
+        !(
+          ts.isPropertyAssignment(option) &&
+          option.initializer.kind === ts.SyntaxKind.FalseKeyword
+        )
+    );
+
+  // Las declaraciones a las que llega un nodo, siguiendo los del archivo.
+  const reached = (node: ts.Node, seen = new Set<ts.Node>()): ts.Node[] => {
+    if (seen.has(node)) return [];
+    seen.add(node);
+    const found: ts.Node[] = declares(node) ? [node] : [];
+    const body = ts.isIdentifier(node) ? bodies.get(node.text) : undefined;
+    if (body) found.push(...reached(body, seen));
+    ts.forEachChild(node, (child) => {
+      found.push(...reached(child, seen));
+    });
+    return found;
+  };
+
+  const used = new Set<ts.Node>();
+  const verbs = VERBS.filter((verb) => {
+    const body = bodies.get(verb);
+    const found = body ? reached(body) : [];
+    found.forEach((call) => used.add(call));
+    return found.length > 0;
+  });
+  const orphan = reached(sf).some((call) => !used.has(call));
+  return orphan ? [...verbs, '?'] : verbs;
+}
+
 function listRouteFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir)) {
@@ -215,42 +270,34 @@ describe('cada route handler declara quién puede llamarlo', () => {
   });
 
   it('solo los verbos acordados aceptan sesión móvil', () => {
-    const mobile: string[] = [];
-    for (const { file, path, source } of routes) {
-      const tree = ts.createSourceFile(
-        file,
-        source,
-        ts.ScriptTarget.Latest,
-        true
-      );
-      const visit = (node: ts.Node) => {
-        if (
-          ts.isCallExpression(node) &&
-          ts.isIdentifier(node.expression) &&
-          node.expression.text === 'withRoute'
-        ) {
-          const options = node.arguments[0];
-          if (
-            options &&
-            ts.isObjectLiteralExpression(options) &&
-            options.properties.some(
-              (option) =>
-                ts.isPropertyAssignment(option) &&
-                option.name.getText(tree).replace(/['"]/g, '') === 'mobile' &&
-                option.initializer.kind === ts.SyntaxKind.TrueKeyword
-            )
-          ) {
-            const verb = ts.isVariableDeclaration(node.parent)
-              ? node.parent.name.getText(tree)
-              : '?';
-            mobile.push(`${path}#${verb}`);
-          }
-        }
-        ts.forEachChild(node, visit);
-      };
-      visit(tree);
-    }
-    expect(mobile.sort()).toEqual(['account/permissions/route.ts#GET']);
+    const mobile = routes.flatMap((r) =>
+      mobileVerbs(r.file, r.source).map((verb) => `${r.path}#${verb}`)
+    );
+    expect(mobile.sort()).toEqual([
+      'account/permissions/route.ts#GET',
+      'media/[bucket]/[...path]/route.ts#GET',
+      'media/[bucket]/[...path]/route.ts#HEAD',
+      'whatsapp/media/[mediaId]/route.ts#GET',
+      'whatsapp/media/[mediaId]/route.ts#HEAD',
+      'whatsapp/send/route.ts#POST',
+    ]);
+  });
+
+  it('ve la sesión móvil a través de un ayudante, un alias y una declaración suelta', () => {
+    const source = `
+      const serve = (answer) => wrap(withRoute({ minRole: "viewer", mobile: true }, answer));
+      export const GET = serve(one);
+      export const HEAD = GET;
+      export const POST = withRoute({ minRole: "agent", mobile: false }, handler);
+    `;
+    expect(mobileVerbs('route.ts', source)).toEqual(['GET', 'HEAD']);
+    expect(
+      mobileVerbs(
+        'route.ts',
+        `const extra = withRoute({ minRole: "viewer", mobile }, handler);
+         export default extra;`
+      )
+    ).toEqual(['?']);
   });
 
   it('cada verbo con sesión declara una decisión de rol', () => {
