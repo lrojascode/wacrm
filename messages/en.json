@@ -1385,6 +1385,7 @@
     },
     "card": {
       "noContact": "No contact",
+      "overdue": "Overdue since {date}",
       "won": "Won",
       "lost": "Lost",
       "noPhone": "No phone",

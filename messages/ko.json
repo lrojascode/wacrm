@@ -1030,6 +1030,7 @@
     },
     "card": {
       "noContact": "연락처 없음",
+      "overdue": "{date} 마감 지남",
       "won": "성사",
       "lost": "실패",
       "noPhone": "전화번호 없음",

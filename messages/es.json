@@ -1385,6 +1385,7 @@
     },
     "card": {
       "noContact": "Sin contacto",
+      "overdue": "Venció el {date}",
       "won": "Ganado",
       "lost": "Perdido",
       "noPhone": "Sin teléfono",

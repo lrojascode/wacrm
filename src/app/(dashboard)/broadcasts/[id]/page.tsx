@@ -50,7 +50,10 @@ import { DATE_AND_TIME } from '@/lib/i18n/date-locale';
 import { useAuth } from '@/hooks/use-auth';
 import { canLaunchBroadcasts } from '@/lib/auth/roles';
 import { fetchAllPages } from '@/lib/export/paginate';
-import { FunnelChart, type FunnelStep } from '@/components/broadcasts/funnel-chart';
+import {
+  FunnelChart,
+  type FunnelStep,
+} from '@/components/broadcasts/funnel-chart';
 
 interface StatCardProps {
   label: string;
@@ -63,15 +66,19 @@ interface StatCardProps {
 function StatCard({ label, value, total, icon, color }: StatCardProps) {
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
+    <div className="border-border bg-card rounded-xl border p-4">
       <div className="flex items-center justify-between">
-        <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${color}`}>
+        <div
+          className={`flex h-8 w-8 items-center justify-center rounded-lg ${color}`}
+        >
           {icon}
         </div>
-        <span className="text-xs text-muted-foreground">{pct}%</span>
+        <span className="text-muted-foreground text-xs">{pct}%</span>
       </div>
-      <p className="mt-3 text-2xl font-bold text-foreground">{value.toLocaleString()}</p>
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-foreground mt-3 text-2xl font-bold">
+        {value.toLocaleString()}
+      </p>
+      <p className="text-muted-foreground text-xs">{label}</p>
     </div>
   );
 }
@@ -135,7 +142,7 @@ export default function BroadcastDetailPage() {
           .eq('broadcast_id', broadcastId)
           .order('created_at', { ascending: false })
           .order('id')
-          .range(from, to),
+          .range(from, to)
       );
       setBroadcast(bc);
       setRecipients(recs);
@@ -160,7 +167,9 @@ export default function BroadcastDetailPage() {
     if (!underWay) return;
     const wake = () => {
       if (onServer)
-        void fetch(`/api/whatsapp/broadcast/campaigns/${broadcastId}`, { method: 'POST' }).catch(() => {});
+        void fetch(`/api/whatsapp/broadcast/campaigns/${broadcastId}`, {
+          method: 'POST',
+        }).catch(() => {});
     };
     wake();
     const timer = setInterval(() => {
@@ -179,13 +188,15 @@ export default function BroadcastDetailPage() {
       statusFilter === 'all'
         ? recipients
         : recipients.filter((r) => r.status === statusFilter),
-    [recipients, statusFilter],
+    [recipients, statusFilter]
   );
 
   /** Why someone did not get it: ours in their language, or Meta's words. */
   function explain(recipient: CampaignRecipient): string {
     const outcome = known(OUTCOMES, recipient.outcome_code);
-    return outcome ? tOutcome(outcome) : failureOf(recipient.error_message) ?? '';
+    return outcome
+      ? tOutcome(outcome)
+      : (failureOf(recipient.error_message) ?? '');
   }
 
   function handleExport() {
@@ -209,7 +220,9 @@ export default function BroadcastDetailPage() {
       explain(r),
     ]);
     const csv = toCsv([header, ...rows]);
-    const safeName = broadcast.name.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase();
+    const safeName = broadcast.name
+      .replace(/[^a-z0-9-_]+/gi, '-')
+      .toLowerCase();
     downloadBlob(`broadcast-${safeName}-${broadcastId.slice(0, 8)}.csv`, csv);
   }
 
@@ -237,7 +250,7 @@ export default function BroadcastDetailPage() {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <Loader2 className="text-primary h-6 w-6 animate-spin" />
       </div>
     );
   }
@@ -245,7 +258,7 @@ export default function BroadcastDetailPage() {
   if (!broadcast) {
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-2">
-        <p className="text-sm text-destructive">{error ?? t('notFound')}</p>
+        <p className="text-destructive text-sm">{error ?? t('notFound')}</p>
         <Button variant="outline" onClick={() => router.push('/broadcasts')}>
           {t('backToBroadcasts')}
         </Button>
@@ -256,10 +269,22 @@ export default function BroadcastDetailPage() {
   const status = campaignStatus(broadcast.status);
 
   const funnelSteps: FunnelStep[] = [
-    { label: t('stats.sent'), value: broadcast.sent_count, color: 'bg-primary' },
-    { label: t('stats.delivered'), value: broadcast.delivered_count, color: 'bg-teal-500' },
+    {
+      label: t('stats.sent'),
+      value: broadcast.sent_count,
+      color: 'bg-primary',
+    },
+    {
+      label: t('stats.delivered'),
+      value: broadcast.delivered_count,
+      color: 'bg-cat-teal',
+    },
     { label: t('stats.read'), value: broadcast.read_count, color: 'bg-info' },
-    { label: t('stats.replied'), value: broadcast.replied_count, color: 'bg-indigo-500' },
+    {
+      label: t('stats.replied'),
+      value: broadcast.replied_count,
+      color: 'bg-cat-indigo',
+    },
   ];
 
   return (
@@ -279,18 +304,24 @@ export default function BroadcastDetailPage() {
           </Button>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="min-w-0 break-words text-2xl font-bold text-foreground">{broadcast.name}</h1>
+              <h1 className="text-foreground min-w-0 text-2xl font-bold break-words">
+                {broadcast.name}
+              </h1>
               <span
                 className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${status.classes}`}
               >
                 {tStatus(status.label)}
               </span>
             </div>
-            <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
+            <div className="text-muted-foreground mt-1 flex items-center gap-3 text-sm">
               <span>{t('template', { name: broadcast.template_name })}</span>
               <span>-</span>
               <span>
-                {t('createdAt', { date: format.dateTime(new Date(broadcast.created_at), { dateStyle: 'medium' }) })}
+                {t('createdAt', {
+                  date: format.dateTime(new Date(broadcast.created_at), {
+                    dateStyle: 'medium',
+                  }),
+                })}
               </span>
             </div>
           </div>
@@ -301,14 +332,14 @@ export default function BroadcastDetailPage() {
             because orphaning in-flight Meta messages would leave the
             funnel inconsistent. */}
         {!canDelete ? null : confirmDelete ? (
-          <div className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-sm">
+          <div className="border-destructive/30 bg-destructive/10 flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm">
             <span className="text-destructive">{t('deletePrompt')}</span>
             <Button
               variant="outline"
               size="sm"
               onClick={() => setConfirmDelete(false)}
               disabled={deleting}
-              className="h-7 border-border bg-transparent text-muted-foreground hover:bg-muted"
+              className="border-border text-muted-foreground hover:bg-muted h-7 bg-transparent"
             >
               {t('cancel')}
             </Button>
@@ -316,7 +347,7 @@ export default function BroadcastDetailPage() {
               size="sm"
               onClick={handleDelete}
               disabled={deleting}
-              className="h-7 bg-destructive text-destructive-foreground hover:bg-destructive-hover disabled:opacity-50"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive-hover h-7 disabled:opacity-50"
             >
               {deleting ? t('deleting') : t('confirm')}
             </Button>
@@ -332,7 +363,7 @@ export default function BroadcastDetailPage() {
                 ? t('cannotDeleteSending')
                 : t('deleteHover')
             }
-            className="border-destructive/30 bg-transparent text-destructive hover:bg-destructive/10 disabled:opacity-40"
+            className="border-destructive/30 text-destructive hover:bg-destructive/10 bg-transparent disabled:opacity-40"
           >
             <Trash2 className="h-3.5 w-3.5" />
             {t('delete')}
@@ -367,7 +398,7 @@ export default function BroadcastDetailPage() {
           value={broadcast.delivered_count}
           total={broadcast.total_recipients}
           icon={<CheckCheck className="h-4 w-4" />}
-          color="bg-teal-500/10 text-teal-700 dark:text-teal-300"
+          color="bg-cat-teal/10 text-cat-teal"
         />
         <StatCard
           label={t('stats.read')}
@@ -381,7 +412,7 @@ export default function BroadcastDetailPage() {
           value={broadcast.replied_count}
           total={broadcast.total_recipients}
           icon={<MessageCircle className="h-4 w-4" />}
-          color="bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+          color="bg-cat-indigo/10 text-cat-indigo"
         />
         <StatCard
           label={t('stats.failed')}
@@ -395,11 +426,14 @@ export default function BroadcastDetailPage() {
       <FunnelChart title={t('funnel')} steps={funnelSteps} />
 
       {/* Recipients Table */}
-      <div className="rounded-xl border border-border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <h2 className="text-sm font-medium text-foreground">
+      <div className="border-border bg-card rounded-xl border">
+        <div className="border-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+          <h2 className="text-foreground text-sm font-medium">
             {statusFilter !== 'all'
-              ? t('recipientsHeader', { filtered: filteredRecipients.length, total: recipients.length })
+              ? t('recipientsHeader', {
+                  filtered: filteredRecipients.length,
+                  total: recipients.length,
+                })
               : t('recipientsHeaderAll', { total: recipients.length })}
           </h2>
           <div className="flex items-center gap-2">
@@ -423,7 +457,9 @@ export default function BroadcastDetailPage() {
                 <DropdownMenuItem
                   onClick={() => setStatusFilter('all')}
                   className={
-                    statusFilter === 'all' ? 'text-primary' : 'text-popover-foreground'
+                    statusFilter === 'all'
+                      ? 'text-primary'
+                      : 'text-popover-foreground'
                   }
                 >
                   {t('allStatuses')}
@@ -459,7 +495,7 @@ export default function BroadcastDetailPage() {
 
         {filteredRecipients.length === 0 ? (
           <div className="flex h-32 items-center justify-center">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               {recipients.length === 0
                 ? t('noRecipients')
                 : t('noRecipientsFilter')}
@@ -470,13 +506,27 @@ export default function BroadcastDetailPage() {
             <Table>
               <TableHeader>
                 <TableRow className="border-border hover:bg-transparent">
-                  <TableHead className="text-muted-foreground">{t('table.contact')}</TableHead>
-                  <TableHead className="text-muted-foreground">{t('table.phone')}</TableHead>
-                  <TableHead className="text-muted-foreground">{t('table.status')}</TableHead>
-                  <TableHead className="text-muted-foreground">{t('table.sent')}</TableHead>
-                  <TableHead className="text-muted-foreground">{t('table.delivered')}</TableHead>
-                  <TableHead className="text-muted-foreground">{t('table.read')}</TableHead>
-                  <TableHead className="text-muted-foreground">{t('table.error')}</TableHead>
+                  <TableHead className="text-muted-foreground">
+                    {t('table.contact')}
+                  </TableHead>
+                  <TableHead className="text-muted-foreground">
+                    {t('table.phone')}
+                  </TableHead>
+                  <TableHead className="text-muted-foreground">
+                    {t('table.status')}
+                  </TableHead>
+                  <TableHead className="text-muted-foreground">
+                    {t('table.sent')}
+                  </TableHead>
+                  <TableHead className="text-muted-foreground">
+                    {t('table.delivered')}
+                  </TableHead>
+                  <TableHead className="text-muted-foreground">
+                    {t('table.read')}
+                  </TableHead>
+                  <TableHead className="text-muted-foreground">
+                    {t('table.error')}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -484,7 +534,7 @@ export default function BroadcastDetailPage() {
                   const rStatus = campaignRecipientStatus(recipient.status);
                   return (
                     <TableRow key={recipient.id} className="border-border">
-                      <TableCell className="font-medium text-foreground">
+                      <TableCell className="text-foreground font-medium">
                         {recipient.contact?.name ?? t('unknownContact')}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
@@ -499,23 +549,34 @@ export default function BroadcastDetailPage() {
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {recipient.sent_at
-                          ? format.dateTime(new Date(recipient.sent_at), DATE_AND_TIME)
+                          ? format.dateTime(
+                              new Date(recipient.sent_at),
+                              DATE_AND_TIME
+                            )
                           : '-'}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {recipient.delivered_at
-                          ? format.dateTime(new Date(recipient.delivered_at), DATE_AND_TIME)
+                          ? format.dateTime(
+                              new Date(recipient.delivered_at),
+                              DATE_AND_TIME
+                            )
                           : '-'}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {recipient.read_at
-                          ? format.dateTime(new Date(recipient.read_at), DATE_AND_TIME)
+                          ? format.dateTime(
+                              new Date(recipient.read_at),
+                              DATE_AND_TIME
+                            )
                           : '-'}
                       </TableCell>
                       <TableCell
                         title={explain(recipient) || undefined}
                         className={`max-w-xs truncate text-xs ${
-                          recipient.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'
+                          recipient.status === 'failed'
+                            ? 'text-destructive'
+                            : 'text-muted-foreground'
                         }`}
                       >
                         {explain(recipient) || '-'}

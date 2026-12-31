@@ -118,6 +118,41 @@ const STATUS_LABELS = {
   closed: 'statusClosed',
 } as const;
 
+/** What is not open says so; an open chat, the usual case, keeps its dot. */
+function StatusMark({
+  status,
+  label,
+}: {
+  status: ConversationStatus;
+  label: string;
+}) {
+  const dot = cn('size-2 shrink-0 rounded-full', STATUS_COLORS[status]);
+  if (status === 'open')
+    return (
+      <span
+        role="img"
+        data-status={status}
+        aria-label={label}
+        title={label}
+        className={dot}
+      />
+    );
+  return (
+    <span
+      data-status={status}
+      className={cn(
+        'inline-flex items-center gap-1 text-[11px] whitespace-nowrap',
+        status === 'pending'
+          ? 'text-warning font-medium'
+          : 'text-muted-foreground'
+      )}
+    >
+      <span aria-hidden className={dot} />
+      {label}
+    </span>
+  );
+}
+
 type InboxFilter =
   ConversationStatus | 'all' | 'unread' | 'snoozed' | 'archived';
 const QUEUES = [
@@ -696,7 +731,7 @@ export const ConversationList = memo(function ConversationList({
                   {pinnedShown > 0 && index === 0 && (
                     <p
                       id="pinned-chats"
-                      className="text-muted-foreground px-3 pt-2 pb-1 text-[10px] font-semibold tracking-wide uppercase max-lg:px-1.5"
+                      className="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide uppercase max-lg:px-1.5"
                     >
                       {t('pinnedGroup')}
                     </p>
@@ -1170,7 +1205,7 @@ const ConversationItem = memo(function ConversationItem({
             {dealState && (
               <DealStateDot {...dealState} className="max-lg:hidden" />
             )}
-            <span className="text-muted-foreground shrink-0 text-[10px]">
+            <span className="text-muted-foreground shrink-0 text-[11px]">
               {pinned && (
                 <Pin
                   role="img"
@@ -1211,7 +1246,7 @@ const ConversationItem = memo(function ConversationItem({
               {conversation.unread_count > 0 && (
                 <span
                   data-unread-count={conversation.unread_count}
-                  className="bg-primary text-primary-foreground flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold"
+                  className="bg-primary text-primary-foreground flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[11px] font-bold"
                 >
                   {conversation.unread_count}
                 </span>
@@ -1231,7 +1266,7 @@ const ConversationItem = memo(function ConversationItem({
                   role="img"
                   aria-label={t('assignedTo', { name: agentName })}
                   title={t('assignedTo', { name: agentName })}
-                  className="bg-primary-soft text-primary grid size-5 place-items-center rounded-full text-[9px] font-bold max-lg:hidden"
+                  className="bg-primary-soft text-primary grid size-5 place-items-center rounded-full text-[10px] font-bold max-lg:hidden"
                 >
                   {initials(agentName, 2)}
                 </span>
@@ -1246,15 +1281,9 @@ const ConversationItem = memo(function ConversationItem({
                   <CalendarClock aria-hidden className="size-3.5" />
                 </span>
               )}
-              <span
-                className={cn(
-                  'h-2 w-2 rounded-full',
-                  STATUS_COLORS[conversation.status]
-                )}
-                role="img"
-                data-status={conversation.status}
-                aria-label={thread(STATUS_LABELS[conversation.status])}
-                title={thread(STATUS_LABELS[conversation.status])}
+              <StatusMark
+                status={conversation.status}
+                label={thread(STATUS_LABELS[conversation.status])}
               />
             </div>
           </div>
@@ -1266,7 +1295,7 @@ const ConversationItem = memo(function ConversationItem({
             )}
           >
             {stageLabel && (
-              <span className="bg-muted flex max-w-[45%] shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] lg:hidden">
+              <span className="bg-muted flex max-w-[45%] shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] lg:hidden">
                 {dealState ? (
                   <DealStateDot {...dealState} className="size-1.5" />
                 ) : (
@@ -1286,7 +1315,7 @@ const ConversationItem = memo(function ConversationItem({
                 role="img"
                 aria-label={t('assignedTo', { name: agentName })}
                 title={agentName}
-                className="bg-muted text-muted-foreground ml-auto grid size-5 shrink-0 place-items-center rounded-full border text-[9px] font-bold lg:hidden"
+                className="bg-muted text-muted-foreground ml-auto grid size-5 shrink-0 place-items-center rounded-full border text-[10px] font-bold lg:hidden"
               >
                 {initials(agentName)}
               </span>

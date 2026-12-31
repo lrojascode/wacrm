@@ -509,7 +509,7 @@ export function MetaConversionsCard() {
             <p
               className={
                 shownCode === 'ok'
-                  ? 'text-sm text-green-600'
+                  ? 'text-success text-sm'
                   : shownCode === 'ok_unverified' ||
                       shownCode === 'ok_manual_dataset'
                     ? 'text-muted-foreground text-sm'

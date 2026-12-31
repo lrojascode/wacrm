@@ -68,8 +68,7 @@ const HEADER_FORMATS: HeaderFormat[] = [
 ];
 
 const categoryColors: Record<string, string> = {
-  Marketing:
-    'bg-purple-600/20 text-purple-700 dark:text-purple-300 border-purple-600/30',
+  Marketing: 'bg-cat-purple/20 text-cat-purple border-cat-purple/30',
   Utility: 'bg-info/10 text-info border-info/30',
   Authentication: 'bg-warning/10 text-warning border-warning/40',
 };
@@ -576,7 +575,7 @@ export function TemplateManager() {
                       )}
                       {template.quality_score && (
                         <span
-                          className={`text-[10px] font-medium uppercase ${
+                          className={`text-[11px] font-medium uppercase ${
                             template.quality_score === 'GREEN'
                               ? 'text-success'
                               : template.quality_score === 'YELLOW'

@@ -516,7 +516,7 @@ function ContactSidebarContent({
                             </span>
                             {deal.stage && (
                               <span
-                                className="max-w-full rounded-full px-1.5 py-0.5 text-[10px] wrap-anywhere"
+                                className="max-w-full rounded-full px-1.5 py-0.5 text-[11px] wrap-anywhere"
                                 style={tagStyle(deal.stage.color)}
                               >
                                 {deal.stage.name}
@@ -619,7 +619,7 @@ function ContactSidebarContent({
                             meId={user?.id}
                           />
                         </p>
-                        <p className="text-muted-foreground mt-1 text-[10px]">
+                        <p className="text-muted-foreground mt-1 text-[11px]">
                           {format.dateTime(
                             new Date(note.created_at),
                             DATE_AND_TIME
@@ -727,7 +727,7 @@ function ContactSidebarContent({
                               >
                                 {task.title}
                               </p>
-                              <p className="text-muted-foreground mt-0.5 text-[10px]">
+                              <p className="text-muted-foreground mt-0.5 text-[11px]">
                                 {format.dateTime(
                                   new Date(task.due_at),
                                   DATE_AND_TIME

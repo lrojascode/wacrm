@@ -64,3 +64,15 @@ it('la cabecera centrada de una tarjeta centra también su icono', () => {
   );
   expect(wrong.map(({ at }) => at)).toEqual([]);
 });
+
+it('ningún texto baja de 11 px; las siglas de un avatar, de 10', () => {
+  const wrong = screens.flatMap(({ file, source }) =>
+    source.split('\n').flatMap((line, index) => {
+      const avatar = /(?<![\w-])(?:size-5|size-6|h-5 w-5)(?!\w)/.test(line);
+      return [...line.matchAll(/text-\[([\d.]+)px\]/g)]
+        .filter(([, size]) => Number(size) < (avatar ? 10 : 11))
+        .map(() => `${file}:${index + 1}`);
+    })
+  );
+  expect(wrong).toEqual([]);
+});

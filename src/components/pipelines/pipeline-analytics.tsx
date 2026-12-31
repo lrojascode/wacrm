@@ -94,9 +94,7 @@ export function PipelineAnalytics({
           t={t}
         />
         <Metric
-          icon={
-            <TrendingUp className="h-4 w-4 text-purple-700 dark:text-purple-300" />
-          }
+          icon={<TrendingUp className="text-cat-purple h-4 w-4" />}
           label={t('weightedValue')}
           value={formatTotals(stats.weighted, defaultCurrency)}
           tooltip={t('weightedValueTooltip')}
@@ -242,7 +240,7 @@ function Metric({
 }) {
   return (
     <div className="bg-muted/50 rounded-lg p-3">
-      <div className="text-muted-foreground flex items-center gap-1.5 text-[10px] font-medium tracking-wider uppercase">
+      <div className="text-muted-foreground flex items-center gap-1.5 text-[11px] font-medium tracking-wider uppercase">
         {icon}
         <span>{label}</span>
         <Tooltip>

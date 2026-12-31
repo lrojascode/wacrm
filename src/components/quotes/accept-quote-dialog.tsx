@@ -139,7 +139,7 @@ export function AcceptQuoteDialog({
           </DialogDescription>
         </DialogHeader>
         {expired && (
-          <p role="status" className="text-sm text-amber-600">
+          <p role="status" className="text-warning text-sm">
             {t('expiredWarning', { date })}
           </p>
         )}

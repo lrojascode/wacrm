@@ -234,11 +234,11 @@ export function TemplatePicker({
                         <p className="text-popover-foreground truncate text-sm font-medium">
                           {t.name}
                         </p>
-                        <Badge className="border-primary/30 bg-primary/20 text-primary border text-[10px]">
+                        <Badge className="border-primary/30 bg-primary/20 text-primary border text-[11px]">
                           {t.category}
                         </Badge>
                         {t.language && (
-                          <span className="text-muted-foreground text-[10px] uppercase">
+                          <span className="text-muted-foreground text-[11px] uppercase">
                             {t.language}
                           </span>
                         )}
@@ -326,7 +326,7 @@ export function TemplatePicker({
                   placeholder={t('urlSuffixValuePlaceholder')}
                   className="bg-muted"
                 />
-                <p className="text-muted-foreground text-[10px] break-all">
+                <p className="text-muted-foreground text-[11px] break-all">
                   {t('finalUrl', {
                     url: slot.url.replace(
                       /\{\{1\}\}/g,

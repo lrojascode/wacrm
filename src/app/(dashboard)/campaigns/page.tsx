@@ -1,27 +1,27 @@
-'use client'
+'use client';
 
-import { useRememberedState } from '@/hooks/use-remembered-state'
+import { useRememberedState } from '@/hooks/use-remembered-state';
 import { RequireWorkspacePermission } from '@/components/auth/require-workspace-permission';
-import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
-import { useFormatter, useTranslations } from 'next-intl'
-import { Megaphone, RefreshCw, Loader2, Eye, EyeOff } from 'lucide-react'
-import { toast } from 'sonner'
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useFormatter, useTranslations } from 'next-intl';
+import { Megaphone, RefreshCw, Loader2, Eye, EyeOff } from 'lucide-react';
+import { toast } from 'sonner';
 
-import { createClient } from '@/lib/supabase/client'
-import { useAuth } from '@/hooks/use-auth'
-import { formatCurrency, formatTotals } from '@/lib/currency'
-import { daysAgoStart } from '@/lib/dashboard/date-utils'
-import { loadCampaigns, type CampaignRow } from '@/lib/ads/queries'
+import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/hooks/use-auth';
+import { formatCurrency, formatTotals } from '@/lib/currency';
+import { daysAgoStart } from '@/lib/dashboard/date-utils';
+import { loadCampaigns, type CampaignRow } from '@/lib/ads/queries';
 import {
   countHiddenByName,
   countPausedCampaigns,
   matchingCampaigns,
   visibleCampaigns,
-} from '@/lib/ads/campaign-visibility'
-import { EmptyState } from '@/components/dashboard/empty-state'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
+} from '@/lib/ads/campaign-visibility';
+import { EmptyState } from '@/components/dashboard/empty-state';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import {
   Table,
   TableBody,
@@ -29,13 +29,13 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import { cn } from '@/lib/utils'
-import { ManualCampaignDialog } from '@/components/campaigns/manual-campaign-dialog'
-import { EditSpendDialog } from '@/components/campaigns/edit-spend-dialog'
-import { TrackedLinksCard } from '@/components/campaigns/tracked-links-card'
+} from '@/components/ui/table';
+import { cn } from '@/lib/utils';
+import { ManualCampaignDialog } from '@/components/campaigns/manual-campaign-dialog';
+import { EditSpendDialog } from '@/components/campaigns/edit-spend-dialog';
+import { TrackedLinksCard } from '@/components/campaigns/tracked-links-card';
 
-type RangeDays = 7 | 30 | 90
+type RangeDays = 7 | 30 | 90;
 
 export default function CampaignsPage() {
   return (
@@ -46,102 +46,118 @@ export default function CampaignsPage() {
 }
 
 function CampaignsContent() {
-  const t = useTranslations('Campaigns.page')
-  const format = useFormatter()
-  const { canEditSettings, defaultCurrency } = useAuth()
-  const supabase = createClient()
+  const t = useTranslations('Campaigns.page');
+  const format = useFormatter();
+  const { canEditSettings, defaultCurrency } = useAuth();
+  const supabase = createClient();
 
-  const [range, setRange] = useRememberedState<RangeDays>('campaigns.range', 30)
-  const [campaigns, setCampaigns, known] = useRememberedState<CampaignRow[]>('campaigns.rows', [])
-  const [hasAdAccounts, setHasAdAccounts] = useRememberedState('campaigns.hasAccounts', true)
-  const [namePrefixes, setNamePrefixes] = useRememberedState<string[]>('campaigns.namePrefixes', [])
-  const [loading, setLoading] = useState(!known)
-  const [error, setError] = useState<string | null>(null)
-  const [syncing, setSyncing] = useState(false)
-  const [showPaused, setShowPaused] = useState(false)
+  const [range, setRange] = useRememberedState<RangeDays>(
+    'campaigns.range',
+    30
+  );
+  const [campaigns, setCampaigns, known] = useRememberedState<CampaignRow[]>(
+    'campaigns.rows',
+    []
+  );
+  const [hasAdAccounts, setHasAdAccounts] = useRememberedState(
+    'campaigns.hasAccounts',
+    true
+  );
+  const [namePrefixes, setNamePrefixes] = useRememberedState<string[]>(
+    'campaigns.namePrefixes',
+    []
+  );
+  const [loading, setLoading] = useState(!known);
+  const [error, setError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [showPaused, setShowPaused] = useState(false);
   // No se recuerda: al volver a la pantalla se filtra otra vez.
-  const [showAll, setShowAll] = useState(false)
+  const [showAll, setShowAll] = useState(false);
 
   const fetchCampaigns = useCallback(async () => {
-    setError(null)
+    setError(null);
     try {
-      const result = await loadCampaigns(
-        supabase,
-        { since: daysAgoStart(range - 1), until: new Date() },
-      )
-      setCampaigns(result.campaigns)
-      setNamePrefixes(result.namePrefixes)
-      setHasAdAccounts(result.hasAdAccounts)
+      const result = await loadCampaigns(supabase, {
+        since: daysAgoStart(range - 1),
+        until: new Date(),
+      });
+      setCampaigns(result.campaigns);
+      setNamePrefixes(result.namePrefixes);
+      setHasAdAccounts(result.hasAdAccounts);
     } catch {
-      setError(t('loadErrorHint'))
+      setError(t('loadErrorHint'));
     }
-    setLoading(false)
-  }, [supabase, range, setCampaigns, setNamePrefixes, setHasAdAccounts, t])
+    setLoading(false);
+  }, [supabase, range, setCampaigns, setNamePrefixes, setHasAdAccounts, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchCampaigns()
-  }, [fetchCampaigns])
+    fetchCampaigns();
+  }, [fetchCampaigns]);
 
   // Primero el filtro de nombre y después las pausadas, para que «Ver
   // pausadas (N)» solo cuente las que pasan.
-  const hiddenByName = countHiddenByName(campaigns)
-  const namedRows = showAll ? campaigns : matchingCampaigns(campaigns)
-  const prefixList = format.list(namePrefixes, { type: 'disjunction' })
+  const hiddenByName = countHiddenByName(campaigns);
+  const namedRows = showAll ? campaigns : matchingCampaigns(campaigns);
+  const prefixList = format.list(namePrefixes, { type: 'disjunction' });
 
   // See campaign-visibility.ts for why paused rows are filtered here
   // rather than in the query, and why the check is an equality against
   // 'PAUSED'.
-  const pausedCount = countPausedCampaigns(namedRows)
-  const visibleRows = visibleCampaigns(namedRows, showPaused)
+  const pausedCount = countPausedCampaigns(namedRows);
+  const visibleRows = visibleCampaigns(namedRows, showPaused);
 
   async function handleSyncNow() {
-    setSyncing(true)
-    const res = await fetch('/api/ads/sync', { method: 'POST' })
-    const data = await res.json().catch(() => ({}))
-    setSyncing(false)
+    setSyncing(true);
+    const res = await fetch('/api/ads/sync', { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    setSyncing(false);
     if (!res.ok) {
-      toast.error(t('syncFailed'))
-      return
+      toast.error(t('syncFailed'));
+      return;
     }
     // A 200 only means the sync ran, not that every connected account
     // synced cleanly — each ad account reports its own error (e.g. a
     // missing/expired token) inside `results`. Same check as the
     // Settings "Sync now" button (ads-settings.tsx).
-    const failed = (data.results ?? []).filter((r: { error: string | null }) => r.error)
+    const failed = (data.results ?? []).filter(
+      (r: { error: string | null }) => r.error
+    );
     if (failed.length > 0) {
-      toast.error(t('syncFailed'))
+      toast.error(t('syncFailed'));
     } else {
-      toast.success(t('syncSuccess'))
+      toast.success(t('syncSuccess'));
     }
-    fetchCampaigns()
+    fetchCampaigns();
   }
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t('title')}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
+          <h1 className="text-foreground text-2xl font-bold tracking-tight">
+            {t('title')}
+          </h1>
+          <p className="text-muted-foreground mt-1 text-sm">{t('subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-lg bg-muted/60 p-1">
+          <div className="bg-muted/60 flex items-center gap-1 rounded-lg p-1">
             {([7, 30, 90] as RangeDays[]).map((r) => (
               <button
                 key={r}
                 type="button"
                 aria-pressed={range === r}
                 onClick={() => {
-                  if (r === range) return
+                  if (r === range) return;
                   // Never show one period's figures under another's label.
-                  setLoading(true)
-                  setRange(r)
+                  setLoading(true);
+                  setRange(r);
                 }}
                 className={cn(
                   'rounded-md px-2.5 py-1 text-xs font-medium transition-colors pointer-coarse:min-h-11',
                   range === r
                     ? 'bg-secondary text-secondary-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
+                    : 'text-muted-foreground hover:text-foreground'
                 )}
               >
                 {t('days', { count: r })}
@@ -161,7 +177,9 @@ function CampaignsContent() {
               ) : (
                 <Eye className="size-3.5" />
               )}
-              {showPaused ? t('hidePaused') : t('showPaused', { count: pausedCount })}
+              {showPaused
+                ? t('hidePaused')
+                : t('showPaused', { count: pausedCount })}
             </Button>
           )}
           {canEditSettings && hasAdAccounts && (
@@ -181,17 +199,23 @@ function CampaignsContent() {
             </Button>
           )}
           {canEditSettings && (
-            <ManualCampaignDialog defaultCurrency={defaultCurrency} onCreated={fetchCampaigns} />
+            <ManualCampaignDialog
+              defaultCurrency={defaultCurrency}
+              onCreated={fetchCampaigns}
+            />
           )}
         </div>
       </div>
 
       {!loading && !error && namePrefixes.length > 0 && hiddenByName > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <p className="min-w-0 break-words">
             {showAll
               ? t('nameFilterOff', { prefixes: prefixList })
-              : t('nameFilterOn', { prefixes: prefixList, count: hiddenByName })}
+              : t('nameFilterOn', {
+                  prefixes: prefixList,
+                  count: hiddenByName,
+                })}
           </p>
           {canEditSettings && (
             <Button
@@ -207,9 +231,9 @@ function CampaignsContent() {
         </div>
       )}
 
-      <div className="rounded-xl border border-border bg-card">
+      <div className="border-border bg-card rounded-xl border">
         {loading ? (
-          <div className="flex items-center justify-center py-16 text-muted-foreground">
+          <div className="text-muted-foreground flex items-center justify-center py-16">
             <Loader2 className="size-5 animate-spin" />
           </div>
         ) : error ? (
@@ -218,7 +242,9 @@ function CampaignsContent() {
           <EmptyState
             icon={Megaphone}
             title={t('noAdAccountTitle')}
-            hint={canEditSettings ? t('noAdAccountHintAdmin') : t('noAdAccountHint')}
+            hint={
+              canEditSettings ? t('noAdAccountHintAdmin') : t('noAdAccountHint')
+            }
           />
         ) : campaigns.length > 0 && namedRows.length === 0 ? (
           <EmptyState
@@ -242,11 +268,21 @@ function CampaignsContent() {
                 <TableRow>
                   <TableHead>{t('columns.campaign')}</TableHead>
                   <TableHead>{t('columns.status')}</TableHead>
-                  <TableHead className="text-right">{t('columns.spend')}</TableHead>
-                  <TableHead className="text-right">{t('columns.leads')}</TableHead>
-                  <TableHead className="text-right">{t('columns.costPerLead')}</TableHead>
-                  <TableHead className="text-right">{t('columns.roi')}</TableHead>
-                  <TableHead className="text-right">{t('columns.messagingStarted')}</TableHead>
+                  <TableHead className="text-right">
+                    {t('columns.spend')}
+                  </TableHead>
+                  <TableHead className="text-right">
+                    {t('columns.leads')}
+                  </TableHead>
+                  <TableHead className="text-right">
+                    {t('columns.costPerLead')}
+                  </TableHead>
+                  <TableHead className="text-right">
+                    {t('columns.roi')}
+                  </TableHead>
+                  <TableHead className="text-right">
+                    {t('columns.messagingStarted')}
+                  </TableHead>
                   <TableHead className="w-8" />
                 </TableRow>
               </TableHeader>
@@ -254,8 +290,10 @@ function CampaignsContent() {
                 {visibleRows.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell>
-                      <div className="font-medium text-foreground">{c.name}</div>
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-foreground font-medium">
+                        {c.name}
+                      </div>
+                      <div className="text-muted-foreground text-xs">
                         {t(`platform.${c.platform}`)}
                         {c.isManual && ` · ${t('manualEntry')}`}
                       </div>
@@ -263,19 +301,27 @@ function CampaignsContent() {
                     <TableCell>
                       {c.effectiveStatus ? (
                         <Badge
-                          variant={c.effectiveStatus === 'ACTIVE' ? 'default' : 'secondary'}
-                          className="text-[10px]"
+                          variant={
+                            c.effectiveStatus === 'ACTIVE'
+                              ? 'default'
+                              : 'secondary'
+                          }
+                          className="text-[11px]"
                         >
-                          {t.has(`status.${c.effectiveStatus}`) ? t(`status.${c.effectiveStatus}`) : c.effectiveStatus}
+                          {t.has(`status.${c.effectiveStatus}`)
+                            ? t(`status.${c.effectiveStatus}`)
+                            : c.effectiveStatus}
                         </Badge>
                       ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
+                        <span className="text-muted-foreground text-xs">—</span>
                       )}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatTotals(c.spend, c.currency)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{c.leads}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {c.leads}
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {c.costPerLead === null
                         ? t('notAvailable')
@@ -283,20 +329,34 @@ function CampaignsContent() {
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {!c.roiComparable ? (
-                        <span className="block text-xs text-warning" title={t('roiCurrencyMismatch', { spend: formatTotals(c.spend, c.currency), revenue: formatTotals(c.revenue, c.currency) })}>
+                        <span
+                          className="text-warning block text-xs"
+                          title={t('roiCurrencyMismatch', {
+                            spend: formatTotals(c.spend, c.currency),
+                            revenue: formatTotals(c.revenue, c.currency),
+                          })}
+                        >
                           {t('notComparable')}
-                          <span className="block text-muted-foreground">{formatTotals(c.revenue, c.currency)}</span>
+                          <span className="text-muted-foreground block">
+                            {formatTotals(c.revenue, c.currency)}
+                          </span>
                         </span>
                       ) : c.roi === null ? (
                         t('notAvailable')
                       ) : (
-                        <span className={c.roi >= 0 ? 'text-success' : 'text-destructive'}>
+                        <span
+                          className={
+                            c.roi >= 0 ? 'text-success' : 'text-destructive'
+                          }
+                        >
                           {(c.roi * 100).toFixed(0)}%
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">
-                      {c.messagingStarted === null ? t('notAvailable') : c.messagingStarted}
+                    <TableCell className="text-muted-foreground text-right tabular-nums">
+                      {c.messagingStarted === null
+                        ? t('notAvailable')
+                        : c.messagingStarted}
                     </TableCell>
                     <TableCell>
                       {c.isManual && canEditSettings && (
@@ -317,17 +377,22 @@ function CampaignsContent() {
       </div>
 
       {hasAdAccounts && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-muted-foreground text-xs">
           {t('doubleCountNotice')}{' '}
           {canEditSettings && (
-            <Link href="/settings?tab=ads" className="text-primary hover:underline">
+            <Link
+              href="/settings?tab=ads"
+              className="text-primary hover:underline"
+            >
               {t('manageAdAccounts')}
             </Link>
           )}
         </p>
       )}
 
-      <TrackedLinksCard campaigns={namedRows.map((c) => ({ id: c.id, name: c.name }))} />
+      <TrackedLinksCard
+        campaigns={namedRows.map((c) => ({ id: c.id, name: c.name }))}
+      />
     </div>
-  )
+  );
 }

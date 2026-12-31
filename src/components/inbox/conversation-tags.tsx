@@ -5,7 +5,7 @@ import { tagStyle } from '@/components/contacts/tag-style';
 import type { Tag } from '@/types';
 
 const VISIBLE = 2;
-const CHIP = 'rounded px-1.5 py-0.5 text-[10px] leading-tight font-medium';
+const CHIP = 'rounded px-1.5 py-0.5 text-[11px] leading-tight font-medium';
 
 /** The client's tags in a row of the list: the first ones, and how many are left. */
 export function ConversationTags({ tags }: { tags: readonly Tag[] }) {
