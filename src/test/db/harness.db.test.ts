@@ -89,3 +89,18 @@ test("los cuatro miembros se crean a la vez, cada uno con su rol y su sesión", 
     await dropCompany(c);
   }
 });
+
+test("una caída simulada de la base agota los reintentos sin esperas", async () => {
+  let attempts = 0;
+  provider.dbFail = () => {
+    attempts += 1;
+    return true;
+  };
+  const start = performance.now();
+  const { error } = await admin.from("tags").select("id").limit(1).then((result) => result);
+  const elapsed = performance.now() - start;
+  provider.reset();
+  expect(error?.message).toBe("simulated outage");
+  expect(attempts).toBe(4);
+  expect(elapsed).toBeLessThan(900);
+});

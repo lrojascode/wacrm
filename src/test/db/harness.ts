@@ -305,9 +305,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = input instanceof Request ? input.url : String(input);
   if (url.startsWith(SUPABASE_URL)) {
     if (provider.dbFail?.(url, init)) {
+      // `Retry-After: 0`: el cliente hace los mismos reintentos, sin esperar.
       return Response.json(
         { message: 'simulated outage', code: 'XX000' },
-        { status: 503 }
+        { status: 503, headers: { 'Retry-After': '0' } }
       );
     }
     return storageReply(url) ?? realFetch(input, init);
