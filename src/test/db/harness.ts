@@ -97,11 +97,8 @@ export async function createCompany(tag = 'co'): Promise<Company> {
       .single()
   );
   const accountId = profile.account_id as string;
-  const members = { owner: { ...owner, role: 'owner' } } as Record<
-    Role,
-    Member
-  >;
-  for (const role of ROLES.slice(1)) {
+  // Las demás personas no dependen entre sí: se crean a la vez.
+  const addMember = async (role: Role): Promise<Member> => {
     const user = await createUser(`${tag}-${role}`);
     const own = await must(
       admin
@@ -120,8 +117,12 @@ export async function createCompany(tag = 'co'): Promise<Company> {
     await must(
       admin.from('accounts').delete().eq('id', own.account_id).select()
     );
-    members[role] = { ...user, role };
-  }
+    return { ...user, role };
+  };
+  const others = await Promise.all(ROLES.slice(1).map(addMember));
+  const members = Object.fromEntries(
+    [{ ...owner, role: 'owner' as const }, ...others].map((m) => [m.role, m])
+  ) as Record<Role, Member>;
   const line = `999${unique()}`;
   await must(
     admin

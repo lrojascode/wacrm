@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { processWebhook } from "@/lib/whatsapp/webhook-processing";
 
 import {
-  admin, createChat, createCompany, createContacts, dropCompany, inboundPayload, inRollback, must, provider,
+  admin, createChat, createCompany, createContacts, dropCompany, inboundPayload, inRollback, must, provider, ROLES,
   textMessage, type Company,
 } from "./harness";
 
@@ -66,4 +66,26 @@ test("los filtros por empresa se aplican de verdad con la clave de servicio", as
   const seenByB = await must(admin.from("contacts").select("account_id").eq("account_id", b.accountId));
   expect(seenByB.every((row) => row.account_id === b.accountId)).toBe(true);
   expect(seenByB.length).toBe(1);
+});
+
+test("los cuatro miembros se crean a la vez, cada uno con su rol y su sesión", async () => {
+  const steps: string[] = [];
+  provider.dbFail = (url, init) => {
+    if (init?.method === "POST" && url.endsWith("/auth/v1/admin/users")) steps.push("alta");
+    if (url.includes("/auth/v1/token")) steps.push("entrada");
+    return false;
+  };
+  const c = await createCompany("d").finally(() => provider.reset());
+  try {
+    // Primero la persona propietaria; después, las cuatro altas sin esperar a ninguna entrada.
+    expect(steps.slice(0, 6)).toEqual(["alta", "entrada", "alta", "alta", "alta", "alta"]);
+    expect(Object.keys(c.members)).toEqual(ROLES);
+    for (const role of ROLES) {
+      const { client, userId } = c.members[role];
+      const own = await must(client.from("profiles").select("account_id, account_role").eq("user_id", userId).single());
+      expect(own).toEqual({ account_id: c.accountId, account_role: role });
+    }
+  } finally {
+    await dropCompany(c);
+  }
 });
