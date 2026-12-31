@@ -18,7 +18,7 @@ export function HighlightedText({
         part.match ? (
           <mark
             key={index}
-            className="bg-warning text-warning-foreground rounded-[2px]"
+            className="bg-warning text-warning-foreground -mx-0.5 rounded-[3px] box-decoration-clone px-0.5"
           >
             {part.text}
           </mark>

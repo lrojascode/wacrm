@@ -469,7 +469,7 @@ function ContactsContent() {
                   <button
                     type="button"
                     onClick={clearTagFilters}
-                    className="text-muted-foreground hover:text-foreground min-h-6 text-xs pointer-coarse:min-h-11"
+                    className="text-muted-foreground hover:text-foreground min-h-6 text-xs whitespace-nowrap pointer-coarse:min-h-11"
                   >
                     {t('clearAll')}
                   </button>
@@ -555,7 +555,7 @@ function ContactsContent() {
             <button
               type="button"
               onClick={clearTagFilters}
-              className="text-muted-foreground hover:text-foreground min-h-6 px-1 text-xs pointer-coarse:min-h-11"
+              className="text-muted-foreground hover:text-foreground min-h-6 px-1 text-xs whitespace-nowrap pointer-coarse:min-h-11"
             >
               {t('clearAll')}
             </button>

@@ -201,7 +201,7 @@ export function AdsSettings() {
   const localZone = useTimeZone() ?? '';
 
   return (
-    <section className="animate-in fade-in-50 max-w-2xl space-y-6 duration-200">
+    <section className="animate-in fade-in-50 max-w-3xl space-y-6 duration-200">
       <SettingsPanelHead title={t('title')} description={t('description')} />
 
       <Card>

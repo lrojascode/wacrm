@@ -811,7 +811,7 @@ it('un PDF se muestra con el visor', async () => {
   // Marco de alto fijo que no se desplaza: si se desplazara, su barra
   // aparecería al dibujar la página, cambiaría el ancho y el PDF parpadearía.
   const frame = screen.getByTestId('pdf-viewer').closest('[data-pdf-frame]');
-  expect(frame).toHaveClass('h-[60vh]');
+  expect(frame).toHaveClass('h-[60svh]');
   expect(frame).not.toHaveClass('overflow-y-auto');
   expect(
     screen.queryByRole('img', { name: /Cotización N\.º 0001/ })

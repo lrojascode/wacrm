@@ -463,7 +463,7 @@ export function QuickRepliesManager() {
             <DialogTitle>{draft?.id ? t('editTitle') : t('new')}</DialogTitle>
           </DialogHeader>
           {draft && (
-            <div className="max-h-[70vh] space-y-3 overflow-y-auto">
+            <div className="max-h-[70svh] space-y-3 overflow-y-auto">
               <Field
                 label={t('shortcut')}
                 hint={t('shortcutHint')}

@@ -154,7 +154,7 @@ function CampaignsContent() {
                   setRange(r);
                 }}
                 className={cn(
-                  'rounded-md px-2.5 py-1 text-xs font-medium transition-colors pointer-coarse:min-h-11',
+                  'rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-11',
                   range === r
                     ? 'bg-secondary text-secondary-foreground'
                     : 'text-muted-foreground hover:text-foreground'

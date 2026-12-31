@@ -181,6 +181,13 @@ export default function BroadcastsPage() {
               animation: broadcast-slide 1.6s cubic-bezier(0.4, 0, 0.2, 1)
                 infinite;
             }
+            @media (prefers-reduced-motion: reduce) {
+              .broadcast-indeterminate-bar {
+                width: 100%;
+                transform: none;
+                animation: none;
+              }
+            }
             @keyframes broadcast-slide {
               0% {
                 transform: translateX(-100%);
