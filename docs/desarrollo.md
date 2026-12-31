@@ -103,6 +103,10 @@ necesitan en local si usas `pnpm dev:mock`.
   mano que usa la interfaz. `supabaseAdminTyped()` (en `src/lib/supabase/admin.ts`) devuelve el cliente
   de servicio con los tipos generados; las rutas nuevas pueden usarlo, y las existentes pasan a él
   cuando se tocan.
+- **Plazos.** Toda petición a Supabase termina: 20 s para datos y 10 s para la sesión con el cliente de
+  una persona, 30 s con el de servicio, 5 s en `src/proxy.ts` (`src/lib/supabase/time-limit.ts`). Al
+  cumplirse llega un error normal, así que una pantalla nueva solo tiene que mostrar su aviso con
+  «Reintentar». Las subidas de archivos no tienen plazo.
 - Una ruta nueva se declara en `src/lib/api/route-access/cases.ts` (ver [testing/db.md](testing/db.md)).
 
 ## Formato

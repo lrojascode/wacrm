@@ -39,7 +39,10 @@ vi.mock('@/lib/supabase/server', () => ({
     auth: {
       getUser: async () =>
         sessionMissing
-          ? { data: { user: null }, error: { message: 'no session' } }
+          ? {
+              data: { user: null },
+              error: { name: 'AuthSessionMissingError', status: 400 },
+            }
           : {
               data: {
                 user: {

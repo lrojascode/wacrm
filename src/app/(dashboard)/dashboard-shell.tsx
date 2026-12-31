@@ -17,6 +17,7 @@ import {
   MobileHeader,
   MobileNavigation,
 } from '@/components/layout/mobile-navigation';
+import { Button } from '@/components/ui/button';
 import { PwaServiceWorker } from '@/components/pwa/pwa-controls';
 import { Header } from '@/components/layout/header';
 import { useScrollMemory } from '@/components/layout/use-scroll-memory';
@@ -37,8 +38,27 @@ import { cn } from '@/lib/utils';
 // itself can stay a server component and export metadata (noindex) —
 // client components can't export Next's metadata object.
 
+/**
+ * What covers the app when it could not find out who is using it. It loads the
+ * page again: nothing was on screen yet, so there is nothing to lose.
+ */
+function ConnectionError() {
+  const t = useTranslations('Ui');
+  return (
+    <div
+      role="alert"
+      className="flex max-w-md flex-col items-center gap-4 p-6 text-center"
+    >
+      <p className="text-foreground text-sm">{t('errors.network')}</p>
+      <Button onClick={() => window.location.reload()}>
+        {t('problem.retry')}
+      </Button>
+    </div>
+  );
+}
+
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, loadFailed } = useAuth();
   const t = useTranslations('Ui');
   const router = useRouter();
   const pathname = usePathname();
@@ -95,7 +115,8 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   }, [section]);
 
   useEffect(() => {
-    if (!loading && !user) {
+    // Without an answer about the session nobody was signed out.
+    if (!loading && !user && !loadFailed) {
       // Reaching here now means the sign-out was *confirmed* against
       // the server (see use-auth.tsx), not merely reported. The trace
       // entry stays because it is still the cheapest way to spot a
@@ -114,7 +135,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
         )
       );
     }
-  }, [user, loading, router]);
+  }, [user, loading, loadFailed, router]);
 
   // Before the first successful session there is nothing to preserve,
   // so the cheap path is fine: show a spinner, or nothing at all while
@@ -129,6 +150,13 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
             <div className="border-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />
             <p className="text-muted-foreground text-sm">{t('loading')}</p>
           </div>
+        </div>
+      );
+    }
+    if (loadFailed) {
+      return (
+        <div className="bg-background flex h-dvh items-center justify-center">
+          <ConnectionError />
         </div>
       );
     }
@@ -196,7 +224,12 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
             the user without taking it away from React. `aria-hidden` on
             the content is not needed because the overlay traps nothing
             — it is transient and non-interactive by design. */}
-        {showSessionOverlay && (
+        {loadFailed && (
+          <div className="bg-background absolute inset-0 z-50 flex items-center justify-center">
+            <ConnectionError />
+          </div>
+        )}
+        {!loadFailed && showSessionOverlay && (
           <div
             data-testid="session-overlay"
             className="bg-background/80 absolute inset-0 z-50 flex items-center justify-center backdrop-blur-sm"

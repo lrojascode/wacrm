@@ -66,14 +66,20 @@ vi.mock('@/lib/supabase/client', () => ({
 const { AuthProvider, useAuth } = await import('@/hooks/use-auth');
 
 function Probe() {
-  const { profileLoading, account, workspacePermissions, defaultCurrency } =
-    useAuth();
+  const {
+    profileLoading,
+    account,
+    workspacePermissions,
+    defaultCurrency,
+    loadFailed,
+  } = useAuth();
   return (
     <output>
       {`${profileLoading ? 'cargando' : 'listo'} ${account?.name ?? '-'} ${defaultCurrency} `}
       {workspacePermissions
         ? [...workspacePermissions].join(',') || 'ninguno'
         : 'sin permisos'}
+      {loadFailed && ' aviso'}
     </output>
   );
 }
@@ -94,6 +100,7 @@ const answer = (what: string, value: unknown) =>
   });
 const permissions = (accountId: string, list: string[]) => ({
   ok: true,
+  status: 200,
   json: async () => ({ accountId, permissions: list }),
 });
 
@@ -157,5 +164,34 @@ describe('arranque de la sesión', () => {
     expect(
       await screen.findByText('listo Empresa PEN contacts.read')
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'una avería avisa, sin negar el acceso',
+      503,
+      'listo Empresa PEN sin permisos aviso',
+    ],
+    ['un rechazo sí lo niega', 403, 'listo Empresa PEN ninguno'],
+  ])('permisos: %s', async (_nombre, status, texto) => {
+    open();
+    await waitFor(() => expect(asked()).toHaveLength(3));
+    await answer('/api', { ok: false, status });
+    await answer('accounts', { data: [company], error: null });
+    await answer('profiles', { data: profile, error: null });
+    expect(await screen.findByText(texto)).toBeInTheDocument();
+  });
+
+  it('la empresa que no contesta no se vuelve a pedir columna a columna', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    open();
+    await waitFor(() => expect(asked()).toHaveLength(3));
+    await answer('/api', permissions('acct', ['contacts.read']));
+    await answer('accounts', {
+      data: null,
+      error: { message: 'AbortError' },
+      status: 0,
+    });
+    expect(asked()).toEqual(['profiles user_id=u1']);
   });
 });

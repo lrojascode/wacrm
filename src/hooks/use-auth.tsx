@@ -12,6 +12,11 @@ import {
   type ReactNode,
 } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import {
+  AUTH_LIMIT_MS,
+  DATA_LIMIT_MS,
+  fetchWithin,
+} from '@/lib/supabase/time-limit';
 import type { User } from '@supabase/supabase-js';
 import { NextIntlClientProvider } from 'next-intl';
 import { DEFAULT_CURRENCY } from '@/lib/currency';
@@ -22,6 +27,7 @@ import {
   isAccountRole,
   type AccountRole,
 } from '@/lib/auth/roles';
+import { isRetryableAuthFailure } from '@/lib/auth/session-failure';
 import {
   isWorkspacePermission,
   type WorkspacePermission,
@@ -102,6 +108,12 @@ interface AuthContextValue {
    * and may take the "not opted in" branch incorrectly.
    */
   profileLoading: boolean;
+  /**
+   * The session, the profile or the permissions never arrived, so no screen
+   * can tell what this person may see. False as soon as they do, and for a
+   * later refresh that fails: the previous answer still stands then.
+   */
+  loadFailed: boolean;
   signOut: () => Promise<void>;
   /** Re-fetch the current user's profile row — call after a save from
    *  the settings form so header/sidebar reflect the change without a
@@ -162,26 +174,6 @@ const PERMISSIONS_REFRESH_MS = 60_000;
 /** The same one i18n/request.ts uses. */
 const LOCALE = process.env.NEXT_PUBLIC_APP_LOCALE || 'en';
 
-/**
- * Is this failure "the network let us down" rather than "the server
- * says you are not signed in"?
- *
- * Only the second justifies ending the session. auth-js marks the first
- * kind with `AuthRetryableFetchError`, and its own refresh path makes
- * exactly this distinction — see the comment at GoTrueClient
- * `_recoverAndRefresh`, which refuses to drop a session on a retryable
- * error. Anything without a definite HTTP status is treated as
- * transport, which is the conservative reading.
- */
-function isRetryableAuthFailure(error: unknown): boolean {
-  if (!error) return false;
-  const err = error as { name?: string; status?: number };
-  if (err.name === 'AuthRetryableFetchError') return true;
-  if (typeof err.status !== 'number') return true;
-  // 5xx is the server failing, not the caller being unauthenticated.
-  return err.status >= 500;
-}
-
 type AccountRow = Partial<AccountSummary> & { id: string; name: string };
 
 /**
@@ -234,16 +226,24 @@ async function readAccount(
       return { row: row as AccountRow | null, error: null };
     }
     error = attempt.error;
+    // No answer: asking again for fewer columns would only wait once more.
+    if (attempt.status === 0) break;
   }
   return { row: null, error };
 }
 
-/** Rejects only when there was no answer, which says nothing about access. */
+/** Rejects when there was no answer, which says nothing about access. */
 async function readPermissions(signal?: AbortSignal) {
-  const response = await fetch('/api/account/permissions', {
-    cache: 'no-store',
-    signal,
-  });
+  const response = await fetchWithin(
+    DATA_LIMIT_MS,
+    '/api/account/permissions',
+    {
+      cache: 'no-store',
+      signal,
+    }
+  );
+  if (response.status >= 500)
+    throw new Error(`Permissions: HTTP ${response.status}`);
   return response.ok ? await response.json() : null;
 }
 
@@ -262,6 +262,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // settles later. Callers that gate on `profile.*` need to know which
   // window they're in — see the type doc above.
   const [profileLoading, setProfileLoading] = useState(true);
+  const [sessionFailed, setSessionFailed] = useState(false);
+  const [profileFailed, setProfileFailed] = useState(false);
 
   // Tracks the user ID we've successfully initiated/completed fetching
   // a profile for. This prevents redundant re-fetches and toggling
@@ -300,9 +302,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           code: error.code,
         });
         lastFetchedUserIdRef.current = null;
+        setProfileFailed(true);
         return;
       }
 
+      setProfileFailed(false);
       if (data) {
         // Load the account with a plain lookup by id instead of an
         // embedded FK join. The embed (`account:accounts!inner(...)`)
@@ -393,6 +397,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.error('[AuthProvider] fetchProfile threw:', err);
       lastFetchedUserIdRef.current = null;
+      setProfileFailed(true);
     } finally {
       setProfileLoading(false);
     }
@@ -441,6 +446,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted) return;
       lastFetchedUserIdRef.current = null;
       firstPermissionsRef.current = null;
+      setSessionFailed(false);
       setUser(null);
       setProfile(null);
       setAccount(null);
@@ -497,6 +503,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           recordAuthTrace('auth-event', 'signout:unverified', {
             hasSession: false,
           });
+          setSessionFailed(true);
           setLoading(false);
           return;
         }
@@ -510,11 +517,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const safetyTimer = setTimeout(() => {
       if (mounted) {
-        console.warn('[AuthProvider] getSession() timed out after 3s');
+        console.warn('[AuthProvider] getSession() timed out');
+        setSessionFailed(true);
         setLoading(false);
         setProfileLoading(false);
       }
-    }, 3000);
+    }, AUTH_LIMIT_MS);
 
     const init = async () => {
       try {
@@ -529,6 +537,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!mounted) return;
         const currentUser = session?.user ?? null;
         setUser(currentUser);
+        // An expired token that could not be renewed is not a sign-out.
+        setSessionFailed(!currentUser && isRetryableAuthFailure(error));
 
         if (currentUser) {
           // Don't block session loading on profile fetch — chrome
@@ -544,6 +554,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch (err) {
         console.error('[AuthProvider] init threw:', err);
+        if (mounted) setSessionFailed(true);
       } finally {
         if (mounted) setLoading(false);
         clearTimeout(safetyTimer);
@@ -641,6 +652,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     identity: string;
     permissions: ReadonlySet<WorkspacePermission>;
   } | null>(null);
+  const [permissionsFailedFor, setPermissionsFailedFor] = useState<
+    string | null
+  >(null);
 
   useEffect(() => {
     if (!permissionIdentity || !derived.accountId) return;
@@ -667,13 +681,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         // The request never got an answer, e.g. a phone waking up without
         // network. That says nothing about access: keep the last answer for
-        // this same identity. Every server mutation and data policy rechecks.
+        // this same identity, and without one say so (`loadFailed`) instead of
+        // denying the page. Every server mutation and data policy rechecks.
         if (id === requestId && !controller.signal.aborted) {
-          setPermissionSnapshot((previous) =>
-            previous?.identity === permissionIdentity
-              ? previous
-              : { identity: permissionIdentity, permissions: new Set() }
-          );
+          setPermissionsFailedFor(permissionIdentity);
         }
         return;
       }
@@ -704,6 +715,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ? permissionSnapshot.permissions
       : null;
 
+  const loadFailed =
+    (sessionFailed && !user) ||
+    (profileFailed && !profile) ||
+    (permissionIdentity !== null &&
+      permissionsFailedFor === permissionIdentity &&
+      workspacePermissions === null);
+
   return (
     <AuthContext.Provider
       value={{
@@ -711,6 +729,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         loading,
         profileLoading,
+        loadFailed,
         signOut,
         refreshProfile,
         account,
@@ -746,6 +765,7 @@ export function useAuth(): AuthContextValue {
       profile: null,
       loading: false,
       profileLoading: false,
+      loadFailed: false,
       signOut: async () => {
         window.location.href = '/login';
       },

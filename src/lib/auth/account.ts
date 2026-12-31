@@ -36,6 +36,7 @@ import {
   type MfaStatus,
 } from './mfa';
 import { hasMinRole, isAccountRole, type AccountRole } from './roles';
+import { isRetryableAuthFailure } from './session-failure';
 
 // ------------------------------------------------------------
 // Errors
@@ -79,6 +80,19 @@ export class EmailNotVerifiedError extends ForbiddenError {
 }
 
 /**
+ * Supabase gave no answer, so nobody knows whether the caller may do this. It
+ * is refused all the same, but as an outage: a 401 or a 403 would tell the
+ * person they lost an access they still have.
+ */
+export class ServiceUnavailableError extends Error {
+  readonly status = 503 as const;
+  constructor() {
+    super('Service unavailable');
+    this.name = 'ServiceUnavailableError';
+  }
+}
+
+/**
  * Convert one of the typed errors above (or anything else) into a
  * `NextResponse`. Routes can do:
  *
@@ -104,7 +118,11 @@ export function toErrorResponse(err: unknown): NextResponse {
       );
     }
   }
-  if (err instanceof UnauthorizedError || err instanceof ForbiddenError) {
+  if (
+    err instanceof UnauthorizedError ||
+    err instanceof ForbiddenError ||
+    err instanceof ServiceUnavailableError
+  ) {
     return NextResponse.json({ error: err.message }, { status: err.status });
   }
   console.error('[toErrorResponse] uncategorized error:', err);
@@ -170,10 +188,14 @@ export interface AccountContext {
   assurance?: { aal: unknown; amr: unknown };
 }
 
+/** supabase-js reports 0 when no answer came; 5xx is Supabase failing. */
+const isUnanswered = (status: number) => status === 0 || status >= 500;
+
 /**
  * Resolve the caller's user + account + role in one round trip.
  *
  * Throws `UnauthorizedError` if there's no Supabase session.
+ * Throws `ServiceUnavailableError` if Supabase did not answer.
  * Throws `ForbiddenError` if the profile is missing account
  * fields (shouldn't happen post-017 migration; defensive guard
  * against profile rows that pre-date the backfill or were
@@ -189,6 +211,9 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     data: { user },
     error: userErr,
   } = await supabase.auth.getUser();
+  if (!user && isRetryableAuthFailure(userErr)) {
+    throw new ServiceUnavailableError();
+  }
   if (userErr || !user) {
     throw new UnauthorizedError();
   }
@@ -213,7 +238,7 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     throw new EmailNotVerifiedError();
   }
 
-  const { data, error } = await supabase
+  const { data, error, status } = await supabase
     .from('profiles')
     .select('account_id, account_role')
     .eq('user_id', user.id)
@@ -221,6 +246,7 @@ export async function getCurrentAccount(): Promise<AccountContext> {
 
   if (error) {
     console.error('[getCurrentAccount] profile fetch error:', error);
+    if (isUnanswered(status)) throw new ServiceUnavailableError();
     throw new ForbiddenError('Could not load account context');
   }
   if (!data || !data.account_id || !data.account_role) {
@@ -246,7 +272,11 @@ export async function getCurrentAccount(): Promise<AccountContext> {
   // and takes down the entire account context (issue #294). A lookup by
   // id needs no relationship inference and is gated by the same accounts
   // RLS, so it stays robust against cache staleness and older schemas.
-  const { data: account, error: accountErr } = await supabase
+  const {
+    data: account,
+    error: accountErr,
+    status: accountStatus,
+  } = await supabase
     .from('accounts')
     .select('id, name')
     .eq('id', data.account_id)
@@ -254,6 +284,7 @@ export async function getCurrentAccount(): Promise<AccountContext> {
 
   if (accountErr) {
     console.error('[getCurrentAccount] account fetch error:', accountErr);
+    if (isUnanswered(accountStatus)) throw new ServiceUnavailableError();
     throw new ForbiddenError('Could not load account context');
   }
   if (!account) {

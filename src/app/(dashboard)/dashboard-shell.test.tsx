@@ -78,6 +78,7 @@ vi.mock('@/lib/supabase/client', () => ({
 let authState: {
   user: { id: string } | null;
   loading: boolean;
+  loadFailed?: boolean;
   accountRole?: string | null;
   profileLoading?: boolean;
   workspacePermissions?: ReadonlySet<string>;
@@ -305,5 +306,48 @@ describe('DashboardShell — navegación móvil', () => {
     };
     view.rerender(<DashboardShell>{null}</DashboardShell>);
     expect(nav).toHaveTextContent('Bandeja');
+  });
+});
+
+describe('DashboardShell — cuando no se pudo saber quién entra', () => {
+  beforeEach(() => push.mockClear());
+
+  const abrir = (estado: Partial<typeof authState>) => {
+    authState = {
+      user: null,
+      loading: false,
+      loadFailed: false,
+      profileLoading: false,
+      ...estado,
+    };
+    render(
+      <DashboardShell>
+        <p>contenido</p>
+      </DashboardShell>
+    );
+  };
+
+  it('sin respuesta sobre la sesión ofrece reintentar en vez de ir a /login', () => {
+    abrir({ loadFailed: true });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No pudimos conectar con el servidor'
+    );
+    expect(
+      screen.getByRole('button', { name: 'Reintentar' })
+    ).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('sin perfil o permisos lo ofrece sobre la pantalla, que sigue montada', () => {
+    abrir({ user: { id: 'u1' }, loadFailed: true });
+    expect(
+      screen.getByRole('button', { name: 'Reintentar' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('contenido')).toBeInTheDocument();
+  });
+
+  it('sin sesión sigue yendo a /login', () => {
+    abrir({});
+    expect(push).toHaveBeenCalledWith(expect.stringContaining('/login'));
   });
 });

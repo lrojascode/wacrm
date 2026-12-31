@@ -48,11 +48,12 @@ vi.mock('@/lib/supabase/client', () => ({
 const { AuthProvider, useAuth } = await import('./use-auth');
 
 function Probe() {
-  const { user, loading } = useAuth();
+  const { user, loading, loadFailed } = useAuth();
   return (
     <div>
       <span data-testid="user">{user ? user.id : 'none'}</span>
       <span data-testid="loading">{String(loading)}</span>
+      <span data-testid="failed">{String(loadFailed)}</span>
     </div>
   );
 }
@@ -204,5 +205,71 @@ describe('AuthProvider — confirma el cierre de sesión antes de aplicarlo', ()
     // The pending check must not fire and undo the recovery.
     expect(screen.getByTestId('user').textContent).toBe('u1');
     expect(getUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthProvider — cuando Supabase no contesta al entrar', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const mock of [getUser, getSession, maybeSingle]) mock.mockReset();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  const abrir = () =>
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>
+    );
+  const fallo = () => screen.getByTestId('failed').textContent;
+
+  it('la sesión que no llega acaba en aviso, y el aviso se va si llega después', async () => {
+    getSession.mockReturnValue(new Promise(() => {}));
+    maybeSingle.mockResolvedValue({ data: null, error: null });
+    abrir();
+    expect(fallo()).toBe('false');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(screen.getByTestId('loading').textContent).toBe('false');
+    expect(fallo()).toBe('true');
+
+    act(() => emitAuthEvent('SIGNED_IN', SESSION));
+    expect(fallo()).toBe('false');
+  });
+
+  it('un token que no se pudo renovar por la red es un aviso, no un cierre de sesión', async () => {
+    getSession.mockResolvedValue({
+      data: { session: null },
+      error: NETWORK_DOWN,
+    });
+    abrir();
+    await waitFor(() => expect(fallo()).toBe('true'));
+  });
+
+  it('quien no tiene sesión no ve el aviso', async () => {
+    getSession.mockResolvedValue({ data: { session: null }, error: null });
+    abrir();
+    await waitFor(() =>
+      expect(screen.getByTestId('loading').textContent).toBe('false')
+    );
+    expect(fallo()).toBe('false');
+  });
+
+  it('el perfil que falla acaba en aviso', async () => {
+    getSession.mockResolvedValue({ data: { session: SESSION }, error: null });
+    maybeSingle.mockResolvedValue({
+      data: null,
+      error: { message: 'AbortError' },
+      status: 0,
+    });
+    abrir();
+    await waitFor(() => expect(fallo()).toBe('true'));
   });
 });

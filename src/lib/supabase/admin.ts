@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
 import { currentLogContext } from '@/lib/observability/log';
+import { fetchWithin } from './time-limit';
 
 // ------------------------------------------------------------
 // Service-role Supabase client — one lazy instance for the whole
@@ -26,7 +27,7 @@ import { currentLogContext } from '@/lib/observability/log';
 // ------------------------------------------------------------
 let adminClient: SupabaseClient | null = null;
 
-const LIMIT_SECONDS = 30;
+const LIMIT_MS = 30_000;
 
 /**
  * Author of the change, for `audit_log` (migration 081). The service role has
@@ -39,24 +40,11 @@ function fetchWithLimit(
   input: RequestInfo | URL,
   init: RequestInit = {}
 ): Promise<Response> {
-  const limit = new AbortController();
-  setTimeout(() => {
-    // `AbortError` by name: supabase-js repeats any other failed read.
-    limit.abort(
-      new DOMException(
-        `Supabase did not answer within ${LIMIT_SECONDS} seconds`,
-        'AbortError'
-      )
-    );
-  }, LIMIT_SECONDS * 1000).unref();
-  const signal = init.signal
-    ? AbortSignal.any([init.signal, limit.signal])
-    : limit.signal;
   // Inside `withRoute` the author comes from the request being served.
   const userId = currentLogContext()?.userId;
   const headers = new Headers(init.headers);
   if (userId && !headers.has(ACTOR_HEADER)) headers.set(ACTOR_HEADER, userId);
-  return fetch(input, { ...init, headers, signal });
+  return fetchWithin(LIMIT_MS, input, { ...init, headers });
 }
 
 const newClient = (headers?: Record<string, string>) =>

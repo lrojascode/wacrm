@@ -24,7 +24,7 @@ function makeClient(opts: {
   // aquí describiría a alguien a quien la app no dejaría entrar.
   user: { id: string; email_confirmed_at?: string | null } | null;
   userErr?: unknown;
-  byTable: Record<string, { data: unknown; error: unknown }>;
+  byTable: Record<string, { data: unknown; error: unknown; status?: number }>;
 }) {
   const calls: BuilderCall[] = [];
 
@@ -69,8 +69,12 @@ vi.mock('@/lib/supabase/server', () => ({
   createClient: () => createClient(),
 }));
 
-const { getCurrentAccount, UnauthorizedError, ForbiddenError } =
-  await import('./account');
+const {
+  getCurrentAccount,
+  toErrorResponse,
+  UnauthorizedError,
+  ForbiddenError,
+} = await import('./account');
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -212,5 +216,36 @@ describe('getCurrentAccount — correo sin verificar (P0-SEC-08)', () => {
 
     await expect(getCurrentAccount()).rejects.toThrow();
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('getCurrentAccount — Supabase no contesta', () => {
+  const user = { id: 'user-1', email_confirmed_at: '2026-01-01T00:00:00Z' };
+  const noAnswer = { data: null, error: { code: '' }, status: 0 };
+  const profile = {
+    data: { account_id: 'acct-1', account_role: 'admin' },
+    error: null,
+    status: 200,
+  };
+
+  it.each([
+    [
+      'la sesión',
+      {
+        user: null,
+        userErr: { name: 'AuthRetryableFetchError', status: 0 },
+        byTable: {},
+      },
+    ],
+    ['el perfil', { user, byTable: { profiles: noAnswer } }],
+    [
+      'la empresa',
+      { user, byTable: { profiles: profile, accounts: noAnswer } },
+    ],
+  ])('%s: rechaza con 503, no con 401 ni 403', async (_name, opts) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    createClient.mockReturnValue(makeClient(opts).client);
+    const error = await getCurrentAccount().catch((err: unknown) => err);
+    expect(toErrorResponse(error).status).toBe(503);
   });
 });
