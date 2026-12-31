@@ -16,7 +16,7 @@ const failed = (error: string, status: number) =>
 
 const serve = (answer: typeof mediaRedirect) =>
   uncached(
-    withRoute({ minRole: 'viewer' }, async (ctx, request) => {
+    withRoute({ minRole: 'viewer', mobile: true }, async (ctx, request) => {
       try {
         return (
           (await answer(request, ctx.accountId)) ??

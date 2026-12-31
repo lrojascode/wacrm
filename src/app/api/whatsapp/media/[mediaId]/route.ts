@@ -113,7 +113,7 @@ async function gone(
 // A viewer can read inbox media. Check the stored attachment first because
 // multiple CRM accounts can use Meta credentials with access to the same WABA.
 export const GET = withRoute(
-  { minRole: 'viewer', permissions: ['conversations.read'] },
+  { minRole: 'viewer', permissions: ['conversations.read'], mobile: true },
   async (
     ctx,
     request,

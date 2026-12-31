@@ -1030,10 +1030,15 @@ export const ROUTES: Record<string, RouteCase> = {
   // --- Archivos del chat
   'media/[bucket]/[...path]#GET': {
     access: viewer,
+    mobile: true,
     call: file,
     ownStatus: 302,
   },
-  'media/[bucket]/[...path]#HEAD': { access: viewer, call: file },
+  'media/[bucket]/[...path]#HEAD': {
+    access: viewer,
+    mobile: true,
+    call: file,
+  },
 
   // --- WhatsApp
   'whatsapp/broadcast#POST': {
@@ -1098,6 +1103,7 @@ export const ROUTES: Record<string, RouteCase> = {
   },
   'whatsapp/media/[mediaId]#GET': {
     access: { role: 'viewer', permission: 'conversations.read' },
+    mobile: true,
     call: byId((r) => r.media(), {}, 'mediaId'),
     meta: () =>
       Response.json({
@@ -1107,6 +1113,7 @@ export const ROUTES: Record<string, RouteCase> = {
   },
   'whatsapp/media/[mediaId]#HEAD': {
     access: { role: 'viewer', permission: 'conversations.read' },
+    mobile: true,
     call: byId((r) => r.media(), {}, 'mediaId'),
     meta: () =>
       Response.json({
@@ -1128,6 +1135,7 @@ export const ROUTES: Record<string, RouteCase> = {
   },
   'whatsapp/send#POST': {
     access: agent,
+    mobile: true,
     call: async (_own, other) => ({
       body: {
         conversation_id: await other.conversation(),
