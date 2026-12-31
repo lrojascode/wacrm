@@ -1,14 +1,26 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { DEFAULT_SIGNED_IN_PATH, sanitizeNextPath } from '@/lib/auth/next-path';
+import { isRetryableAuthFailure } from '@/lib/auth/session-failure';
+
+/** How long a page may wait for the session check before it is served anyway. */
+const SESSION_LIMIT_MS = 5_000;
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
+
+  // One limit for the whole check. auth-js repeats a failed token refresh for
+  // up to 30 s, so a limit per request would not be enough; and once it is over
+  // no refresh may finish, because its cookies would have no response to go in.
+  const limit = new AbortController();
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: {
+        fetch: (input, init) => fetch(input, { ...init, signal: limit.signal }),
+      },
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -26,9 +38,28 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const noAnswer = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      limit.abort(
+        new DOMException('The session check took too long', 'AbortError')
+      );
+      resolve(null);
+    }, SESSION_LIMIT_MS);
+  });
+  const answer = await Promise.race([
+    supabase.auth
+      .getUser()
+      .catch((error: unknown) => ({ data: { user: null }, error })),
+    noAnswer,
+  ]);
+  clearTimeout(timer);
+
+  const user = answer?.data.user ?? null;
+  // Supabase did not say whether there is a session. That is not "signed out":
+  // see the two uses below.
+  const unknown =
+    !user && (answer === null || isRetryableAuthFailure(answer.error));
 
   // getUser() transparently refreshes an expired access token, which
   // ROTATES the refresh token and writes the new cookies onto
@@ -151,8 +182,12 @@ export async function proxy(request: NextRequest) {
     return withRefreshedCookies(NextResponse.redirect(url));
   }
 
+  // Without an answer the page is served: it holds no data of its own, the
+  // browser asks for it and RLS and `getCurrentAccount` decide. Sending the
+  // person to /login would lose their place over an outage.
   if (
     !user &&
+    !unknown &&
     protectedPaths.some((path) => request.nextUrl.pathname.startsWith(path))
   ) {
     const url = request.nextUrl.clone();
@@ -175,6 +210,11 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith('/api/whatsapp/') &&
     !request.nextUrl.pathname.includes('/webhook')
   ) {
+    if (unknown) {
+      return withRefreshedCookies(
+        NextResponse.json({ error: 'Service unavailable' }, { status: 503 })
+      );
+    }
     return withRefreshedCookies(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     );
@@ -187,6 +227,16 @@ export const config = {
   matcher: [
     // The health checks answer without Supabase: a session lookup here would
     // hold them while it is down.
-    '/((?!api/health(?:/(?!notices)|$)|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    //
+    // Nor do the pages Next fetches ahead for each link in sight: they were
+    // some 30 session lookups per page opened. What comes back has no data,
+    // and opening the link does come through here.
+    {
+      source:
+        '/((?!api(?:/|$)|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+      missing: [{ type: 'header', key: 'next-router-prefetch' }],
+    },
+    // The API always does, whatever headers the request carries.
+    '/(api(?!/health(?:/(?!notices)|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$)(?:/.*)?)',
   ],
 };

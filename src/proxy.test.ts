@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { unstable_doesMiddlewareMatch as doesProxyMatch } from 'next/experimental/testing/server';
 
 // --- Scenario knobs the mock reads -----------------------------------------
 // `mockUser`         — what getUser() resolves to (a refreshed session ⇒ user,
@@ -19,6 +20,8 @@ const verifiedUser = (): MockUser => ({
   id: 'user-1',
   email_confirmed_at: '2026-01-01T00:00:00Z',
 });
+/** Replaces the answer of getUser(), for a check that fails or never ends. */
+let sessionCheck: (() => Promise<unknown>) | null = null;
 let refreshedCookies: Array<{
   name: string;
   value: string;
@@ -38,6 +41,7 @@ vi.mock('@supabase/ssr', () => ({
       // refreshed inside getUser(), which rotates the refresh token and
       // pushes the new cookies through setAll() before resolving.
       getUser: async () => {
+        if (sessionCheck) return sessionCheck();
         if (refreshedCookies.length) opts.cookies.setAll(refreshedCookies);
         return { data: { user: mockUser } };
       },
@@ -46,13 +50,14 @@ vi.mock('@supabase/ssr', () => ({
 }));
 
 // Imported after the mock is registered.
-const { proxy } = await import('./proxy');
+const { proxy, config } = await import('./proxy');
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
   mockUser = null;
   refreshedCookies = [];
+  sessionCheck = null;
 });
 
 afterEach(() => vi.clearAllMocks());
@@ -285,5 +290,99 @@ describe('proxy — correo sin verificar (P0-SEC-08)', () => {
     expect(location === null || !location.includes('verify=1&verify=1')).toBe(
       true
     );
+  });
+});
+
+describe('proxy — Supabase no contesta sobre la sesión', () => {
+  const sinRed = async () => ({
+    data: { user: null },
+    error: { name: 'AuthRetryableFetchError', status: 0 },
+  });
+  const nunca = () => new Promise(() => {});
+
+  afterEach(() => vi.useRealTimers());
+
+  /** La respuesta del proxy tras el plazo de la comprobación. */
+  async function trasElPlazo(url: string) {
+    vi.useFakeTimers();
+    const res = proxy(new NextRequest(url));
+    await vi.advanceTimersByTimeAsync(5_000);
+    return res;
+  }
+
+  it('sirve la página al cumplirse el plazo, sin mandar a /login', async () => {
+    sessionCheck = nunca;
+    const res = await trasElPlazo('https://app.test/inbox/abc');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('location')).toBeNull();
+  });
+
+  it('un fallo de red tampoco cuenta como sesión cerrada', async () => {
+    sessionCheck = sinRed;
+    const res = await proxy(new NextRequest('https://app.test/pipelines'));
+    expect(res.headers.get('location')).toBeNull();
+  });
+
+  it('la API de WhatsApp se rechaza igualmente, como avería y no como falta de sesión', async () => {
+    sessionCheck = nunca;
+    const res = await trasElPlazo('https://app.test/api/whatsapp/send');
+    expect(res.status).toBe(503);
+  });
+
+  it('una sesión que Supabase da por terminada sí va a /login', async () => {
+    sessionCheck = async () => ({
+      data: { user: null },
+      error: { name: 'AuthApiError', status: 400 },
+    });
+    const res = await proxy(new NextRequest('https://app.test/inbox'));
+    expect(res.headers.get('location')).toContain('/login');
+  });
+});
+
+describe('proxy — qué peticiones comprueban la sesión', () => {
+  const pasa = (url: string, headers: Record<string, string> = {}) =>
+    doesProxyMatch({
+      config,
+      nextConfig: {},
+      url: `https://app.test${url}`,
+      headers,
+    });
+  const precarga = { 'next-router-prefetch': '1' };
+
+  it.each([
+    '/',
+    '/inbox',
+    '/inbox/abc',
+    '/login',
+    '/pipelines?p=1',
+    '/api',
+    '/api/whatsapp/send',
+    '/api/health/notices',
+    '/api/healthy',
+    '/api/account/permissions',
+  ])('%s: sí', (url) => {
+    expect(pasa(url)).toBe(true);
+  });
+
+  it.each([
+    '/api/health',
+    '/api/health/operations',
+    '/_next/static/a.js',
+    '/_next/image',
+    '/favicon.ico',
+    '/logo.png',
+    '/api/a/b.png',
+  ])('%s: no', (url) => {
+    expect(pasa(url)).toBe(false);
+  });
+
+  it('la precarga de un enlace no la comprueba; abrirlo sí', () => {
+    expect(pasa('/inbox', precarga)).toBe(false);
+    expect(pasa('/inbox', { rsc: '1' })).toBe(true);
+  });
+
+  it('la API la comprueba con cualquier cabecera', () => {
+    expect(pasa('/api/whatsapp/send', precarga)).toBe(true);
+    expect(pasa('/api/health/notices', precarga)).toBe(true);
   });
 });
