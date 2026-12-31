@@ -38,6 +38,7 @@ import {
   type QuoteDocument,
 } from './document';
 import { PDF_PAGE_PX } from './limits';
+import { fitsWidth } from './text-width';
 
 type FontOptions = NonNullable<
   ConstructorParameters<typeof ImageResponse>[1]
@@ -84,6 +85,8 @@ interface TextProps {
   size: number;
   children: string;
   width?: number;
+  /** Ancho disponible cuando el texto no fija el suyo. */
+  room?: number;
   weight?: 400 | 700;
   color?: string;
   align?: 'left' | 'right' | 'center';
@@ -92,12 +95,17 @@ interface TextProps {
   style?: CSSProperties;
 }
 
-/** Un renglón: ancho fijo, sin ajuste de línea (los renglones ya vienen partidos). */
+/**
+ * Un renglón: ancho fijo, sin ajuste de línea (los renglones ya vienen
+ * partidos). Solo se recorta el que no cabe: cada recorte es una máscara del
+ * tamaño de la página, y pintarla cuesta más que el propio texto.
+ */
 function Text({
   u,
   size,
   children,
   width,
+  room = width,
   weight = 400,
   color = INK,
   align = 'left',
@@ -105,6 +113,14 @@ function Text({
   line,
   style,
 }: TextProps) {
+  const fits =
+    room !== undefined &&
+    fitsWidth(
+      upper ? children.toUpperCase() : children,
+      u(room),
+      u(size),
+      weight
+    );
   return (
     <div
       style={{
@@ -121,7 +137,7 @@ function Text({
         fontWeight: weight,
         color,
         whiteSpace: 'nowrap',
-        overflow: 'hidden',
+        ...(fits ? {} : { overflow: 'hidden' }),
         ...(width ? { width: u(width) } : {}),
         ...(upper ? { textTransform: 'uppercase' } : {}),
         ...style,
@@ -159,7 +175,14 @@ function TableHead({ doc, u }: { doc: QuoteDocument; u: Scale }) {
         justifyContent: align === 'right' ? 'flex-end' : 'flex-start',
       }}
     >
-      <Text u={u} size={18} weight={700} color="#FFFFFF" upper>
+      <Text
+        u={u}
+        size={18}
+        weight={700}
+        color="#FFFFFF"
+        upper
+        room={width - 12}
+      >
         {label}
       </Text>
     </div>
@@ -221,7 +244,7 @@ function Row({
       <div
         style={{ display: 'flex', width: u(COLUMNS.index), paddingLeft: pad }}
       >
-        <Text u={u} size={20} color={MUTED}>
+        <Text u={u} size={20} color={MUTED} room={COLUMNS.index - 12}>
           {line.index}
         </Text>
       </div>
@@ -252,19 +275,19 @@ function Row({
       </div>
       {right(
         COLUMNS.quantity,
-        <Text u={u} size={22}>
+        <Text u={u} size={22} room={COLUMNS.quantity - 12}>
           {line.quantity}
         </Text>
       )}
       {right(
         COLUMNS.unitPrice,
-        <Text u={u} size={22}>
+        <Text u={u} size={22} room={COLUMNS.unitPrice - 12}>
           {line.unitPrice}
         </Text>
       )}
       {right(
         COLUMNS.amount,
-        <Text u={u} size={amountSize} weight={700}>
+        <Text u={u} size={amountSize} weight={700} room={COLUMNS.amount - 12}>
           {line.total}
         </Text>
       )}
@@ -300,7 +323,6 @@ function Header({ doc, u }: { doc: QuoteDocument; u: Scale }) {
         backgroundColor: colors.bg,
         borderTopLeftRadius: u(44),
         borderTopRightRadius: u(44),
-        overflow: 'hidden',
       }}
     >
       <div style={col(u, leftW, { justifyContent: 'center' })}>
@@ -388,7 +410,6 @@ function Customer({ doc, u }: { doc: QuoteDocument; u: Scale }) {
         alignItems: 'center',
         height: u(CUSTOMER_H),
         paddingLeft: u(12),
-        overflow: 'hidden',
       }}
     >
       {person(doc.customerLabel, doc.customerName, customerWidth - 12)}
