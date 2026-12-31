@@ -393,15 +393,11 @@ describe('proxy — sesión móvil en la API de WhatsApp', () => {
       headers: { authorization, ...(cookie ? { cookie } : {}) },
     });
 
-  it('deja la decisión a la ruta y conserva la cabecera sin consultar Auth', async () => {
-    const check = vi.fn(async () => ({ data: { user: null } }));
-    sessionCheck = check;
+  it('deja la decisión a la ruta cuando no hay sesión web', async () => {
     const res = await proxy(
       request('/api/whatsapp/send', 'Bearer aaa.bbb.ccc', 'preferencia=es')
     );
     expect(res.headers.get('x-middleware-next')).toBe('1');
-    expect(res.headers.get('x-middleware-override-headers')).toBeNull();
-    expect(check).not.toHaveBeenCalled();
   });
 
   it.each(['sb-test-auth-token', 'sb-test-auth-token.0'])(

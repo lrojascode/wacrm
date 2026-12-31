@@ -244,6 +244,22 @@ it('devuelve 503 si Auth deja de responder al verificar el segundo factor', asyn
   expect((await permissions(request(`Bearer ${token}`))).status).toBe(503);
 });
 
+it('devuelve 503 si la guardia no puede comprobar un permiso', async () => {
+  const token = jwt();
+  const fetch = authAndData(token).getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) =>
+    String(input).includes('has_account_permission')
+      ? Response.json({}, { status: 503 })
+      : fetch(input, init)
+  );
+  const route = withRoute(
+    { minRole: 'viewer', permissions: ['reports.read'], mobile: true },
+    () => new Response()
+  );
+
+  expect((await route(request(`Bearer ${token}`))).status).toBe(503);
+});
+
 it('devuelve 503 si la consulta de permisos no recibe respuesta', async () => {
   const token = jwt();
   const fetch = authAndData(token).getMockImplementation()!;

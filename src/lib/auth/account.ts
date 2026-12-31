@@ -201,7 +201,6 @@ const mobileTokens = new WeakMap<AccountContext, string>();
 
 function createMobileClient(accessToken: string): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const rest = new URL('rest/v1/', url.endsWith('/') ? url : `${url}/`).href;
   return createSupabaseClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: {
       persistSession: false,
@@ -210,9 +209,9 @@ function createMobileClient(accessToken: string): SupabaseClient {
     },
     global: {
       fetch(input, init) {
-        // Auth recibe el token como argumento. PostgREST lo recibe al enviar la consulta.
+        // Auth ya recibe el token como argumento.
         const target = input instanceof Request ? input.url : String(input);
-        if (!target.startsWith(rest)) return fetchForSession(input, init);
+        if (target.includes('/auth/v1/')) return fetchForSession(input, init);
         const headers = new Headers(init?.headers);
         headers.set('authorization', `Bearer ${accessToken}`);
         return fetchForSession(input, { ...init, headers });
@@ -222,7 +221,7 @@ function createMobileClient(accessToken: string): SupabaseClient {
 }
 
 /** supabase-js reports 0 when no answer came; 5xx is Supabase failing. */
-const isUnanswered = (status: number) => status === 0 || status >= 500;
+export const isUnanswered = (status: number) => status === 0 || status >= 500;
 
 /**
  * Resolve the caller's user + account + role in one round trip.

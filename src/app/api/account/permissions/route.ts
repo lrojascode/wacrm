@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import {
+  isUnanswered,
   ServiceUnavailableError,
   toErrorResponse,
-  UnauthorizedError,
 } from '@/lib/auth/account';
 import { withRoute } from '@/lib/auth/guard';
 import {
@@ -24,12 +24,9 @@ export const GET = withRoute(
         : 'get_workspace_permissions',
       { target_account_id: ctx.accountId }
     );
-    if (error) {
-      if (status === 0 || status >= 500)
-        return toErrorResponse(new ServiceUnavailableError());
-      if (status === 401) return toErrorResponse(new UnauthorizedError());
-      throw error;
-    }
+    if (error && isUnanswered(status))
+      return toErrorResponse(new ServiceUnavailableError());
+    if (error) throw error;
 
     return NextResponse.json(
       {
