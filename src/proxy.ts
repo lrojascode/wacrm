@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { DEFAULT_SIGNED_IN_PATH, sanitizeNextPath } from '@/lib/auth/next-path';
 import { isRetryableAuthFailure } from '@/lib/auth/session-failure';
+import { readBearerToken } from '@/lib/supabase/bearer';
 
 /** How long a page may wait for the session check before it is served anyway. */
 const SESSION_LIMIT_MS = 5_000;
@@ -210,6 +211,11 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith('/api/whatsapp/') &&
     !request.nextUrl.pathname.includes('/webhook')
   ) {
+    // La app móvil no trae cookies: su token lo comprueba la guardia de la ruta.
+    const webSession = request.cookies
+      .getAll()
+      .some(({ name }) => name.startsWith('sb-'));
+    if (!webSession && readBearerToken(request)) return supabaseResponse;
     if (unknown) {
       return withRefreshedCookies(
         NextResponse.json({ error: 'Service unavailable' }, { status: 503 })

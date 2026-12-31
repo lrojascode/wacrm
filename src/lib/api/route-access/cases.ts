@@ -44,6 +44,8 @@ export type Access =
 
 export interface RouteCase {
   access: Access;
+  /** Acepta una sesión de Supabase en Authorization. */
+  mobile?: true;
   /** Petición válida. Sin ella, la ruta no recibe nada. */
   call?: BuildCall;
   /** Respuesta a lo propio, si no es 2xx. */
@@ -207,7 +209,7 @@ export const ROUTES: Record<string, RouteCase> = {
     foreign: 403,
     disposable: true,
   },
-  'account/permissions#GET': { access: viewer },
+  'account/permissions#GET': { access: viewer, mobile: true },
   'account/permissions#PATCH': {
     access: admin,
     call: () => ({

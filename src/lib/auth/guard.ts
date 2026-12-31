@@ -43,6 +43,7 @@ import type { WorkspacePermission } from '@/lib/auth/permissions';
 import { assertAccountPermission } from '@/lib/auth/permissions-server';
 import { log, withLogContext } from '@/lib/observability/log';
 import { normalizePath } from '@/lib/observability/redact';
+import { readBearerToken } from '@/lib/supabase/bearer';
 
 export interface RouteGuardOptions {
   /**
@@ -64,6 +65,9 @@ export interface RouteGuardOptions {
 
   permissions?: readonly WorkspacePermission[];
 
+  /** Acepta una sesión de la app móvil en Authorization. */
+  mobile?: boolean;
+
   /**
    * La acción es irreversible o entrega un secreto, y exige que quien
    * llama se haya autenticado hace poco (P0-SEC-09).
@@ -84,7 +88,6 @@ export interface RouteGuardOptions {
    * nueva ni saltárselo llamando a `requireRole` directamente.
    */
   reauth?: boolean;
-
 }
 
 /**
@@ -123,7 +126,10 @@ export function withRoute<TArgs extends unknown[]>(
       // `requireRole` ya aplica el segundo factor cuando el minRole lo
       // pide — antes que la frescura, porque sin factor inscrito
       // "vuelve a autenticarte" no tiene una acción que ofrecer.
-      ctx = await requireRole(options.minRole);
+      const accessToken = options.mobile ? readBearerToken(request) : null;
+      ctx = accessToken
+        ? await requireRole(options.minRole, { accessToken })
+        : await requireRole(options.minRole);
       for (const permission of options.permissions ?? []) {
         await assertAccountPermission(ctx, permission);
       }
@@ -136,7 +142,11 @@ export function withRoute<TArgs extends unknown[]>(
 
     // Every line logged below carries who and where, and the changes written
     // with the service role keep their author in `audit_log` (P1-OBS-02).
-    const fields = { requestId: randomUUID(), accountId: ctx.accountId, userId: ctx.userId };
+    const fields = {
+      requestId: randomUUID(),
+      accountId: ctx.accountId,
+      userId: ctx.userId,
+    };
     return withLogContext(fields, async () => {
       try {
         return await handler(ctx, request, ...args);
