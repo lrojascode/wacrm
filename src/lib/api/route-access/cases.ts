@@ -330,6 +330,7 @@ export const ROUTES: Record<string, RouteCase> = {
   'ai/config#DELETE': { access: owner },
   'ai/draft#POST': {
     access: agent,
+    mobile: true,
     call: async (own, other) => {
       await own.aiConfig();
       return { body: { conversation_id: await other.conversation() } };
@@ -390,6 +391,7 @@ export const ROUTES: Record<string, RouteCase> = {
   },
   'ai/status#GET': {
     access: { role: 'viewer', permission: 'conversations.read' },
+    mobile: true,
     call: async (_own, other) => ({
       query: `?conversation=${await other.conversation()}`,
     }),
@@ -705,6 +707,7 @@ export const ROUTES: Record<string, RouteCase> = {
   },
   'scheduled-messages#POST': {
     access: { role: 'agent', permission: 'conversations.write' },
+    mobile: true,
     call: async (_own, other) => ({
       body: {
         conversation_id: await other.conversation(),
@@ -716,6 +719,7 @@ export const ROUTES: Record<string, RouteCase> = {
   },
   'scheduled-messages/[id]#PATCH': {
     access: { role: 'agent', permission: 'conversations.write' },
+    mobile: true,
     call: async (_own, other) => ({
       params: { id: await other.scheduledMessage() },
       body: {
@@ -727,10 +731,12 @@ export const ROUTES: Record<string, RouteCase> = {
   },
   'scheduled-messages/[id]#DELETE': {
     access: { role: 'agent', permission: 'conversations.write' },
+    mobile: true,
     call: byId((r) => r.scheduledMessage()),
   },
   'scheduled-messages/[id]/send-now#POST': {
     access: { role: 'agent', permission: 'conversations.write' },
+    mobile: true,
     call: byId((r) => r.scheduledMessage()),
   },
   // --- Negocios
@@ -931,19 +937,22 @@ export const ROUTES: Record<string, RouteCase> = {
       },
     }),
   },
-  'quick-replies#GET': { access: viewer },
+  'quick-replies#GET': { access: viewer, mobile: true },
   'quick-replies#POST': {
     access: agent,
+    mobile: true,
     call: () => ({ body: { title: 'Hola', content_text: 'Hola' } }),
   },
   // Cambiar o borrar lo que no existe se responde igual que hacerlo.
   'quick-replies/[id]#PATCH': {
     access: agent,
+    mobile: true,
     call: byId((r) => r.quickReply(), { body: { title: 'Otro' } }),
     foreign: 200,
   },
   'quick-replies/[id]#DELETE': {
     access: agent,
+    mobile: true,
     call: byId((r) => r.quickReply()),
     foreign: 200,
   },
@@ -1142,6 +1151,7 @@ export const ROUTES: Record<string, RouteCase> = {
   'whatsapp/meta-app#DELETE': { access: owner },
   'whatsapp/react#POST': {
     access: agent,
+    mobile: true,
     call: async (_own, other) => ({
       body: { message_id: await other.message(), emoji: '👍' },
     }),

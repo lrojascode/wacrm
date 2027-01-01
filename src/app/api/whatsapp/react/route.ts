@@ -9,6 +9,17 @@ import {
   RATE_LIMITS,
 } from '@/lib/rate-limit';
 import { withRoute } from '@/lib/auth/guard';
+import {
+  isUnanswered,
+  ServiceUnavailableError,
+  toErrorResponse,
+} from '@/lib/auth/account';
+import { readBearerToken } from '@/lib/supabase/bearer';
+
+// La app móvil no debe leer una caída de Supabase como que el mensaje ya no
+// existe o que falta conectar WhatsApp. La web recibe lo de siempre.
+const unreachable = (request: Request, status: number) =>
+  readBearerToken(request) !== null && isUnanswered(status);
 
 /**
  * POST /api/whatsapp/react
@@ -20,161 +31,196 @@ import { withRoute } from '@/lib/auth/guard';
  * webhook — this route only writes `actor_type = 'agent'` rows.
  */
 // Reacting to a message is an outbound effect, so `agent`.
-export const POST = withRoute({ minRole: 'agent', permissions: ['conversations.read', 'conversations.write'] }, async (ctx, request) => {
-  const { supabase, userId, accountId } = ctx;
-  try {
-    const limit = checkRateLimit(`react:${userId}`, RATE_LIMITS.react);
-    if (!limit.success) {
-      return rateLimitResponse(limit);
-    }
-
-    const body = await request.json().catch(() => null);
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return NextResponse.json({ error: 'Request body must be a JSON object' }, { status: 400 });
-    }
-    const { message_id, emoji } = body as {
-      message_id?: string;
-      emoji?: string;
-    };
-
-    if (!message_id || typeof emoji !== 'string') {
-      return NextResponse.json(
-        { error: 'message_id and emoji are required' },
-        { status: 400 }
-      );
-    }
-
-    // Resolve target message + its conversation; verify ownership.
-    const { data: targetMessage, error: msgError } = await supabase
-      .from('messages')
-      .select('id, message_id, conversation_id')
-      .eq('id', message_id)
-      .maybeSingle();
-
-    if (msgError || !targetMessage) {
-      return NextResponse.json({ error: 'Message not found' }, { status: 404 });
-    }
-
-    if (!targetMessage.message_id) {
-      // No Meta ID yet — usually a sending/failed agent message. We can't
-      // tell Meta to react to a message it never received.
-      return NextResponse.json(
-        {
-          error: 'Cannot react to a message that has not been sent to WhatsApp',
-        },
-        { status: 400 }
-      );
-    }
-
-    const { data: conversation, error: convError } = await supabase
-      .from('conversations')
-      .select('id, account_id, contact:contacts(phone, wa_user_id, wa_phone)')
-      .eq('id', targetMessage.conversation_id)
-      .eq('account_id', accountId)
-      .maybeSingle();
-
-    if (convError || !conversation) {
-      return NextResponse.json(
-        { error: 'Conversation not found' },
-        { status: 404 }
-      );
-    }
-
-    const contact = Array.isArray(conversation.contact)
-      ? conversation.contact[0]
-      : conversation.contact;
-    const to = sendTarget(contact);
-    if (!to) {
-      return NextResponse.json(
-        { error: 'WhatsApp has not shared a way to reach this contact yet' },
-        { status: 400 }
-      );
-    }
-
-    // WhatsApp config + access token. Account-scoped post-multi-user.
-    const { data: config, error: configError } = await supabaseAdmin()
-      .from('whatsapp_config')
-      .select('phone_number_id, access_token')
-      .eq('account_id', accountId)
-      .single();
-
-    if (configError || !config) {
-      return NextResponse.json(
-        { error: 'WhatsApp not configured.' },
-        { status: 400 }
-      );
-    }
-
-    const accessToken = decrypt(config.access_token);
-
+export const POST = withRoute(
+  {
+    minRole: 'agent',
+    permissions: ['conversations.read', 'conversations.write'],
+    mobile: true,
+  },
+  async (ctx, request) => {
+    const { supabase, userId, accountId } = ctx;
     try {
-      await sendReactionMessage({
-        phoneNumberId: config.phone_number_id,
-        accessToken,
-        to,
-        targetMessageId: targetMessage.message_id,
-        emoji,
-      });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Unknown Meta API error';
-      console.error('[whatsapp/react] Meta send failed:', message);
+      const limit = checkRateLimit(`react:${userId}`, RATE_LIMITS.react);
+      if (!limit.success) {
+        return rateLimitResponse(limit);
+      }
+
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return NextResponse.json(
+          { error: 'Request body must be a JSON object' },
+          { status: 400 }
+        );
+      }
+      const { message_id, emoji } = body as {
+        message_id?: string;
+        emoji?: string;
+      };
+
+      if (!message_id || typeof emoji !== 'string') {
+        return NextResponse.json(
+          { error: 'message_id and emoji are required' },
+          { status: 400 }
+        );
+      }
+
+      // Resolve target message + its conversation; verify ownership.
+      const {
+        data: targetMessage,
+        error: msgError,
+        status: msgStatus,
+      } = await supabase
+        .from('messages')
+        .select('id, message_id, conversation_id')
+        .eq('id', message_id)
+        .maybeSingle();
+
+      if (msgError && unreachable(request, msgStatus)) {
+        return toErrorResponse(new ServiceUnavailableError());
+      }
+      if (msgError || !targetMessage) {
+        return NextResponse.json(
+          { error: 'Message not found' },
+          { status: 404 }
+        );
+      }
+
+      if (!targetMessage.message_id) {
+        // No Meta ID yet — usually a sending/failed agent message. We can't
+        // tell Meta to react to a message it never received.
+        return NextResponse.json(
+          {
+            error:
+              'Cannot react to a message that has not been sent to WhatsApp',
+          },
+          { status: 400 }
+        );
+      }
+
+      const {
+        data: conversation,
+        error: convError,
+        status: convStatus,
+      } = await supabase
+        .from('conversations')
+        .select('id, account_id, contact:contacts(phone, wa_user_id, wa_phone)')
+        .eq('id', targetMessage.conversation_id)
+        .eq('account_id', accountId)
+        .maybeSingle();
+
+      if (convError && unreachable(request, convStatus)) {
+        return toErrorResponse(new ServiceUnavailableError());
+      }
+      if (convError || !conversation) {
+        return NextResponse.json(
+          { error: 'Conversation not found' },
+          { status: 404 }
+        );
+      }
+
+      const contact = Array.isArray(conversation.contact)
+        ? conversation.contact[0]
+        : conversation.contact;
+      const to = sendTarget(contact);
+      if (!to) {
+        return NextResponse.json(
+          { error: 'WhatsApp has not shared a way to reach this contact yet' },
+          { status: 400 }
+        );
+      }
+
+      // WhatsApp config + access token. Account-scoped post-multi-user.
+      const {
+        data: config,
+        error: configError,
+        status: configStatus,
+      } = await supabaseAdmin()
+        .from('whatsapp_config')
+        .select('phone_number_id, access_token')
+        .eq('account_id', accountId)
+        .single();
+
+      if (configError && unreachable(request, configStatus)) {
+        return toErrorResponse(new ServiceUnavailableError());
+      }
+      if (configError || !config) {
+        return NextResponse.json(
+          { error: 'WhatsApp not configured.' },
+          { status: 400 }
+        );
+      }
+
+      const accessToken = decrypt(config.access_token);
+
+      try {
+        await sendReactionMessage({
+          phoneNumberId: config.phone_number_id,
+          accessToken,
+          to,
+          targetMessageId: targetMessage.message_id,
+          emoji,
+        });
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Unknown Meta API error';
+        console.error('[whatsapp/react] Meta send failed:', message);
+        return NextResponse.json(
+          { error: `Meta API error: ${message}` },
+          { status: 502 }
+        );
+      }
+
+      // Mirror into DB. Empty emoji = removal.
+      if (emoji === '') {
+        const { error: delError } = await supabase
+          .from('message_reactions')
+          .delete()
+          .eq('message_id', targetMessage.id)
+          .eq('actor_type', 'agent')
+          .eq('actor_id', userId);
+
+        if (delError) {
+          console.error('[whatsapp/react] DB delete failed:', delError.message);
+          return NextResponse.json(
+            { error: 'Reaction sent to Meta but DB delete failed' },
+            { status: 500 }
+          );
+        }
+      } else {
+        // Upsert. The unique constraint (message_id, actor_type, actor_id)
+        // lets us swap emoji in a single statement.
+        const { error: upsertError } = await supabase
+          .from('message_reactions')
+          .upsert(
+            {
+              message_id: targetMessage.id,
+              conversation_id: targetMessage.conversation_id,
+              actor_type: 'agent',
+              actor_id: userId,
+              emoji,
+            },
+            { onConflict: 'message_id,actor_type,actor_id' }
+          );
+
+        if (upsertError) {
+          console.error(
+            '[whatsapp/react] DB upsert failed:',
+            upsertError.message
+          );
+          return NextResponse.json(
+            { error: 'Reaction sent to Meta but DB upsert failed' },
+            { status: 500 }
+          );
+        }
+      }
+
+      return NextResponse.json({ success: true });
+    } catch (error) {
+      console.error('Error in WhatsApp react POST:', error);
       return NextResponse.json(
-        { error: `Meta API error: ${message}` },
-        { status: 502 }
+        { error: 'Failed to react to message' },
+        { status: 500 }
       );
     }
-
-    // Mirror into DB. Empty emoji = removal.
-    if (emoji === '') {
-      const { error: delError } = await supabase
-        .from('message_reactions')
-        .delete()
-        .eq('message_id', targetMessage.id)
-        .eq('actor_type', 'agent')
-        .eq('actor_id', userId);
-
-      if (delError) {
-        console.error('[whatsapp/react] DB delete failed:', delError.message);
-        return NextResponse.json(
-          { error: 'Reaction sent to Meta but DB delete failed' },
-          { status: 500 }
-        );
-      }
-    } else {
-      // Upsert. The unique constraint (message_id, actor_type, actor_id)
-      // lets us swap emoji in a single statement.
-      const { error: upsertError } = await supabase
-        .from('message_reactions')
-        .upsert(
-          {
-            message_id: targetMessage.id,
-            conversation_id: targetMessage.conversation_id,
-            actor_type: 'agent',
-            actor_id: userId,
-            emoji,
-          },
-          { onConflict: 'message_id,actor_type,actor_id' }
-        );
-
-      if (upsertError) {
-        console.error(
-          '[whatsapp/react] DB upsert failed:',
-          upsertError.message
-        );
-        return NextResponse.json(
-          { error: 'Reaction sent to Meta but DB upsert failed' },
-          { status: 500 }
-        );
-      }
-    }
-
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error('Error in WhatsApp react POST:', error);
-    return NextResponse.json(
-      { error: 'Failed to react to message' },
-      { status: 500 }
-    );
   }
-});
+);
