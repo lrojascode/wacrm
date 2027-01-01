@@ -1,9 +1,5 @@
 import { after } from 'next/server';
-import {
-  isUnanswered,
-  ServiceUnavailableError,
-  toErrorResponse,
-} from '@/lib/auth/account';
+import { ServiceUnavailableError, toErrorResponse } from '@/lib/auth/account';
 import { withRoute } from '@/lib/auth/guard';
 import { canReply } from '@/lib/automations/can-reply';
 import { sendAccountPush } from '@/lib/push/deliver';
@@ -12,10 +8,9 @@ import { readBearerToken } from '@/lib/supabase/bearer';
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-// La app móvil no debe leer una caída de Supabase como que la persona o el chat
+// La app móvil no debe leer una consulta fallida como que la persona o el chat
 // no existen. La web recibe lo de siempre.
-const unreachable = (request: Request, status: number) =>
-  readBearerToken(request) !== null && isUnanswered(status);
+const isMobile = (request: Request) => readBearerToken(request) !== null;
 
 export const PATCH = withRoute(
   { minRole: 'viewer', permissions: ['conversations.write'], mobile: true },
@@ -36,13 +31,13 @@ export const PATCH = withRoute(
     }
 
     if (assignedAgentId) {
-      const { data, error, status } = await supabase
+      const { data, error } = await supabase
         .from('profiles')
         .select('user_id')
         .eq('account_id', accountId)
         .eq('user_id', assignedAgentId)
         .maybeSingle();
-      if (error && unreachable(request, status))
+      if (error && isMobile(request))
         return toErrorResponse(new ServiceUnavailableError());
       if (error || !data)
         return Response.json({ error: 'Assignee not found' }, { status: 404 });
@@ -75,17 +70,13 @@ export const PATCH = withRoute(
         { status: 500 }
       );
     if (!data) {
-      const {
-        data: existing,
-        error: readError,
-        status,
-      } = await supabase
+      const { data: existing, error: readError } = await supabase
         .from('conversations')
         .select('assigned_agent_id')
         .eq('account_id', accountId)
         .eq('id', id)
         .maybeSingle();
-      if (readError && unreachable(request, status))
+      if (readError && isMobile(request))
         return toErrorResponse(new ServiceUnavailableError());
       if (!existing)
         return Response.json(
