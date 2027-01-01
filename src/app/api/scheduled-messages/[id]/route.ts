@@ -14,7 +14,7 @@ import { SCHEDULED_COLUMNS } from '@/lib/scheduled-messages/types';
 import { supabaseAdminTyped } from '@/lib/supabase/admin';
 
 export const PATCH = withRoute(
-  SCHEDULE_ACCESS,
+  { ...SCHEDULE_ACCESS, mobile: true },
   async (ctx, request, { params }: ScheduleParams) => {
     const { id } = await params;
     const row = await manageableScheduled(ctx, id);
@@ -59,7 +59,7 @@ export const PATCH = withRoute(
 );
 
 export const DELETE = withRoute(
-  SCHEDULE_ACCESS,
+  { ...SCHEDULE_ACCESS, mobile: true },
   async (ctx, _request, { params }: ScheduleParams) => {
     const { id } = await params;
     const row = await manageableScheduled(ctx, id);
