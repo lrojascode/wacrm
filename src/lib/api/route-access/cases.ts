@@ -305,6 +305,7 @@ export const ROUTES: Record<string, RouteCase> = {
   // --- IA
   'ai/autoreply/[conversationId]#POST': {
     access: agent,
+    mobile: true,
     call: byId(
       (r) => r.conversation(),
       { body: { paused: true } },
@@ -623,14 +624,16 @@ export const ROUTES: Record<string, RouteCase> = {
   },
 
   // --- Contactos y conversaciones
-  'contacts/[id]/tags#POST': tagging,
-  'contacts/[id]/tags#DELETE': tagging,
+  'contacts/[id]/tags#POST': { ...tagging, mobile: true },
+  'contacts/[id]/tags#DELETE': { ...tagging, mobile: true },
   'contacts/[id]/notes#POST': {
     access: { role: 'agent', permission: 'contacts.write' },
+    mobile: true,
     call: byId((r) => r.contact(), { body: { text: 'Nota de prueba' } }),
   },
   'mentions/members#GET': {
     access: { role: 'agent', permission: 'contacts.write' },
+    mobile: true,
   },
   'contacts/export#GET': { access: owner },
   'conversations/[id]#DELETE': {
@@ -639,6 +642,7 @@ export const ROUTES: Record<string, RouteCase> = {
   },
   'conversations/[id]/assignment#PATCH': {
     access: agent,
+    mobile: true,
     call: async (own, other) => ({
       params: { id: await other.conversation() },
       body: { assignedAgentId: own.userId('agent') },
@@ -693,6 +697,7 @@ export const ROUTES: Record<string, RouteCase> = {
   },
   'inbox/search#POST': {
     access: { role: 'viewer', permission: 'conversations.read' },
+    mobile: true,
     // `mark` empieza por «marca-»: el mensaje del chat de prueba lo contiene.
     call: async (_own, other) => ({
       body: { q: 'marca', conversation: await other.conversation() },

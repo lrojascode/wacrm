@@ -1,10 +1,13 @@
-import { isUuid } from '@/lib/http/uuid'
-import { NextResponse } from 'next/server'
-import { toErrorResponse } from '@/lib/auth/account'
-import { assertAccountPermission, requirePermission } from '@/lib/auth/permissions-server'
-import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
+import { isUuid } from '@/lib/http/uuid';
+import { NextResponse } from 'next/server';
+import { withRoute } from '@/lib/auth/guard';
+import {
+  checkRateLimit,
+  rateLimitResponse,
+  RATE_LIMITS,
+} from '@/lib/rate-limit';
 
-type Params = { params: Promise<{ conversationId: string }> }
+type Params = { params: Promise<{ conversationId: string }> };
 
 /**
  * POST /api/ai/autoreply/[conversationId]  (agent+)
@@ -26,29 +29,34 @@ type Params = { params: Promise<{ conversationId: string }> }
  * Writes go through the RLS-scoped SSR client, so a conversation outside
  * the caller's account simply isn't found (404).
  */
-export async function POST(request: Request, { params }: Params) {
-  try {
-    const ctx = await requirePermission('conversations.write')
-    await assertAccountPermission(ctx, 'conversations.read')
-    const { supabase, accountId, userId } = ctx
-
+export const POST = withRoute(
+  {
+    minRole: 'viewer',
+    permissions: ['conversations.write', 'conversations.read'],
+    mobile: true,
+  },
+  async ({ supabase, accountId, userId }, request, { params }: Params) => {
     // Reuse the send bucket: this is a cheap per-user inbox action and
     // toggling it in a tight loop has no legitimate use.
-    const limit = checkRateLimit(`ai-takeover:${userId}`, RATE_LIMITS.send)
-    if (!limit.success) return rateLimitResponse(limit)
+    const limit = checkRateLimit(`ai-takeover:${userId}`, RATE_LIMITS.send);
+    if (!limit.success) return rateLimitResponse(limit);
 
-    const { conversationId } = await params
-    if (!isUuid(conversationId)) return NextResponse.json({ error: 'Conversation not found' }, { status: 404 })
-    const body = await request.json().catch(() => null)
+    const { conversationId } = await params;
+    if (!isUuid(conversationId))
+      return NextResponse.json(
+        { error: 'Conversation not found' },
+        { status: 404 }
+      );
+    const body = await request.json().catch(() => null);
     if (!body || typeof body.paused !== 'boolean') {
       return NextResponse.json(
         { error: 'paused (boolean) is required' },
-        { status: 400 },
-      )
+        { status: 400 }
+      );
     }
-    const paused = body.paused as boolean
-    const idle = body.reason === 'inactive'
-    const assignToMe = !idle && body.assign_to_me === true
+    const paused = body.paused as boolean;
+    const idle = body.reason === 'inactive';
+    const assignToMe = !idle && body.assign_to_me === true;
 
     // Confirm the conversation is in the caller's account before writing.
     const { data: conv, error: convErr } = await supabase
@@ -56,28 +64,34 @@ export async function POST(request: Request, { params }: Params) {
       .select('id, ai_pause_reason, assigned_agent_id')
       .eq('id', conversationId)
       .eq('account_id', accountId)
-      .maybeSingle()
+      .maybeSingle();
     if (convErr) {
-      console.error('[ai/autoreply] conversation lookup error:', convErr.code)
+      console.error('[ai/autoreply] conversation lookup error:', convErr.code);
       return NextResponse.json(
         { error: 'Failed to load conversation' },
-        { status: 500 },
-      )
+        { status: 500 }
+      );
     }
     if (!conv) {
-      return NextResponse.json({ error: 'Conversation not found' }, { status: 404 })
+      return NextResponse.json(
+        { error: 'Conversation not found' },
+        { status: 404 }
+      );
     }
 
     if (idle && (!paused || conv.ai_pause_reason || conv.assigned_agent_id)) {
-      return NextResponse.json({ error: 'La conversación ya está pausada o asignada.' }, { status: 409 })
+      return NextResponse.json(
+        { error: 'La conversación ya está pausada o asignada.' },
+        { status: 409 }
+      );
     }
 
-    const update: Record<string, unknown> = { ai_autoreply_disabled: paused }
+    const update: Record<string, unknown> = { ai_autoreply_disabled: paused };
 
     if (paused) {
-      update.ai_pause_reason = idle ? 'inactive' : 'manual'
-      update.ai_handoff_summary = idle ? 'Pausa por inactividad' : null
-      if (assignToMe) update.assigned_agent_id = userId
+      update.ai_pause_reason = idle ? 'inactive' : 'manual';
+      update.ai_handoff_summary = idle ? 'Pausa por inactividad' : null;
+      if (assignToMe) update.assigned_agent_id = userId;
     } else {
       // Resuming hands the thread *back to the bot*. Clear the pause and
       // the handoff note, and — crucially — release ANY assignment, not
@@ -86,31 +100,29 @@ export async function POST(request: Request, { params }: Params) {
       // (e.g. the agent a prior handoff routed to) would silently keep
       // the bot muted and make "Resume AI" a no-op. This is the explicit
       // choice to let the bot own the thread again.
-      update.assigned_agent_id = null
+      update.assigned_agent_id = null;
       // Give the bot a fresh reply budget on this thread. This is a
       // deliberate, manual, rate-limited action (not automatable), so it
       // can't be used to bypass the per-conversation cap at scale — it's
       // a human choosing to re-engage the assistant.
-      update.ai_reply_count = 0
-      update.ai_dispatch_id = null
-      update.ai_handoff_summary = null
+      update.ai_reply_count = 0;
+      update.ai_dispatch_id = null;
+      update.ai_handoff_summary = null;
     }
 
     const { error: upErr } = await supabase
       .from('conversations')
       .update(update)
       .eq('id', conversationId)
-      .eq('account_id', accountId)
+      .eq('account_id', accountId);
     if (upErr) {
-      console.error('[ai/autoreply] update error:', upErr.code)
+      console.error('[ai/autoreply] update error:', upErr.code);
       return NextResponse.json(
         { error: 'Failed to update conversation' },
-        { status: 500 },
-      )
+        { status: 500 }
+      );
     }
 
-    return NextResponse.json({ success: true, paused })
-  } catch (err) {
-    return toErrorResponse(err)
+    return NextResponse.json({ success: true, paused });
   }
-}
+);

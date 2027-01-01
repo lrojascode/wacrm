@@ -3,7 +3,11 @@ import { withRoute } from '@/lib/auth/guard';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const GET = withRoute(
-  { minRole: 'agent', permissions: ['contacts.read', 'contacts.write'] },
+  {
+    minRole: 'agent',
+    permissions: ['contacts.read', 'contacts.write'],
+    mobile: true,
+  },
   async (ctx) => {
     // Con la sesión de quien pregunta: solo ve a quien su rol puede ver.
     const { data: profiles, error } = await ctx.supabase

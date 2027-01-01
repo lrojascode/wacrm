@@ -43,7 +43,7 @@ const invalid = (code: string) =>
  * The text searched is never logged.
  */
 export const POST = withRoute(
-  { minRole: 'viewer', permissions: ['conversations.read'] },
+  { minRole: 'viewer', permissions: ['conversations.read'], mobile: true },
   async (ctx, request) => {
     const { supabase, userId, accountId } = ctx;
 

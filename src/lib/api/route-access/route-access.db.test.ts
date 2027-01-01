@@ -498,7 +498,9 @@ for (const [key, route] of Object.entries(ROUTES)) {
           mode
         );
         if (used) expect(result.status).toBe(status ?? 404);
-        else if (mode === 'mobile') expect(result.status).toBe(200);
+        // Crear responde 201 y un cambio sin cuerpo, 204.
+        else if (mode === 'mobile')
+          expect([200, 201, 204]).toContain(result.status);
         else expect(result.status).toBeLessThan(500);
         expect(result.text).not.toContain(other.mark);
         expect(await companySnapshot(db, b.accountId)).toEqual(before);

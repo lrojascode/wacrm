@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  requirePermission: vi.fn(),
+  requireRole: vi.fn(),
+  permission: vi.fn(),
   add: vi.fn(),
   remove: vi.fn(),
 }));
 
 vi.mock('@/lib/auth/permissions-server', () => ({
-  requirePermission: mocks.requirePermission,
+  assertAccountPermission: mocks.permission,
 }));
 
 vi.mock('@/lib/auth/account', () => ({
+  requireRole: mocks.requireRole,
   toErrorResponse: vi.fn(() =>
     Response.json({ error: 'auth failed' }, { status: 403 })
   ),
@@ -42,20 +44,26 @@ const context = {
 };
 
 function request(method: 'POST' | 'DELETE', body: unknown) {
-  return new Request('http://localhost/api/contacts/22222222-2222-4222-8222-222222222222/tags', {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  return new Request(
+    'http://localhost/api/contacts/22222222-2222-4222-8222-222222222222/tags',
+    {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }
+  );
 }
 
-const params = { params: Promise.resolve({ id: '22222222-2222-4222-8222-222222222222' }) };
+const params = {
+  params: Promise.resolve({ id: '22222222-2222-4222-8222-222222222222' }),
+};
 
 beforeEach(() => {
-  mocks.requirePermission.mockReset();
+  mocks.requireRole.mockReset();
+  mocks.permission.mockReset();
   mocks.add.mockReset();
   mocks.remove.mockReset();
-  mocks.requirePermission.mockResolvedValue(context);
+  mocks.requireRole.mockResolvedValue(context);
 });
 
 describe('/api/contacts/[id]/tags', () => {
@@ -65,7 +73,8 @@ describe('/api/contacts/[id]/tags', () => {
     const response = await POST(request('POST', { tag_id: 'tag-1' }), params);
 
     expect(response.status).toBe(200);
-    expect(mocks.requirePermission).toHaveBeenCalledWith('contacts.write');
+    expect(mocks.requireRole).toHaveBeenCalledWith('viewer');
+    expect(mocks.permission).toHaveBeenCalledWith(context, 'contacts.write');
     expect(mocks.add).toHaveBeenCalledWith({
       db: context.supabase,
       accountId: 'account-1',

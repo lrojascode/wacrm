@@ -13,7 +13,11 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 const NOTE_COLUMNS = 'id, contact_id, user_id, note_text, created_at';
 
 export const POST = withRoute(
-  { minRole: 'agent', permissions: ['contacts.read', 'contacts.write'] },
+  {
+    minRole: 'agent',
+    permissions: ['contacts.read', 'contacts.write'],
+    mobile: true,
+  },
   async (ctx, request, context: { params: Promise<{ id: string }> }) => {
     const { id: contactId } = await context.params;
     if (!isUuid(contactId))
