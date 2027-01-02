@@ -273,10 +273,17 @@ describe('cada route handler declara quién puede llamarlo', () => {
     );
     expect(mobile.sort()).toEqual([
       'account/permissions/route.ts#GET',
+      'ai/autoreply/[conversationId]/route.ts#POST',
       'ai/draft/route.ts#POST',
       'ai/status/route.ts#GET',
+      'contacts/[id]/notes/route.ts#POST',
+      'contacts/[id]/tags/route.ts#DELETE',
+      'contacts/[id]/tags/route.ts#POST',
+      'conversations/[id]/assignment/route.ts#PATCH',
+      'inbox/search/route.ts#POST',
       'media/[bucket]/[...path]/route.ts#GET',
       'media/[bucket]/[...path]/route.ts#HEAD',
+      'mentions/members/route.ts#GET',
       'quick-replies/[id]/route.ts#DELETE',
       'quick-replies/[id]/route.ts#PATCH',
       'quick-replies/route.ts#GET',
