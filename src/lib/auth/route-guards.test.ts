@@ -113,8 +113,6 @@ const MEMBER_READS_BY_DESIGN: Record<string, string> = {
   'flows/route.ts#GET':
     "Any member lists the company's flows; RLS scopes the rows",
   'flows/[id]/route.ts#GET': 'Any member reads one flow; RLS scopes the row',
-  'quick-replies/route.ts#GET':
-    "Any member lists the company's quick replies; RLS scopes the rows",
   'tracked-links/route.ts#GET':
     "Any member lists the company's tracked links; RLS scopes the rows",
 };
@@ -275,10 +273,21 @@ describe('cada route handler declara quién puede llamarlo', () => {
     );
     expect(mobile.sort()).toEqual([
       'account/permissions/route.ts#GET',
+      'ai/draft/route.ts#POST',
+      'ai/status/route.ts#GET',
       'media/[bucket]/[...path]/route.ts#GET',
       'media/[bucket]/[...path]/route.ts#HEAD',
+      'quick-replies/[id]/route.ts#DELETE',
+      'quick-replies/[id]/route.ts#PATCH',
+      'quick-replies/route.ts#GET',
+      'quick-replies/route.ts#POST',
+      'scheduled-messages/[id]/route.ts#DELETE',
+      'scheduled-messages/[id]/route.ts#PATCH',
+      'scheduled-messages/[id]/send-now/route.ts#POST',
+      'scheduled-messages/route.ts#POST',
       'whatsapp/media/[mediaId]/route.ts#GET',
       'whatsapp/media/[mediaId]/route.ts#HEAD',
+      'whatsapp/react/route.ts#POST',
       'whatsapp/send/route.ts#POST',
     ]);
   });

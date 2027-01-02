@@ -15,7 +15,7 @@ import { SCHEDULE_LEASE_SECONDS } from '@/lib/scheduled-messages/store';
 import { supabaseAdminTyped } from '@/lib/supabase/admin';
 
 export const POST = withRoute(
-  SCHEDULE_ACCESS,
+  { ...SCHEDULE_ACCESS, mobile: true },
   async (ctx, _request, { params }: ScheduleParams) => {
     const { id } = await params;
     const row = await manageableScheduled(ctx, id);
